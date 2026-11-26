@@ -15,6 +15,13 @@
             <h1>Dashboard</h1>
             <p>Healthcare insurance operations at a glance.</p>
         </div>
+
+        <button type="button"
+                class="refresh-button"
+                @onclick="LoadDashboard"
+                disabled="@IsLoading">
+            @(IsLoading ? "Refreshing..." : "↻ Refresh Dashboard")
+        </button>
     </div>
 
     @if (IsLoading)

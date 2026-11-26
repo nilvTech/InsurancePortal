@@ -3,6 +3,10 @@ using insureflow_portal.Components;
 using insureflow_portal.Configuration;
 using insureflow_portal.Services.Api;
 using insureflow_portal.Services.Dashboard;
+using insureflow_portal.Services.Patients;
+
+
+
 var builder = WebApplication.CreateBuilder(args);
 
 // API configuration
@@ -45,6 +49,9 @@ builder.Services.AddHttpClient<IApiClient, ApiClient>(
         }
     });
 builder.Services.AddScoped<IDashboardApiService, DashboardApiService>();
+builder.Services.AddScoped<IPatientApiService, PatientApiService>();
+
+
 // Blazor services
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();

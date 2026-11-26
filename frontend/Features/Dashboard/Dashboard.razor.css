@@ -715,4 +715,28 @@
         grid-template-columns: 1.3fr .7fr .7fr .7fr;
     }
 
+    /* DASHBOARD REFRESH BUTTON */
+
+.refresh-button {
+    padding: 10px 16px;
+    border: 1px solid #18978f;
+    border-radius: 7px;
+    background: #ffffff;
+    color: #18978f;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: .18s ease;
+}
+
+.refresh-button:hover:not(:disabled) {
+    background: #18978f;
+    color: #ffffff;
+}
+
+.refresh-button:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+}
+
 }

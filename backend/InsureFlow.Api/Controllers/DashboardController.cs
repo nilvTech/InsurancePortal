@@ -26,12 +26,26 @@ public class DashboardController : ControllerBase
     {
         return Ok(new
         {
-            Eligibility = await _db.Set<EligibilityRequest>().CountAsync(cancellationToken),
-            Authorizations = await _db.Set<Authorization>().CountAsync(cancellationToken),
-            Claims = await _db.Set<Claim>().CountAsync(cancellationToken),
-            Denials = await _db.Set<Denial>().CountAsync(cancellationToken),
-            Appeals = await _db.Set<Appeal>().CountAsync(cancellationToken),
-            Payments = await _db.Set<Payment>().CountAsync(cancellationToken)
+            Patients = await _db.Set<Patient>()
+                .CountAsync(cancellationToken),
+
+            Eligibility = await _db.Set<EligibilityRequest>()
+                .CountAsync(cancellationToken),
+
+            Authorizations = await _db.Set<Authorization>()
+                .CountAsync(cancellationToken),
+
+            Claims = await _db.Set<Claim>()
+                .CountAsync(cancellationToken),
+
+            Denials = await _db.Set<Denial>()
+                .CountAsync(cancellationToken),
+
+            Appeals = await _db.Set<Appeal>()
+                .CountAsync(cancellationToken),
+
+            Payments = await _db.Set<Payment>()
+                .CountAsync(cancellationToken)
         });
     }
 

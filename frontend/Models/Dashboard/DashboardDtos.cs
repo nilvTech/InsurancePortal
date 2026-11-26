@@ -3,6 +3,8 @@ namespace insureflow_portal.Models.Dashboard;
 
 public sealed class DashboardSummaryDto
 {
+
+    public int Patients { get; set; }
     public int Eligibility { get; set; }
     public int Authorizations { get; set; }
     public int Claims { get; set; }
