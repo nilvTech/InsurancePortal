@@ -1,0 +1,383 @@
+
+/* =========================================================
+   INSUREFLOW - PATIENT DETAILS
+   TEAL + WHITE ENTERPRISE UI
+   ========================================================= */
+
+.patient-details-page {
+    min-height: 100vh;
+    padding: 28px 32px 45px;
+    box-sizing: border-box;
+    background: #f3f8f8;
+    color: #173b3b;
+    font-family:
+        -apple-system,
+        BlinkMacSystemFont,
+        "Segoe UI",
+        Roboto,
+        Arial,
+        sans-serif;
+}
+
+/* PAGE HEADER */
+
+.patient-details-page .page-header {
+    max-width: 1400px;
+    margin: 0 auto 22px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 20px;
+}
+
+.eyebrow {
+    margin-bottom: 5px;
+    color: #008080;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.4px;
+}
+
+.patient-details-page .page-header h1 {
+    margin: 0;
+    color: #143d3d;
+    font-size: 30px;
+    font-weight: 700;
+}
+
+.patient-details-page .page-header p {
+    margin: 6px 0 0;
+    color: #718484;
+    font-size: 14px;
+}
+
+/* HEADER ACTIONS */
+
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+/* BUTTONS */
+
+.btn-primary,
+.btn-secondary {
+    min-height: 40px;
+    padding: 0 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 7px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.btn-primary {
+    background: #008080;
+    color: #ffffff;
+    border: 1px solid #008080;
+    box-shadow: 0 3px 7px rgba(0, 128, 128, 0.15);
+}
+
+.btn-primary:hover {
+    background: #006f6f;
+    border-color: #006f6f;
+    color: #ffffff;
+    transform: translateY(-1px);
+}
+
+.btn-secondary {
+    background: #ffffff;
+    color: #008080;
+    border: 1px solid #b9d8d5;
+}
+
+.btn-secondary:hover {
+    background: #eaf7f6;
+    border-color: #008080;
+    color: #006f6f;
+}
+
+/* PROFILE CARD */
+
+.profile-card {
+    max-width: 1400px;
+    margin: 0 auto 18px;
+    padding: 22px;
+    display: flex;
+    align-items: center;
+    gap: 17px;
+    box-sizing: border-box;
+    background: #ffffff;
+    border: 1px solid #dceaea;
+    border-radius: 10px;
+    box-shadow: 0 3px 12px rgba(0, 80, 80, 0.05);
+}
+
+.profile-avatar {
+    width: 58px;
+    height: 58px;
+    min-width: 58px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #008080;
+    color: #ffffff;
+    font-size: 17px;
+    font-weight: 800;
+}
+
+.profile-information {
+    flex: 1;
+    min-width: 0;
+}
+
+.profile-information h2 {
+    margin: 0;
+    color: #173f3f;
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.profile-information p {
+    margin: 4px 0;
+    color: #718484;
+    font-size: 12px;
+}
+
+.profile-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 15px;
+    margin-top: 8px;
+    color: #008080;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+/* STATUS */
+
+.status-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 72px;
+    padding: 6px 11px;
+    border-radius: 20px;
+    background: #edf7f6;
+    color: #16746f;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.status-pill.active {
+    background: #e2f5ef;
+    color: #167466;
+}
+
+.status-pill.inactive,
+.status-pill.deceased {
+    background: #f1f3f4;
+    color: #6e7979;
+}
+
+.status-pill.merged {
+    background: #eeeef5;
+    color: #64648a;
+}
+
+/* DETAILS CARD */
+
+.details-card {
+    max-width: 1400px;
+    margin: 0 auto 16px;
+    padding: 20px;
+    box-sizing: border-box;
+    background: #ffffff;
+    border: 1px solid #dceaea;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(0, 80, 80, 0.04);
+}
+
+/* SECTION HEADING */
+
+.section-heading {
+    margin-bottom: 19px;
+    padding-bottom: 13px;
+    border-bottom: 1px solid #e3eeee;
+}
+
+.section-heading h2 {
+    margin: 0;
+    color: #173f3f;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.section-heading p {
+    margin: 5px 0 0;
+    color: #7a8b8b;
+    font-size: 11px;
+}
+
+/* DETAILS GRID */
+
+.details-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 24px;
+    row-gap: 21px;
+}
+
+.detail-item {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.detail-item span {
+    color: #829191;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.detail-item strong {
+    color: #304e4e;
+    font-size: 13px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+/* NOTES */
+
+.notes-content {
+    min-height: 55px;
+    padding: 14px;
+    box-sizing: border-box;
+    background: #f8fcfc;
+    border: 1px solid #e3eeee;
+    border-radius: 7px;
+    color: #405c5c;
+    font-size: 12px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* FOOTER */
+
+.details-footer {
+    max-width: 1400px;
+    margin: 20px auto 0;
+    padding: 16px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+/* LOADING AND ERROR */
+
+.state-panel {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 35px 20px;
+    box-sizing: border-box;
+    background: #ffffff;
+    border: 1px solid #dceaea;
+    border-radius: 9px;
+    color: #405c5c;
+    font-size: 13px;
+    text-align: center;
+}
+
+.error-panel {
+    color: #a33d3d;
+}
+
+.error-panel p {
+    margin: 0 0 15px;
+}
+
+/* TABLET */
+
+@media (max-width: 900px) {
+    .patient-details-page {
+        padding: 24px;
+    }
+
+    .details-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* MOBILE */
+
+@media (max-width: 600px) {
+    .patient-details-page {
+        padding: 16px;
+    }
+
+    .patient-details-page .page-header {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .patient-details-page .page-header h1 {
+        font-size: 25px;
+    }
+
+    .header-actions {
+        width: 100%;
+    }
+
+    .header-actions button {
+        flex: 1;
+    }
+
+    .profile-card {
+        flex-wrap: wrap;
+        padding: 17px;
+    }
+
+    .profile-information {
+        flex-basis: calc(100% - 80px);
+    }
+
+    .profile-information h2 {
+        font-size: 17px;
+    }
+
+    .profile-meta {
+        flex-direction: column;
+        gap: 5px;
+    }
+
+    .status-pill {
+        margin-left: 75px;
+    }
+
+    .details-card {
+        padding: 16px;
+    }
+
+    .details-grid {
+        grid-template-columns: 1fr;
+        row-gap: 17px;
+    }
+
+    .details-footer {
+        flex-direction: column-reverse;
+        align-items: stretch;
+    }
+
+    .details-footer button {
+        width: 100%;
+    }
+}

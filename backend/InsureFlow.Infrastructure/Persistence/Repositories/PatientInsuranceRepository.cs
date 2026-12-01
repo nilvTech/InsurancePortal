@@ -1,5 +1,7 @@
+
 using InsureFlow.Application.Persistence;
 using InsureFlow.Domain.Entities;
+using InsureFlow.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace InsureFlow.Infrastructure.Persistence.Repositories;
@@ -9,7 +11,7 @@ public sealed class PatientInsuranceRepository(
     : IPatientInsuranceRepository
 {
     public async Task<IReadOnlyList<PatientInsurance>> GetPagedAsync(
-        long patientId,
+        long? patientId,
         string? search,
         string? status,
         string? insuranceType,
@@ -24,7 +26,15 @@ public sealed class PatientInsuranceRepository(
             .Include(x => x.Patient)
             .Include(x => x.Payer)
             .Include(x => x.InsurancePlan)
-            .Where(x => x.PatientId == patientId);
+            .AsQueryable();
+
+        // When patientId is supplied, return records for that patient.
+        // Otherwise, return records visible to the current tenant.
+        if (patientId.HasValue)
+        {
+            query = query.Where(
+                x => x.PatientId == patientId.Value);
+        }
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -37,55 +47,60 @@ public sealed class PatientInsuranceRepository(
                 (x.SubscriberId != null &&
                  x.SubscriberId.Contains(normalizedSearch)) ||
                 (x.PayerIdDisplay != null &&
-                 x.PayerIdDisplay.Contains(normalizedSearch)));
+                 x.PayerIdDisplay.Contains(normalizedSearch)) ||
+                x.Patient.FirstName.Contains(normalizedSearch) ||
+                x.Patient.LastName.Contains(normalizedSearch) ||
+                (x.Patient.MiddleName != null &&
+                 x.Patient.MiddleName.Contains(normalizedSearch)) ||
+                x.Payer.Name.Contains(normalizedSearch) ||
+                (x.InsurancePlan != null &&
+                 x.InsurancePlan.PlanName.Contains(normalizedSearch)));
         }
 
         if (!string.IsNullOrWhiteSpace(status) &&
-            Enum.TryParse<
-                InsureFlow.Domain.Enums.InsuranceStatus>(
+            Enum.TryParse<InsuranceStatus>(
                 status,
                 true,
                 out var parsedStatus))
         {
-            query = query.Where(x =>
-                x.InsuranceStatus == parsedStatus);
+            query = query.Where(
+                x => x.InsuranceStatus == parsedStatus);
         }
 
         if (!string.IsNullOrWhiteSpace(insuranceType) &&
-            Enum.TryParse<
-                InsureFlow.Domain.Enums.InsuranceType>(
+            Enum.TryParse<InsuranceType>(
                 insuranceType,
                 true,
                 out var parsedInsuranceType))
         {
-            query = query.Where(x =>
-                x.InsuranceType == parsedInsuranceType);
+            query = query.Where(
+                x => x.InsuranceType == parsedInsuranceType);
         }
 
         if (!string.IsNullOrWhiteSpace(coveragePriority) &&
-            Enum.TryParse<
-                InsureFlow.Domain.Enums.CoveragePriority>(
+            Enum.TryParse<CoveragePriority>(
                 coveragePriority,
                 true,
                 out var parsedPriority))
         {
-            query = query.Where(x =>
-                x.CoveragePriority == parsedPriority);
+            query = query.Where(
+                x => x.CoveragePriority == parsedPriority);
         }
 
         if (!string.IsNullOrWhiteSpace(eligibilityStatus) &&
-            Enum.TryParse<
-                InsureFlow.Domain.Enums.EligibilityStatus>(
+            Enum.TryParse<EligibilityStatus>(
                 eligibilityStatus,
                 true,
                 out var parsedEligibility))
         {
-            query = query.Where(x =>
-                x.EligibilityStatus == parsedEligibility);
+            query = query.Where(
+                x => x.EligibilityStatus == parsedEligibility);
         }
 
         return await query
             .OrderBy(x => x.CoveragePriority)
+            .ThenBy(x => x.Patient.LastName)
+            .ThenBy(x => x.Patient.FirstName)
             .ThenBy(x => x.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
@@ -133,8 +148,8 @@ public sealed class PatientInsuranceRepository(
 
         if (excludeExternalId.HasValue)
         {
-            query = query.Where(x =>
-                x.ExternalId != excludeExternalId.Value);
+            query = query.Where(
+                x => x.ExternalId != excludeExternalId.Value);
         }
 
         return await query.AnyAsync(cancellationToken);
@@ -146,8 +161,7 @@ public sealed class PatientInsuranceRepository(
         Guid? excludeExternalId = null,
         CancellationToken cancellationToken = default)
     {
-        if (!Enum.TryParse<
-                InsureFlow.Domain.Enums.CoveragePriority>(
+        if (!Enum.TryParse<CoveragePriority>(
                 coveragePriority,
                 true,
                 out var parsedPriority))
@@ -163,8 +177,8 @@ public sealed class PatientInsuranceRepository(
 
         if (excludeExternalId.HasValue)
         {
-            query = query.Where(x =>
-                x.ExternalId != excludeExternalId.Value);
+            query = query.Where(
+                x => x.ExternalId != excludeExternalId.Value);
         }
 
         return await query.AnyAsync(cancellationToken);

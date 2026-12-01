@@ -1,5 +1,7 @@
-﻿using InsureFlow.Application.Persistence;
+﻿
+using InsureFlow.Application.Persistence;
 using InsureFlow.Domain.Entities;
+using InsureFlow.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace InsureFlow.Infrastructure.Persistence.Repositories;
@@ -37,20 +39,40 @@ public sealed class PayerRepository : IPayerRepository
                  x.PayerId.Contains(normalizedSearch)));
         }
 
+        // Filter by enum value instead of calling ToString()
+        // inside the Entity Framework query.
         if (!string.IsNullOrWhiteSpace(type))
         {
             var normalizedType = type.Trim();
 
-            query = query.Where(x =>
-                x.Type.ToString() == normalizedType);
+            if (!Enum.TryParse<PayerType>(
+                    normalizedType,
+                    true,
+                    out var payerType) ||
+                !Enum.IsDefined(typeof(PayerType), payerType))
+            {
+                return Array.Empty<Payer>();
+            }
+
+            query = query.Where(x => x.Type == payerType);
         }
 
+        // Direct enum comparison allows EF Core to apply
+        // the configured MySQL value converter.
         if (!string.IsNullOrWhiteSpace(status))
         {
             var normalizedStatus = status.Trim();
 
-            query = query.Where(x =>
-                x.Status.ToString() == normalizedStatus);
+            if (!Enum.TryParse<RecordStatus>(
+                    normalizedStatus,
+                    true,
+                    out var recordStatus) ||
+                !Enum.IsDefined(typeof(RecordStatus), recordStatus))
+            {
+                return Array.Empty<Payer>();
+            }
+
+            query = query.Where(x => x.Status == recordStatus);
         }
 
         return await query

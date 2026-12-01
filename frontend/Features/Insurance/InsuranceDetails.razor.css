@@ -1,491 +1,753 @@
+
+/* =========================================================
+   INSURANCE DETAILS PAGE
+   ========================================================= */
+
 .insurance-details-page {
+    min-height: 100vh;
     padding: 26px 32px;
     background: #f5f7fa;
-    min-height: 100vh;
     color: #172b4d;
+    font-family: inherit;
+    box-sizing: border-box;
 }
 
-/* BACK */
-
-.back-link {
-    color: #718096;
-    text-decoration: none;
-    font-size: 13px;
+.insurance-details-page *,
+.insurance-details-page *::before,
+.insurance-details-page *::after {
+    box-sizing: border-box;
 }
 
-/* HEADER */
+/* =========================================================
+   PAGE HEADER
+   ========================================================= */
 
-.insurance-header {
+.details-page-header {
     display: flex;
     justify-content: space-between;
-    align-items: center;
-    margin: 18px 0;
+    align-items: flex-end;
+    gap: 24px;
+    margin-bottom: 24px;
 }
 
-.insurance-title {
+.header-left {
     display: flex;
+    flex-direction: column;
+    gap: 18px;
+    min-width: 0;
+}
+
+.back-button {
+    display: inline-flex;
     align-items: center;
-    gap: 14px;
-}
-
-.payer-logo {
-    width: 55px;
-    height: 55px;
-    border-radius: 10px;
-    background: #e7f6f4;
-    color: #18978f;
-    display: grid;
-    place-items: center;
-    font-size: 13px;
-    font-weight: 800;
-}
-
-.eyebrow {
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 1.3px;
-    color: #18978f;
-}
-
-.insurance-title h1 {
-    margin: 3px 0;
-    font-size: 27px;
-}
-
-.insurance-title p {
-    margin: 0;
+    gap: 8px;
+    width: fit-content;
+    padding: 0;
+    border: 0;
+    background: transparent;
     color: #718096;
     font-size: 13px;
-}
-
-.active-status {
-    background: #e8f7f2;
-    color: #167b70;
-    border-radius: 20px;
-    padding: 5px 10px;
-    font-size: 10px;
-    font-weight: 700;
-}
-
-.header-actions {
-    display: flex;
-    gap: 9px;
-}
-
-.secondary-button {
-    border: 1px solid #bfe5e1;
-    background: #e7f6f4;
-    color: #167b70;
-    padding: 10px 15px;
-    border-radius: 7px;
     font-weight: 600;
     cursor: pointer;
 }
 
-.primary-button {
-    background: #18978f;
-    color: #ffffff;
-    padding: 10px 15px;
+.back-button:hover {
+    color: #18978f;
+}
+
+.back-arrow {
+    font-size: 18px;
+}
+
+.page-heading .eyebrow {
+    margin-bottom: 6px;
+    color: #18978f;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.3px;
+}
+
+.page-heading h1 {
+    margin: 0;
+    color: #172b4d;
+    font-size: 27px;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.page-heading p {
+    margin: 6px 0 0;
+    color: #718096;
+    font-size: 13px;
+}
+
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+.btn-primary,
+.btn-secondary,
+.btn-danger {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 38px;
+    padding: 9px 16px;
+    border: 1px solid transparent;
     border-radius: 7px;
-    font-weight: 600;
-    text-decoration: none;
-}
-
-/* SUMMARY */
-
-.coverage-summary {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    background: #ffffff;
-    border: 1px solid #e6eaf0;
-    border-radius: 9px;
-    margin-bottom: 14px;
-}
-
-.coverage-summary div {
-    padding: 14px 16px;
-    border-right: 1px solid #edf0f3;
-}
-
-.coverage-summary div:last-child {
-    border-right: 0;
-}
-
-.coverage-summary label,
-.info-grid label,
-.benefit-card label {
-    display: block;
-    color: #8a94a6;
-    font-size: 9px;
-    text-transform: uppercase;
-    letter-spacing: .4px;
-}
-
-.coverage-summary strong {
-    display: block;
     font-size: 12px;
-    margin-top: 4px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background .15s ease, border-color .15s ease;
 }
 
-.verified {
+.btn-primary {
+    background: #18978f;
+    color: #fff;
+}
+
+.btn-primary:hover:not(:disabled) {
+    background: #137f79;
+}
+
+.btn-secondary {
+    background: #fff;
+    color: #167b70;
+    border-color: #bfe5e1;
+}
+
+.btn-secondary:hover:not(:disabled) {
+    background: #e7f6f4;
+}
+
+.btn-danger {
+    background: #fff;
+    color: #c53030;
+    border-color: #fed7d7;
+}
+
+.btn-danger:hover:not(:disabled) {
+    background: #fff5f5;
+}
+
+.insurance-details-page button:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+}
+
+/* =========================================================
+   INSURANCE SUMMARY
+   ========================================================= */
+
+.insurance-summary-card {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    padding: 22px 24px;
+    margin-bottom: 18px;
+    background: #fff;
+    border: 1px solid #e6eaf0;
+    border-radius: 10px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, .03);
+}
+
+.summary-main {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+}
+
+.payer-avatar {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 54px;
+    height: 54px;
+    border-radius: 10px;
+    background: #e7f6f4;
+    color: #18978f;
+    font-size: 15px;
+    font-weight: 800;
+}
+
+.payer-information {
+    min-width: 0;
+}
+
+.payer-title-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.payer-title-row h2 {
+    margin: 0;
+    color: #172b4d;
+    font-size: 19px;
+    font-weight: 700;
+}
+
+.patient-summary-name {
+    margin: 7px 0;
+    color: #718096;
+    font-size: 12px;
+}
+
+.patient-summary-name strong {
+    color: #334155;
+}
+
+.member-summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+}
+
+.member-summary span {
+    color: #8a94a6;
+}
+
+.member-summary strong {
+    color: #334155;
+}
+
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 10px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.status-active {
+    background: #e8f7f2;
     color: #167b70;
 }
 
-/* TABS */
+.status-inactive {
+    background: #fff0f0;
+    color: #c53030;
+}
 
-.tabs {
+.status-pending {
+    background: #fff8e6;
+    color: #a66b12;
+}
+
+.status-neutral {
+    background: #edf1f5;
+    color: #64748b;
+}
+
+.summary-metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-top: 1px solid #edf0f3;
+    padding-top: 18px;
+}
+
+.summary-metric {
     display: flex;
-    gap: 23px;
-    background: #ffffff;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+    padding: 0 18px;
+    border-right: 1px solid #edf0f3;
+}
+
+.summary-metric:first-child {
+    padding-left: 0;
+}
+
+.summary-metric:last-child {
+    padding-right: 0;
+    border-right: 0;
+}
+
+.metric-label {
+    color: #8a94a6;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+}
+
+.summary-metric strong {
+    color: #172b4d;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+/* =========================================================
+   FEEDBACK MESSAGES
+   ========================================================= */
+
+.details-success-message,
+.details-error-message {
+    padding: 12px 15px;
+    margin-bottom: 16px;
+    border-radius: 7px;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.details-success-message {
+    color: #167b70;
+    background: #e8f7f2;
+    border: 1px solid #c9eade;
+}
+
+.details-error-message {
+    color: #b42318;
+    background: #fff1f0;
+    border: 1px solid #f5cccc;
+}
+
+/* =========================================================
+   TABS
+   ========================================================= */
+
+.details-tabs {
+    display: flex;
+    gap: 22px;
+    padding: 0 18px;
+    margin-bottom: 16px;
+    background: #fff;
     border: 1px solid #e6eaf0;
     border-radius: 9px;
-    padding: 0 17px;
-    overflow: auto;
+    overflow-x: auto;
+    scrollbar-width: thin;
 }
 
-.tabs a {
-    padding: 14px 3px;
+.details-tab {
+    flex-shrink: 0;
+    padding: 15px 3px 13px;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    background: transparent;
     color: #718096;
-    font-size: 13px;
+    font-size: 12px;
+    font-weight: 600;
     white-space: nowrap;
-    border-bottom: 2px solid transparent;
+    cursor: pointer;
 }
 
-.tabs a.active {
+.details-tab:hover {
+    color: #18978f;
+}
+
+.details-tab.active {
     color: #18978f;
     border-bottom-color: #18978f;
     font-weight: 700;
 }
 
-/* GRID */
+/* =========================================================
+   TAB CONTENT AND SECTIONS
+   ========================================================= */
 
-.details-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-    margin-top: 16px;
-}
-
-.full-width {
-    grid-column: 1 / -1;
-}
-
-/* PANEL */
-
-.panel {
-    background: #ffffff;
+.details-tab-content {
+    padding: 24px;
+    background: #fff;
     border: 1px solid #e6eaf0;
     border-radius: 10px;
-    padding: 20px;
 }
 
-.panel-title {
+.details-section {
+    margin-bottom: 28px;
+}
+
+.details-section:last-child {
+    margin-bottom: 0;
+}
+
+.section-heading {
     display: flex;
     justify-content: space-between;
-    align-items: center;
-    margin-bottom: 18px;
-}
-
-.panel-title h2 {
-    font-size: 16px;
-    margin: 0;
-}
-
-.panel-title a {
-    color: #18978f;
-    font-size: 12px;
-    text-decoration: none;
-    font-weight: 600;
-}
-
-.panel-title button {
-    border: 0;
-    background: none;
-    color: #18978f;
-    font-weight: 600;
-    cursor: pointer;
-}
-
-/* PATIENT */
-
-.patient-profile {
-    display: flex;
-    align-items: center;
-    gap: 11px;
+    align-items: flex-start;
+    gap: 16px;
     margin-bottom: 20px;
-    padding-bottom: 16px;
-    border-bottom: 1px solid #edf0f3;
 }
 
-.avatar {
-    width: 42px;
-    height: 42px;
-    border-radius: 50%;
-    background: #e7f6f4;
-    color: #18978f;
-    display: grid;
-    place-items: center;
-    font-size: 11px;
-    font-weight: 800;
-}
-
-.patient-profile strong,
-.patient-profile small {
-    display: block;
-}
-
-.patient-profile small {
-    color: #718096;
-    font-size: 10px;
-    margin-top: 3px;
-}
-
-/* INFO */
-
-.info-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 17px;
-}
-
-.info-grid strong {
-    display: block;
-    margin-top: 4px;
-    font-size: 12px;
-}
-
-/* BENEFITS */
-
-.benefit-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-}
-
-.benefit-card {
-    background: #f8fafb;
-    border: 1px solid #edf0f3;
-    border-radius: 8px;
-    padding: 14px;
-}
-
-.benefit-card strong {
-    display: block;
-    font-size: 19px;
-    margin: 5px 0 2px;
-}
-
-.benefit-card small {
-    color: #718096;
-    font-size: 10px;
-}
-
-/* VERIFIED */
-
-.verified-pill {
-    display: inline-block;
-    padding: 5px 9px;
-    border-radius: 20px;
-    background: #e8f7f2;
-    color: #167b70;
-    font-size: 10px;
+.section-heading h3 {
+    margin: 0;
+    color: #172b4d;
+    font-size: 16px;
     font-weight: 700;
 }
 
-.verification-status {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    background: #f0faf8;
-    border: 1px solid #d7eeea;
-    border-radius: 8px;
-    padding: 14px;
-    margin-bottom: 18px;
-}
-
-.verification-icon {
-    width: 35px;
-    height: 35px;
-    border-radius: 50%;
-    background: #18978f;
-    color: #ffffff;
-    display: grid;
-    place-items: center;
-    font-weight: 800;
-}
-
-.verification-status strong {
-    font-size: 13px;
-}
-
-.verification-status p {
-    margin: 3px 0;
-    color: #5e6c84;
-    font-size: 11px;
-}
-
-.verification-status small {
+.section-heading p {
+    margin: 5px 0 0;
     color: #718096;
-    font-size: 10px;
+    font-size: 12px;
+    line-height: 1.5;
 }
 
-/* COVERAGE PRIORITY */
+.record-information-section {
+    padding-top: 22px;
+    border-top: 1px solid #edf0f3;
+}
 
-.coverage-priority {
+/* =========================================================
+   DETAILS GRID
+   ========================================================= */
+
+.details-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 28px;
+}
+
+.details-grid > * {
+    min-width: 0;
+}
+
+/* DetailField is a separate Razor component.
+   ::deep allows this page's isolated CSS to style its markup. */
+
+.insurance-details-page ::deep .detail-field {
     display: flex;
     flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+}
+
+.insurance-details-page ::deep .detail-label {
+    color: #8a94a6;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .45px;
+}
+
+.insurance-details-page ::deep .detail-value {
+    color: #172b4d;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+/* =========================================================
+   ELIGIBILITY
+   ========================================================= */
+
+.eligibility-status-card {
+    display: flex;
+    align-items: center;
+    padding: 20px;
+    margin-bottom: 24px;
+    background: #f8fafb;
+    border: 1px solid #e6eaf0;
+    border-radius: 9px;
+}
+
+.eligibility-status-content {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
     gap: 9px;
 }
 
-.priority {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    border: 1px solid #e6eaf0;
-    border-radius: 8px;
-    padding: 11px;
+.eligibility-status-content strong {
+    font-size: 20px;
+    font-weight: 700;
 }
 
-.priority.active {
-    border-color: #bfe5e1;
-    background: #f5fcfb;
+.eligibility-value {
+    font-weight: 700;
 }
 
-.priority .number {
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    background: #f0f2f5;
-    display: grid;
-    place-items: center;
-    font-weight: 800;
+.eligibility-verified {
+    color: #16845b;
+}
+
+.eligibility-pending {
+    color: #b7791f;
+}
+
+.eligibility-inactive {
+    color: #c53030;
+}
+
+.eligibility-error {
+    color: #c53030;
+}
+
+.eligibility-date {
+    color: #718096;
     font-size: 11px;
 }
 
-.priority.active .number {
-    background: #18978f;
-    color: #ffffff;
+.eligibility-actions-section {
+    padding-top: 20px;
+    border-top: 1px solid #edf0f3;
 }
 
-.priority strong,
-.priority small {
-    display: block;
+.eligibility-actions-section h4 {
+    margin: 0 0 7px;
+    color: #172b4d;
+    font-size: 14px;
 }
 
-.priority strong {
+.eligibility-actions-section p {
+    margin: 0 0 16px;
+    color: #718096;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.eligibility-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.action-progress {
+    margin-top: 14px;
+    color: #718096;
     font-size: 12px;
 }
 
-.priority small {
-    font-size: 10px;
-    color: #718096;
-    margin-top: 2px;
-}
+/* =========================================================
+   EMPTY STATES
+   ========================================================= */
 
-.priority-label {
-    margin-left: auto;
-    font-size: 10px;
-    padding: 4px 8px;
-    border-radius: 20px;
-    background: #e7f6f4;
-    color: #167b70;
-}
-
-.priority-label.secondary {
-    background: #edf1ff;
-    color: #4a5da8;
-}
-
-.priority.empty {
-    opacity: .7;
-}
-
-/* ACTIVITY */
-
-.activity-table {
-    border: 1px solid #e6eaf0;
-    border-radius: 8px;
-    overflow: hidden;
-}
-
-.activity-row {
-    display: grid;
-    grid-template-columns: 1.2fr 1.3fr 1.3fr 1fr .7fr;
-    padding: 12px 14px;
-    border-top: 1px solid #edf0f3;
-    font-size: 11px;
+.details-empty-state {
+    display: flex;
+    flex-direction: column;
     align-items: center;
-}
-
-.activity-row.header {
+    padding: 42px 24px;
+    text-align: center;
     background: #f8fafb;
-    color: #718096;
-    font-size: 9px;
-    text-transform: uppercase;
-    letter-spacing: .5px;
-    border-top: 0;
+    border: 1px dashed #d8e0e8;
+    border-radius: 9px;
 }
 
-/* RESPONSIVE */
+.empty-state-icon {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    margin-bottom: 13px;
+    border-radius: 50%;
+    background: #e7f6f4;
+    color: #18978f;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.details-empty-state h4 {
+    margin: 0 0 8px;
+    color: #172b4d;
+    font-size: 14px;
+}
+
+.details-empty-state p {
+    max-width: 560px;
+    margin: 0;
+    color: #718096;
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+.details-information-note {
+    padding: 13px 15px;
+    margin-top: 20px;
+    border-radius: 7px;
+    background: #f5f7fa;
+    color: #718096;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+/* =========================================================
+   LOADING AND ERROR STATES
+   ========================================================= */
+
+.details-loading {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+    min-height: 300px;
+    color: #718096;
+    font-size: 13px;
+}
+
+.loading-spinner {
+    width: 22px;
+    height: 22px;
+    border: 3px solid #dcefeb;
+    border-top-color: #18978f;
+    border-radius: 50%;
+    animation: insurance-spin .8s linear infinite;
+}
+
+@keyframes insurance-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.details-error {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 350px;
+    padding: 24px;
+}
+
+.error-content {
+    width: 100%;
+    max-width: 520px;
+    padding: 28px;
+    background: #fff;
+    border: 1px solid #e6eaf0;
+    border-radius: 10px;
+    text-align: center;
+}
+
+.error-content h2 {
+    margin: 0 0 10px;
+    color: #172b4d;
+    font-size: 19px;
+}
+
+.error-content p {
+    margin: 0 0 20px;
+    color: #718096;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.error-actions {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+/* =========================================================
+   RESPONSIVE
+   ========================================================= */
 
 @media (max-width: 1000px) {
-
-    .coverage-summary {
-        grid-template-columns: repeat(3, 1fr);
+    .insurance-details-page {
+        padding: 24px;
     }
 
-    .details-grid {
-        grid-template-columns: 1fr;
+    .summary-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        row-gap: 18px;
     }
 
-    .full-width {
-        grid-column: auto;
+    .summary-metric:nth-child(2) {
+        border-right: 0;
+    }
+
+    .summary-metric:nth-child(3) {
+        padding-left: 0;
     }
 }
 
 @media (max-width: 700px) {
-
     .insurance-details-page {
-        padding: 20px;
+        padding: 18px;
     }
 
-    .insurance-header {
+    .details-page-header {
         align-items: flex-start;
         flex-direction: column;
-        gap: 15px;
-    }
-
-    .coverage-summary {
-        grid-template-columns: 1fr 1fr;
-    }
-
-    .activity-table {
-        overflow-x: auto;
-    }
-
-    .activity-row {
-        min-width: 800px;
-    }
-}
-
-@media (max-width: 500px) {
-
-    .coverage-summary {
-        grid-template-columns: 1fr;
-    }
-
-    .benefit-grid,
-    .info-grid {
-        grid-template-columns: 1fr;
     }
 
     .header-actions {
         width: 100%;
     }
 
-    .header-actions a,
     .header-actions button {
         flex: 1;
-        text-align: center;
+    }
+
+    .insurance-summary-card {
+        padding: 18px;
+    }
+
+    .summary-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .details-tabs {
+        gap: 16px;
+        padding: 0 12px;
+    }
+
+    .details-tab-content {
+        padding: 18px;
+    }
+
+    .details-grid {
+        grid-template-columns: 1fr;
+        gap: 18px;
+    }
+}
+
+@media (max-width: 480px) {
+    .insurance-details-page {
+        padding: 14px;
+    }
+
+    .page-heading h1 {
+        font-size: 23px;
+    }
+
+    .summary-main {
+        align-items: flex-start;
+    }
+
+    .payer-title-row h2 {
+        font-size: 16px;
+    }
+
+    .summary-metrics {
+        grid-template-columns: 1fr 1fr;
+        gap: 16px 0;
+    }
+
+    .summary-metric {
+        padding: 0 10px;
+    }
+
+    .summary-metric:nth-child(odd) {
+        padding-left: 0;
+    }
+
+    .summary-metric:nth-child(even) {
+        padding-right: 0;
+        border-right: 0;
+    }
+
+    .eligibility-actions {
+        flex-direction: column;
+    }
+
+    .eligibility-actions button {
+        width: 100%;
+    }
+
+    .error-actions {
+        flex-direction: column;
+    }
+
+    .error-actions button {
+        width: 100%;
     }
 }

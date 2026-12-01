@@ -1,3 +1,4 @@
+
 using InsureFlow.Contracts.PatientInsurances;
 
 namespace InsureFlow.Application.PatientInsurances;
@@ -5,7 +6,7 @@ namespace InsureFlow.Application.PatientInsurances;
 public interface IPatientInsuranceService
 {
     Task<IReadOnlyList<PatientInsuranceDto>> GetPagedAsync(
-        long patientId,
+        long? patientId,
         PatientInsuranceListRequest request,
         CancellationToken cancellationToken = default);
 

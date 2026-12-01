@@ -1,3 +1,4 @@
+
 namespace InsureFlow.Contracts.Patients;
 
 public sealed record UpdatePatientRequest(
@@ -15,4 +16,5 @@ public sealed record UpdatePatientRequest(
     string PatientClass,
     string? PreferredPharmacy,
     string? ReferralSource,
-    string? Notes);
+    string? Notes,
+    string? Status = null);

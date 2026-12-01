@@ -1,10 +1,21 @@
+
 @page "/insurance/create"
 @page "/insurance/{InsuranceId:guid}/edit"
 
+@using System.Globalization
+@using insureflow_portal.Models.Insurance
+@using insureflow_portal.Models.Patients
+@using insureflow_portal.Services.Insurance
+@using insureflow_portal.Services.Patients
+
+
+@inject IPatientInsuranceApiService InsuranceService
+@inject IPatientApiService PatientService
+@inject IPayerApiService PayerService
+@inject IInsurancePlanApiService PlanService
+@inject NavigationManager NavigationManager
 
 <div class="insurance-form-page">
-
-    <!-- HEADER -->
 
     <div class="page-header">
 
@@ -12,9 +23,7 @@
             ← Insurance
         </a>
 
-        <div class="eyebrow">
-            INSURANCE MANAGEMENT
-        </div>
+        <div class="eyebrow">INSURANCE MANAGEMENT</div>
 
         <h1>
             @(InsuranceId.HasValue ? "Edit Insurance" : "Add Insurance")
@@ -26,402 +35,611 @@
 
     </div>
 
-
-    <div class="form-card">
-
-        <!-- 01 -->
-
-        <div class="section-heading">
-
-            <span>01</span>
-
-            <div>
-                <h2>Coverage Information</h2>
-
-                <p>
-                    Define the patient's coverage priority and insurance type.
-                </p>
-            </div>
-
+    @if (IsLoading)
+    {
+        <div class="form-card">
+            <p>Loading insurance information...</p>
         </div>
+    }
+    else
+    {
+        <div class="form-card">
 
+            @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+            {
+                <div class="form-error" role="alert">
+                    @ErrorMessage
+                </div>
+            }
 
-        <div class="form-grid">
+            @if (!string.IsNullOrWhiteSpace(SuccessMessage))
+            {
+                <div class="form-success" role="status">
+                    @SuccessMessage
+                </div>
+            }
 
-            <div class="form-field">
-                <label>Patient *</label>
+            <!-- 01 COVERAGE INFORMATION -->
 
-                <select>
-                    <option>Select patient</option>
-                    <option>John Smith — MRN-10001</option>
-                    <option>Mary Jones — MRN-10002</option>
-                    <option>Robert Brown — MRN-10003</option>
-                    <option>Linda Davis — MRN-10004</option>
-                </select>
+            <div class="section-heading">
+                <span>01</span>
+                <div>
+                    <h2>Coverage Information</h2>
+                    <p>Define the patient's coverage priority and insurance type.</p>
+                </div>
             </div>
-
-
-            <div class="form-field">
-                <label>Coverage Level *</label>
-
-                <select>
-                    <option>Primary</option>
-                    <option>Secondary</option>
-                    <option>Tertiary</option>
-                </select>
-            </div>
-
-
-            <div class="form-field">
-                <label>Insurance Type *</label>
-
-                <select>
-                    <option>Commercial</option>
-                    <option>Medicare</option>
-                    <option>Medicaid</option>
-                    <option>Workers Compensation</option>
-                    <option>Auto Insurance</option>
-                    <option>Self Pay</option>
-                </select>
-            </div>
-
-
-            <div class="form-field">
-                <label>Payer *</label>
-
-                <select>
-                    <option>ABC Health</option>
-                    <option>XYZ Health</option>
-                    <option>Demo Medicare</option>
-                    <option>State Medicaid</option>
-                    <option>Illinois Workers Compensation</option>
-                    <option>ABC Auto Insurance</option>
-                    <option>Self Pay</option>
-                </select>
-            </div>
-
-
-            <div class="form-field">
-                <label>Plan *</label>
-
-                <input
-                    placeholder="Commercial PPO" />
-            </div>
-
-
-            <div class="form-field">
-                <label>Plan Type *</label>
-
-                <select>
-                    <option>PPO</option>
-                    <option>HMO</option>
-                    <option>EPO</option>
-                    <option>POS</option>
-                    <option>Medicare Advantage</option>
-                    <option>Medicaid</option>
-                    <option>Workers Compensation</option>
-                    <option>PIP</option>
-                    <option>Self Pay</option>
-                </select>
-            </div>
-
-        </div>
-
-
-        <!-- 02 -->
-
-        <div class="section-heading">
-
-            <span>02</span>
-
-            <div>
-                <h2>Member Information</h2>
-
-                <p>
-                    Insurance membership and subscriber information.
-                </p>
-            </div>
-
-        </div>
-
-
-        <div class="form-grid">
-
-            <div class="form-field">
-                <label>Member ID *</label>
-
-                <input
-                    placeholder="ABC123456" />
-            </div>
-
-
-            <div class="form-field">
-                <label>Subscriber ID</label>
-
-                <input
-                    placeholder="SUB123456" />
-            </div>
-
-
-            <div class="form-field">
-                <label>Group Number</label>
-
-                <input
-                    placeholder="GRP-001" />
-            </div>
-
-
-            <div class="form-field">
-                <label>Relationship to Subscriber *</label>
-
-                <select>
-                    <option>Self</option>
-                    <option>Spouse</option>
-                    <option>Child</option>
-                    <option>Parent</option>
-                    <option>Domestic Partner</option>
-                    <option>Other</option>
-                </select>
-            </div>
-
-        </div>
-
-
-        <!-- 03 -->
-
-        <div class="section-heading">
-
-            <span>03</span>
-
-            <div>
-                <h2>Policy Information</h2>
-
-                <p>
-                    Policy holder and coverage dates.
-                </p>
-            </div>
-
-        </div>
-
-
-        <div class="form-grid">
-
-            <div class="form-field">
-                <label>Policy Holder *</label>
-
-                <input
-                    placeholder="John Michael Smith" />
-            </div>
-
-
-            <div class="form-field">
-                <label>Effective Date *</label>
-
-                <input type="date" />
-            </div>
-
-
-            <div class="form-field">
-                <label>Termination Date</label>
-
-                <input type="date" />
-            </div>
-
-
-            <div class="form-field">
-                <label>Coverage Status</label>
-
-                <select>
-                    <option>Active</option>
-                    <option>Inactive</option>
-                    <option>Pending</option>
-                </select>
-            </div>
-
-        </div>
-
-
-        <!-- 04 -->
-
-        <div class="section-heading">
-
-            <span>04</span>
-
-            <div>
-                <h2>Benefits & Cost Sharing</h2>
-
-                <p>
-                    Store patient responsibility and plan benefit information.
-                </p>
-            </div>
-
-        </div>
-
-
-        <div class="benefit-box">
 
             <div class="form-grid">
 
                 <div class="form-field">
-
-                    <label>Copay</label>
-
-                    <div class="currency-input">
-                        <span>$</span>
-
-                        <input
-                            type="number"
-                            step="0.01"
-                            placeholder="30.00" />
-                    </div>
-
+                    <label>Patient *</label>
+                    <select @bind="SelectedPatientId">
+                        <option value="">Select patient</option>
+                        @foreach (var patient in Patients)
+                        {
+                            <option value="@patient.Id">
+                                @patient.FirstName @patient.LastName — @patient.Mrn
+                            </option>
+                        }
+                    </select>
                 </div>
 
-
                 <div class="form-field">
-
-                    <label>Coinsurance</label>
-
-                    <div class="percentage-input">
-                        <input
-                            type="number"
-                            min="0"
-                            max="100"
-                            step="0.01"
-                            placeholder="20" />
-
-                        <span>%</span>
-                    </div>
-
+                    <label>Coverage Level *</label>
+                    <select @bind="CoveragePriority">
+                        <option value="Primary">Primary</option>
+                        <option value="Secondary">Secondary</option>
+                        <option value="Tertiary">Tertiary</option>
+                    </select>
                 </div>
 
-
                 <div class="form-field">
-
-                    <label>Deductible</label>
-
-                    <div class="currency-input">
-                        <span>$</span>
-
-                        <input
-                            type="number"
-                            step="0.01"
-                            placeholder="1500.00" />
-                    </div>
-
+                    <label>Insurance Type *</label>
+                    <select @bind="InsuranceType">
+                        <option value="Commercial">Commercial</option>
+                        <option value="Medicare">Medicare</option>
+                        <option value="Medicaid">Medicaid</option>
+                        <option value="Tricare">Tricare</option>
+                        <option value="SelfPay">Self Pay</option>
+                        <option value="Other">Other</option>
+                    </select>
                 </div>
 
+                <div class="form-field">
+                    <label>Payer *</label>
+                    <select @bind="SelectedPayerId" @bind:after="OnPayerChanged">
+                        <option value="">Select payer</option>
+                        @foreach (var payer in Payers)
+                        {
+                            <option value="@payer.Id">@payer.Name</option>
+                        }
+                    </select>
+                </div>
 
                 <div class="form-field">
+                    <label>Plan *</label>
+                    <select @bind="SelectedPlanId">
+                        <option value="">Select plan</option>
+                        @foreach (var plan in AvailablePlans)
+                        {
+                            <option value="@plan.Id">@plan.PlanName</option>
+                        }
+                    </select>
+                </div>
 
-                    <label>Out-of-Pocket Maximum</label>
-
-                    <div class="currency-input">
-                        <span>$</span>
-
-                        <input
-                            type="number"
-                            step="0.01"
-                            placeholder="6500.00" />
-                    </div>
-
+                <div class="form-field">
+                    <label>Plan Type *</label>
+                    <select @bind="PlanType">
+                        <option value="PPO">PPO</option>
+                        <option value="HMO">HMO</option>
+                        <option value="EPO">EPO</option>
+                        <option value="POS">POS</option>
+                        <option value="Medicare Advantage">Medicare Advantage</option>
+                        <option value="Medicaid">Medicaid</option>
+                        <option value="Other">Other</option>
+                    </select>
+                    <small>
+                        Plan type is determined by the selected plan when available.
+                    </small>
                 </div>
 
             </div>
 
-        </div>
+            <!-- 02 MEMBER INFORMATION -->
 
-
-        <!-- 05 -->
-
-        <div class="section-heading">
-
-            <span>05</span>
-
-            <div>
-                <h2>Eligibility & Verification</h2>
-
-                <p>
-                    Track the current insurance verification state.
-                </p>
+            <div class="section-heading">
+                <span>02</span>
+                <div>
+                    <h2>Member Information</h2>
+                    <p>Insurance membership and subscriber information.</p>
+                </div>
             </div>
-
-        </div>
-
-
-        <div class="verification-box">
 
             <div class="form-grid">
 
                 <div class="form-field">
-
-                    <label>Eligibility Status</label>
-
-                    <select>
-                        <option>Not Verified</option>
-                        <option>Verified</option>
-                        <option>Inactive</option>
-                        <option>Pending</option>
-                        <option>Verification Required</option>
-                    </select>
-
+                    <label>Member ID *</label>
+                    <input @bind="MemberId" placeholder="ABC123456" />
                 </div>
 
-
                 <div class="form-field">
-
-                    <label>Last Verified Date</label>
-
-                    <input type="date" />
-
+                    <label>Subscriber ID</label>
+                    <input @bind="SubscriberId" placeholder="SUB123456" />
                 </div>
 
+                <div class="form-field">
+                    <label>Group Number</label>
+                    <input @bind="GroupNumber" placeholder="GRP-001" />
+                </div>
 
                 <div class="form-field">
-
-                    <label>Verification Source</label>
-
-                    <select>
-                        <option>Electronic Eligibility</option>
-                        <option>Manual Verification</option>
-                        <option>Payer Portal</option>
-                        <option>Phone</option>
-                        <option>Not Applicable</option>
+                    <label>Relationship to Subscriber *</label>
+                    <select @bind="SubscriberRelationship">
+                        <option value="Self">Self</option>
+                        <option value="Spouse">Spouse</option>
+                        <option value="Child">Child</option>
+                        <option value="Parent">Parent</option>
+                        <option value="Other">Other</option>
                     </select>
-
                 </div>
 
             </div>
 
+            <!-- 03 POLICY INFORMATION -->
+
+            <div class="section-heading">
+                <span>03</span>
+                <div>
+                    <h2>Policy Information</h2>
+                    <p>Policy holder and coverage dates.</p>
+                </div>
+            </div>
+
+            <div class="form-grid">
+
+                <div class="form-field">
+                    <label>Policy Holder *</label>
+                    <input @bind="PolicyHolder" placeholder="John Michael Smith" />
+                </div>
+
+                <div class="form-field">
+                    <label>Effective Date *</label>
+                    <input type="date" @bind="EffectiveDate" />
+                </div>
+
+                <div class="form-field">
+                    <label>Termination Date</label>
+                    <input type="date" @bind="TerminationDate" />
+                </div>
+
+                <div class="form-field">
+                    <label>Coverage Status</label>
+                    <select @bind="InsuranceStatus">
+                        <option value="PendingVerification">Pending Verification</option>
+                        <option value="Active">Active</option>
+                        <option value="Inactive">Inactive</option>
+                        <option value="Terminated">Terminated</option>
+                        <option value="Expired">Expired</option>
+                    </select>
+                </div>
+
+            </div>
+
+            <!-- 04 BENEFITS -->
+
+            <div class="section-heading">
+                <span>04</span>
+                <div>
+                    <h2>Benefits & Cost Sharing</h2>
+                    <p>Store patient responsibility and plan benefit information.</p>
+                </div>
+            </div>
+
+            <div class="benefit-box">
+                <div class="form-grid">
+
+                    <div class="form-field">
+                        <label>Copay</label>
+                        <div class="currency-input">
+                            <span>$</span>
+                            <input type="number" step="0.01" placeholder="30.00" />
+                        </div>
+                    </div>
+
+                    <div class="form-field">
+                        <label>Coinsurance</label>
+                        <div class="percentage-input">
+                            <input type="number" min="0" max="100"
+                                   step="0.01" placeholder="20" />
+                            <span>%</span>
+                        </div>
+                    </div>
+
+                    <div class="form-field">
+                        <label>Deductible</label>
+                        <div class="currency-input">
+                            <span>$</span>
+                            <input type="number" step="0.01" placeholder="1500.00" />
+                        </div>
+                    </div>
+
+                    <div class="form-field">
+                        <label>Out-of-Pocket Maximum</label>
+                        <div class="currency-input">
+                            <span>$</span>
+                            <input type="number" step="0.01" placeholder="6500.00" />
+                        </div>
+                    </div>
+
+                </div>
+                <small>
+                    Benefit amounts are display-only until benefit fields are added
+                    to the backend contract.
+                </small>
+            </div>
+
+            <!-- 05 ELIGIBILITY -->
+
+            <div class="section-heading">
+                <span>05</span>
+                <div>
+                    <h2>Eligibility & Verification</h2>
+                    <p>Track the current insurance verification state.</p>
+                </div>
+            </div>
+
+            <div class="verification-box">
+                <div class="form-grid">
+
+                    <div class="form-field">
+                        <label>Eligibility Status</label>
+                        <select @bind="EligibilityStatus">
+                            <option value="NotVerified">Not Verified</option>
+                            <option value="Verified">Verified</option>
+                            <option value="Inactive">Inactive</option>
+                            <option value="Error">Error</option>
+                        </select>
+                    </div>
+
+                    <div class="form-field">
+                        <label>Last Verified Date</label>
+                        <input type="text" value="@LastVerifiedDate" disabled />                    
+                        </div>
+
+                    <div class="form-field">
+                        <label>Verification Source</label>
+                        <select disabled>
+                            <option>Not configured</option>
+                        </select>
+                    </div>
+
+                </div>
+                <small>
+                    Eligibility status is updated using the existing verification
+                    endpoints. Verification date and source are not currently
+                    editable through the API.
+                </small>
+            </div>
+
+            <!-- ACTIONS -->
+
+            <div class="form-actions">
+
+                <a href="/insurance" class="cancel-button">
+                    Cancel
+                </a>
+
+                <button type="button"
+                        class="draft-button"
+                        disabled="@IsSaving"
+                        @onclick="SaveInsurance">
+                    Save Draft
+                </button>
+
+                <button type="button"
+                        class="primary-button"
+                        disabled="@IsSaving"
+                        @onclick="SaveInsurance">
+                    @(IsSaving ? "Saving..." : "Save Insurance")
+                </button>
+
+            </div>
+
         </div>
-
-
-        <!-- ACTIONS -->
-
-        <div class="form-actions">
-
-            <a href="/insurance" class="cancel-button">
-                Cancel
-            </a>
-
-            <button class="draft-button">
-                Save Draft
-            </button>
-
-            <button class="primary-button">
-                Save Insurance
-            </button>
-
-        </div>
-
-    </div>
-
+    }
 </div>
 
-
 @code {
-
     [Parameter]
     public Guid? InsuranceId { get; set; }
 
+    private List<PatientDto> Patients = [];
+    private List<PayerDto> Payers = [];
+    private List<InsurancePlanDto> Plans = [];
+
+    private IEnumerable<InsurancePlanDto> AvailablePlans =>
+        Guid.TryParse(SelectedPayerId, out var payerId)
+            ? Plans.Where(x => x.PayerId == payerId)
+            : [];
+
+    private string SelectedPatientId = "";
+    private string SelectedPayerId = "";
+    private string SelectedPlanId = "";
+
+    private string CoveragePriority = "Primary";
+    private string InsuranceType = "Commercial";
+    private string PlanType = "PPO";
+
+    private string MemberId = "";
+    private string SubscriberId = "";
+    private string GroupNumber = "";
+    private string SubscriberRelationship = "Self";
+
+    private string PolicyHolder = "";
+  
+    private DateTime? EffectiveDate = DateTime.Today;
+
+    private DateTime? TerminationDate = null;
+    private string InsuranceStatus = "PendingVerification";
+
+    private string EligibilityStatus = "NotVerified";
+    private string LastVerifiedDate = "";
+
+    private bool IsLoading = true;
+    private bool IsSaving;
+    private string? ErrorMessage;
+    private string? SuccessMessage;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        IsLoading = true;
+        ErrorMessage = null;
+
+        try
+        {
+            var patientsTask = PatientService.GetPatientsAsync(
+                page: 1,
+                pageSize: 100);
+
+            var payersTask = PayerService.GetPayersAsync(
+                status: "Active",
+                page: 1,
+                pageSize: 100);
+
+            var plansTask = PlanService.GetPlansAsync(
+                status: "Active",
+                page: 1,
+                pageSize: 100);
+
+            await Task.WhenAll(patientsTask, payersTask, plansTask);
+
+            Patients = await patientsTask ?? [];
+            Payers = await payersTask ?? [];
+            Plans = await plansTask ?? [];
+
+            if (InsuranceId.HasValue)
+            {
+                await LoadExistingInsurance(InsuranceId.Value);
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Unable to load form information: {ex.Message}";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private async Task LoadExistingInsurance(Guid id)
+    {
+        var insurance = await InsuranceService.GetPatientInsuranceByIdAsync(id);
+
+        if (insurance is null)
+        {
+            ErrorMessage = "The requested insurance record could not be found.";
+            return;
+        }
+
+        SelectedPatientId = insurance.PatientId.ToString();
+        SelectedPayerId = insurance.PayerId.ToString();
+        SelectedPlanId = insurance.InsurancePlanId?.ToString() ?? "";
+
+        CoveragePriority = insurance.CoveragePriority;
+        InsuranceType = insurance.InsuranceType;
+        PlanType = Plans.FirstOrDefault(x => x.Id == insurance.InsurancePlanId)?.PlanType
+                   ?? insurance.InsuranceType;
+
+        MemberId = insurance.MemberId;
+        SubscriberId = insurance.SubscriberId ?? "";
+        GroupNumber = insurance.GroupNumber ?? "";
+        SubscriberRelationship = insurance.SubscriberRelationship;
+
+        PolicyHolder = string.Join(" ",
+            new[] { insurance.SubscriberFirstName, insurance.SubscriberLastName }
+                .Where(x => !string.IsNullOrWhiteSpace(x)));
+
+        EffectiveDate = insurance.EffectiveDate;
+        TerminationDate = insurance.TerminationDate;
+
+        InsuranceStatus = insurance.InsuranceStatus;
+        EligibilityStatus = insurance.EligibilityStatus;
+        LastVerifiedDate = insurance.LastVerifiedAt?.ToString("yyyy-MM-dd") ?? "";
+    }
+
+private Task OnPayerChanged()
+{
+    SelectedPlanId = "";
+    PlanType = "";
+
+    var availablePlans = AvailablePlans.ToList();
+
+    // Automatically select only when there is exactly one matching plan.
+    if (availablePlans.Count == 1)
+    {
+        SelectedPlanId = availablePlans[0].Id.ToString();
+        PlanType = availablePlans[0].PlanType;
+    }
+
+    return Task.CompletedTask;
+}
+        private async Task SaveInsurance()
+    {
+        Console.WriteLine("INSURANCE SAVE BUTTON CLICKED");
+
+        ErrorMessage = null;
+        SuccessMessage = null;
+
+        if (!Guid.TryParse(SelectedPatientId, out var patientId))
+        {
+            ErrorMessage = "Please select a patient.";
+            return;
+        }
+
+        if (!Guid.TryParse(SelectedPayerId, out var payerId))
+        {
+            ErrorMessage = "Please select a payer.";
+            return;
+        }
+
+        if (!Guid.TryParse(SelectedPlanId, out var planId))
+        {
+            ErrorMessage = "Please select an insurance plan.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(MemberId))
+        {
+            ErrorMessage = "Member ID is required.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(PolicyHolder))
+        {
+            ErrorMessage = "Policy Holder is required.";
+            return;
+        }
+
+        if (EffectiveDate is not DateTime effectiveDate)
+        {
+            ErrorMessage = "Please enter a valid effective date.";
+            return;
+        }
+
+        DateTime? terminationDate = TerminationDate;
+
+        if (terminationDate.HasValue &&
+            terminationDate.Value.Date < effectiveDate.Date)
+        {
+            ErrorMessage = "Termination date cannot be before the effective date.";
+            return;
+        }
+        var subscriberNames = PolicyHolder.Trim()
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+        var subscriberFirstName = subscriberNames.FirstOrDefault();
+        var subscriberLastName = subscriberNames.Length > 1
+            ? string.Join(" ", subscriberNames.Skip(1))
+            : null;
+
+        IsSaving = true;
+
+        try
+        {
+            if (InsuranceId.HasValue)
+            {
+                var request = new UpdatePatientInsuranceRequest(
+                    payerId,
+                    planId,
+                    InsuranceType,
+                    CoveragePriority,
+                    InsuranceStatus,
+                    MemberId.Trim(),
+                    NullIfEmpty(GroupNumber),
+                    NullIfEmpty(SubscriberId),
+                    subscriberFirstName,
+                    subscriberLastName,
+                    SubscriberRelationship,
+                    effectiveDate,
+                    terminationDate,
+                    null);
+
+                var updated = await InsuranceService.UpdatePatientInsuranceAsync(
+                    InsuranceId.Value,
+                    request);
+
+                if (updated is null)
+                {
+                    ErrorMessage = "Unable to update insurance. The record may no longer exist.";
+                    return;
+                }
+
+                await UpdateEligibilityStatus(InsuranceId.Value);
+            }
+            else
+            {
+                var request = new CreatePatientInsuranceRequest(
+                    patientId,
+                    payerId,
+                    planId,
+                    InsuranceType,
+                    CoveragePriority,
+                    MemberId.Trim(),
+                    NullIfEmpty(GroupNumber),
+                    NullIfEmpty(SubscriberId),
+                    subscriberFirstName,
+                    subscriberLastName,
+                    SubscriberRelationship,
+                    effectiveDate,
+                    terminationDate,
+                    null);
+
+                var created = await InsuranceService.CreatePatientInsuranceAsync(request);
+
+                if (created is null)
+                {
+                    ErrorMessage = "The insurance record could not be created.";
+                    return;
+                }
+
+                await UpdateEligibilityStatus(created.Id);
+            }
+
+            NavigationManager.NavigateTo("/insurance");
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Unable to save insurance: {ex.Message}";
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
+
+    private async Task UpdateEligibilityStatus(Guid id)
+    {
+        switch (EligibilityStatus)
+        {
+            case "Verified":
+                await InsuranceService.MarkEligibilityVerifiedAsync(id);
+                break;
+
+            case "Inactive":
+                await InsuranceService.MarkEligibilityInactiveAsync(id);
+                break;
+
+            case "Error":
+                await InsuranceService.MarkEligibilityErrorAsync(id);
+                break;
+        }
+    }
+
+    private static string? NullIfEmpty(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
+
+    
 }

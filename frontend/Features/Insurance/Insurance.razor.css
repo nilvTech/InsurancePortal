@@ -351,3 +351,120 @@
         gap: 15px;
     }
 }
+
+/* Insurance filters and pagination additions */
+
+.insurance-page .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+
+.insurance-page .toolbar select {
+    min-width: 155px;
+    max-width: 220px;
+}
+
+.insurance-page .toolbar .search-box {
+    flex: 1 1 260px;
+    min-width: 220px;
+}
+
+.insurance-page .table-card {
+    overflow-x: auto;
+}
+
+.insurance-page .table-card table {
+    min-width: 1250px;
+}
+
+.insurance-page .table-card td small {
+    display: block;
+    margin-top: 4px;
+    color: #718096;
+    font-size: 12px;
+}
+
+.insurance-page .table-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px;
+}
+
+.insurance-page .pagination {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.insurance-page .pagination select {
+    min-width: 65px;
+}
+
+.insurance-page .pagination button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+    .insurance-page .toolbar > * {
+        width: 100%;
+        max-width: none;
+    }
+
+    .insurance-page .table-footer {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .insurance-page .pagination {
+        width: 100%;
+        justify-content: space-between;
+    }
+}
+
+/* =========================================================
+   INSURANCE LIST - DROPDOWN SIZE FIX
+   ========================================================= */
+
+.insurance-page select,
+.insurance-page .filter-group select,
+.insurance-page .filter-select,
+.insurance-page .form-select {
+    min-width: 150px;
+    min-height: 42px;
+    height: 42px;
+    padding: 9px 34px 9px 12px;
+    border: 1px solid #d8e0e8;
+    border-radius: 7px;
+    background-color: #ffffff;
+    color: #172b4d;
+    font-size: 13px;
+    line-height: 1.5;
+    box-sizing: border-box;
+}
+
+.insurance-page select:focus,
+.insurance-page .filter-select:focus {
+    outline: none;
+    border-color: #18978f;
+    box-shadow: 0 0 0 3px rgba(24, 151, 143, .12);
+}
+
+.insurance-page select option {
+    padding: 8px 12px;
+    font-size: 13px;
+}
+
+@media (max-width: 700px) {
+    .insurance-page select,
+    .insurance-page .filter-group select,
+    .insurance-page .filter-select {
+        width: 100%;
+        min-width: 0;
+    }
+}

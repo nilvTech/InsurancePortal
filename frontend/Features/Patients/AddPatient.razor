@@ -4,18 +4,14 @@
 
 @using insureflow_portal.Models.Patients
 @using insureflow_portal.Services.Patients
-
+@using Microsoft.AspNetCore.Components.Web
 @inject NavigationManager NavigationManager
 @inject IPatientApiService PatientService
 
 <div class="form-page">
 
     <div class="page-header">
-        <button type="button" @onclick="TestBlazorClick">
-            Test Blazor Click
-        </button>
 
-        <span>@ClickTestMessage</span>
         <button type="button" class="back-button" @onclick="GoToPatients">
             ← Patients
         </button>
@@ -181,7 +177,7 @@
         <!-- 3. ADDRESS -->
         <section class="form-section">
             <div class="section-heading">
-                <div class="section-icon">⌂</div>
+                <div class="section-icon">⌖</div>
                 <div>
                     <h2>Address</h2>
                     <p>Patient's primary residential and mailing address.</p>
@@ -471,11 +467,11 @@
             <div class="form-grid">
                 <label>
                     Patient Status
-                    <select>
-                        <option>Active</option>
-                        <option>Inactive</option>
-                        <option>Deceased</option>
-                        <option>Archived</option>
+                    <select @bind="Form.Status">
+                        <option value="Active">Active</option>
+                        <option value="Inactive">Inactive</option>
+                        <option value="Deceased">Deceased</option>
+                        <option value="Merged">Merged</option>
                     </select>
                 </label>
 
@@ -675,13 +671,6 @@
             </button>
 
             <button type="button"
-                    class="secondary-button"
-                    disabled="@IsSaving || PatientId.HasValue"
-                    @onclick="SaveAndAddAnother">
-                @(IsSaving ? "Saving..." : "Save & Add Another")
-            </button>
-
-            <button type="button"
                     class="primary-button"
                     disabled="@IsSaving"
                     @onclick="SavePatient">
@@ -708,19 +697,17 @@
 
     protected override async Task OnParametersSetAsync()
     {
+        SaveError = null;
+        SaveSuccess = null;
+
         if (PatientId is not Guid id)
         {
             Form = new PatientForm();
-            SaveError = null;
-            SaveSuccess = null;
             return;
         }
 
         try
         {
-            SaveError = null;
-            SaveSuccess = null;
-
             var patient = await PatientService.GetPatientByIdAsync(id);
 
             if (patient is null)
@@ -740,6 +727,9 @@
                 PreferredName = patient.PreferredName ?? "",
                 DateOfBirth = patient.DateOfBirth,
                 Gender = patient.Gender ?? "",
+                Status = string.IsNullOrWhiteSpace(patient.Status)
+                    ? "Active"
+                    : patient.Status,
                 RegistrationDate = patient.RegistrationDate,
                 LastVisitDate = patient.LastVisitDate,
                 PatientClass = patient.PatientClass ?? "",
@@ -758,12 +748,7 @@
     {
         NavigationManager.NavigateTo("/patients");
     }
-    private string ClickTestMessage = "Button not clicked";
 
-    private void TestBlazorClick()
-    {
-        ClickTestMessage = "Blazor click is working!";
-    }
     private void Cancel()
     {
         NavigationManager.NavigateTo("/patients");
@@ -787,7 +772,7 @@
             SaveSuccess = "Patient saved successfully. You can add another patient.";
         }
     }
-    
+
     private async Task<bool> SavePatientAsync(bool navigateAfterSave)
     {
         if (IsSaving)
@@ -799,43 +784,34 @@
 
         try
         {
-            if (string.IsNullOrWhiteSpace(Form.PatientId))
-                throw new InvalidOperationException("Patient ID is required.");
-
-            if (string.IsNullOrWhiteSpace(Form.FirstName))
-                throw new InvalidOperationException("First Name is required.");
-
-            if (string.IsNullOrWhiteSpace(Form.LastName))
-                throw new InvalidOperationException("Last Name is required.");
-
-            if (Form.DateOfBirth == default)
-                throw new InvalidOperationException("Date of Birth is required.");
+            ValidateForm();
 
             if (PatientId is Guid id)
             {
                 await PatientService.UpdatePatientAsync(
                     id,
                     Form.ToUpdateRequest());
+
+                SaveSuccess = "Patient updated successfully.";
             }
             else
             {
-                var createdPatient = await PatientService.CreatePatientAsync(
-                    Form.ToCreateRequest());
+                var createdPatient =
+                    await PatientService.CreatePatientAsync(
+                        Form.ToCreateRequest());
 
                 if (createdPatient is null)
                 {
                     throw new InvalidOperationException(
                         "The API returned an empty response. Patient creation could not be confirmed.");
                 }
+
+                SaveSuccess = "Patient created successfully.";
             }
 
             if (navigateAfterSave)
             {
                 NavigationManager.NavigateTo("/patients");
-            }
-            else
-            {
-                SaveSuccess = "Patient saved successfully.";
             }
 
             return true;
@@ -851,6 +827,54 @@
         }
     }
 
+    private void ValidateForm()
+    {
+        if (string.IsNullOrWhiteSpace(Form.PatientId))
+            throw new InvalidOperationException("Patient ID is required.");
+
+        if (string.IsNullOrWhiteSpace(Form.Mrn))
+            throw new InvalidOperationException("Medical Record Number (MRN) is required.");
+
+        if (string.IsNullOrWhiteSpace(Form.AccountNumber))
+            throw new InvalidOperationException("Patient Account Number is required.");
+
+        if (string.IsNullOrWhiteSpace(Form.FirstName))
+            throw new InvalidOperationException("First Name is required.");
+
+        if (string.IsNullOrWhiteSpace(Form.LastName))
+            throw new InvalidOperationException("Last Name is required.");
+
+        if (Form.DateOfBirth == default)
+            throw new InvalidOperationException("Date of Birth is required.");
+
+        if (Form.DateOfBirth.Date > DateTime.Today)
+            throw new InvalidOperationException("Date of Birth cannot be in the future.");
+
+        if (string.IsNullOrWhiteSpace(Form.Gender))
+            throw new InvalidOperationException("Gender is required.");
+
+        if (string.IsNullOrWhiteSpace(Form.PatientClass))
+            throw new InvalidOperationException("Patient Class is required.");
+
+        if (string.IsNullOrWhiteSpace(Form.Status) ||
+            !Enum.TryParse<InsureFlowPatientStatus>(
+                Form.Status,
+                true,
+                out var parsedStatus) ||
+            !Enum.IsDefined(parsedStatus))
+        {
+            throw new InvalidOperationException("Select a valid Patient Status.");
+        }
+    }
+
+    private enum InsureFlowPatientStatus
+    {
+        Active = 1,
+        Inactive = 2,
+        Deceased = 3,
+        Merged = 4
+    }
+
     private sealed class PatientForm
     {
         public string PatientId { get; set; } = "";
@@ -862,6 +886,7 @@
         public string PreferredName { get; set; } = "";
         public DateTime DateOfBirth { get; set; } = DateTime.Today;
         public string Gender { get; set; } = "";
+        public string Status { get; set; } = "Active";
         public DateTime? RegistrationDate { get; set; }
         public DateTime? LastVisitDate { get; set; }
         public string PatientClass { get; set; } = "";
@@ -869,39 +894,55 @@
         public string ReferralSource { get; set; } = "";
         public string Notes { get; set; } = "";
 
-        public CreatePatientRequest ToCreateRequest() => new(
-            PatientId.Trim(),
-            NullIfEmpty(Mrn),
-            NullIfEmpty(AccountNumber),
-            FirstName.Trim(),
-            NullIfEmpty(MiddleName),
-            LastName.Trim(),
-            NullIfEmpty(PreferredName),
-            DateOfBirth,
-            NullIfEmpty(Gender),
-            RegistrationDate,
-            LastVisitDate,
-            NullIfEmpty(PatientClass),
-            NullIfEmpty(PreferredPharmacy),
-            NullIfEmpty(ReferralSource),
-            NullIfEmpty(Notes));
+        public CreatePatientRequest ToCreateRequest()
+        {
+            return new CreatePatientRequest(
+                PatientId.Trim(),
+                Mrn.Trim(),
+                AccountNumber.Trim(),
+                FirstName.Trim(),
+                NullIfEmpty(MiddleName),
+                LastName.Trim(),
+                NullIfEmpty(PreferredName),
+                DateOfBirth,
+                NormalizeGender(Gender),
+                RegistrationDate,
+                LastVisitDate,
+                PatientClass,
+                NullIfEmpty(PreferredPharmacy),
+                NullIfEmpty(ReferralSource),
+                NullIfEmpty(Notes));
+        }
 
-        public UpdatePatientRequest ToUpdateRequest() => new(
-            PatientId.Trim(),
-            NullIfEmpty(Mrn),
-            NullIfEmpty(AccountNumber),
-            FirstName.Trim(),
-            NullIfEmpty(MiddleName),
-            LastName.Trim(),
-            NullIfEmpty(PreferredName),
-            DateOfBirth,
-            NullIfEmpty(Gender),
-            RegistrationDate,
-            LastVisitDate,
-            NullIfEmpty(PatientClass),
-            NullIfEmpty(PreferredPharmacy),
-            NullIfEmpty(ReferralSource),
-            NullIfEmpty(Notes));
+        public UpdatePatientRequest ToUpdateRequest()
+        {
+            return new UpdatePatientRequest(
+                PatientId.Trim(),
+                Mrn.Trim(),
+                AccountNumber.Trim(),
+                FirstName.Trim(),
+                NullIfEmpty(MiddleName),
+                LastName.Trim(),
+                NullIfEmpty(PreferredName),
+                DateOfBirth,
+                NormalizeGender(Gender),
+                RegistrationDate,
+                LastVisitDate,
+                PatientClass,
+                NullIfEmpty(PreferredPharmacy),
+                NullIfEmpty(ReferralSource),
+                NullIfEmpty(Notes),
+                Status);
+        }
+
+        private static string NormalizeGender(string value)
+        {
+            // The current UI's "Declined to Answer" option
+            // is represented by Unknown in the backend enum.
+            return value == "Declined to Answer"
+                ? "Unknown"
+                : value.Trim();
+        }
 
         private static string? NullIfEmpty(string? value)
         {
@@ -909,7 +950,5 @@
                 ? null
                 : value.Trim();
         }
-
-
     }
 }

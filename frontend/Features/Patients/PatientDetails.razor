@@ -1,0 +1,370 @@
+
+@page "/patients/details/{PatientId:guid}"
+
+@using insureflow_portal.Models.Patients
+@using insureflow_portal.Services.Patients
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Web
+
+@inject IPatientApiService PatientApiService
+@inject NavigationManager NavigationManager
+
+<div class="patient-details-page">
+
+    <!-- PAGE HEADER -->
+    <div class="page-header">
+        <div>
+            <div class="eyebrow">PATIENT MASTER DATA</div>
+            <h1>Patient Details</h1>
+            <p>View and manage the patient's recorded information.</p>
+        </div>
+
+        <div class="header-actions">
+            <button type="button"
+                    class="btn-secondary"
+                    @onclick="BackToPatients">
+                Back to Patients
+            </button>
+
+            @if (patient is not null && !isLoading)
+            {
+                <button type="button"
+                        class="btn-primary"
+                        @onclick="EditPatient">
+                    Edit Patient
+                </button>
+            }
+        </div>
+    </div>
+
+    @if (isLoading)
+    {
+        <div class="state-panel">
+            Loading patient details...
+        </div>
+    }
+    else if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="state-panel error-panel">
+            <p>@errorMessage</p>
+
+            <div class="header-actions">
+                <button type="button"
+                        class="btn-secondary"
+                        @onclick="BackToPatients">
+                    Back to Patients
+                </button>
+
+                <button type="button"
+                        class="btn-primary"
+                        @onclick="LoadPatientAsync">
+                    Retry
+                </button>
+            </div>
+        </div>
+    }
+    else if (patient is not null)
+    {
+        <!-- PATIENT PROFILE -->
+        <section class="profile-card">
+            <div class="profile-avatar">
+                @GetInitials(patient.FirstName, patient.LastName)
+            </div>
+
+            <div class="profile-information">
+                <h2>
+                    @patient.FirstName
+                    @(!string.IsNullOrWhiteSpace(patient.MiddleName)
+                        ? " " + patient.MiddleName
+                        : "")
+                    @patient.LastName
+                </h2>
+
+                @if (!string.IsNullOrWhiteSpace(patient.PreferredName))
+                {
+                    <p>Preferred name: @patient.PreferredName</p>
+                }
+
+                <div class="profile-meta">
+                    <span>Patient ID: @Display(patient.PatientId)</span>
+                    <span>MRN: @Display(patient.Mrn)</span>
+                </div>
+            </div>
+
+            <span class="status-pill @GetStatusClass(patient.Status)">
+                @Display(patient.Status)
+            </span>
+        </section>
+
+        <!-- IDENTIFICATION -->
+        <section class="details-card">
+            <div class="section-heading">
+                <div>
+                    <h2>Patient Identification</h2>
+                    <p>Patient identifiers and account information</p>
+                </div>
+            </div>
+
+            <div class="details-grid">
+                <div class="detail-item">
+                    <span>Patient ID</span>
+                    <strong>@Display(patient.PatientId)</strong>
+                </div>
+
+                <div class="detail-item">
+                    <span>Medical Record Number (MRN)</span>
+                    <strong>@Display(patient.Mrn)</strong>
+                </div>
+
+                <div class="detail-item">
+                    <span>Account Number</span>
+                    <strong>@Display(patient.AccountNumber)</strong>
+                </div>
+
+                <div class="detail-item">
+                    <span>Patient Status</span>
+                    <strong>@Display(patient.Status)</strong>
+                </div>
+            </div>
+        </section>
+
+        <!-- PERSONAL INFORMATION -->
+        <section class="details-card">
+            <div class="section-heading">
+                <div>
+                    <h2>Personal Information</h2>
+                    <p>Patient demographics and personal details</p>
+                </div>
+            </div>
+
+            <div class="details-grid">
+                <div class="detail-item">
+                    <span>First Name</span>
+                    <strong>@Display(patient.FirstName)</strong>
+                </div>
+
+                <div class="detail-item">
+                    <span>Middle Name</span>
+                    <strong>@Display(patient.MiddleName)</strong>
+                </div>
+
+                <div class="detail-item">
+                    <span>Last Name</span>
+                    <strong>@Display(patient.LastName)</strong>
+                </div>
+
+                <div class="detail-item">
+                    <span>Preferred Name</span>
+                    <strong>@Display(patient.PreferredName)</strong>
+                </div>
+
+                <div class="detail-item">
+                    <span>Date of Birth</span>
+                    <strong>@patient.DateOfBirth.ToString("MMM dd, yyyy")</strong>
+                </div>
+
+                <div class="detail-item">
+                    <span>Gender</span>
+                    <strong>@Display(patient.Gender)</strong>
+                </div>
+
+                <div class="detail-item">
+                    <span>Patient Class</span>
+                    <strong>@Display(patient.PatientClass)</strong>
+                </div>
+            </div>
+        </section>
+
+        <!-- REGISTRATION INFORMATION -->
+        <section class="details-card">
+            <div class="section-heading">
+                <div>
+                    <h2>Registration Information</h2>
+                    <p>Patient registration and visit history</p>
+                </div>
+            </div>
+
+            <div class="details-grid">
+                <div class="detail-item">
+                    <span>Registration Date</span>
+                    <strong>@DisplayDate(patient.RegistrationDate)</strong>
+                </div>
+
+                <div class="detail-item">
+                    <span>Last Visit Date</span>
+                    <strong>@DisplayDate(patient.LastVisitDate)</strong>
+                </div>
+
+                <div class="detail-item">
+                    <span>Patient Class</span>
+                    <strong>@Display(patient.PatientClass)</strong>
+                </div>
+            </div>
+        </section>
+
+        <!-- PATIENT ACCESS AND CONSENT -->
+        <section class="details-card">
+            <div class="section-heading">
+                <div>
+                    <h2>Portal Access & Communication</h2>
+                    <p>Patient portal and communication preferences</p>
+                </div>
+            </div>
+
+            <div class="details-grid">
+                <div class="detail-item">
+                    <span>Portal Access</span>
+                    <strong>@Display(patient.PortalAccess)</strong>
+                </div>
+
+                <div class="detail-item">
+                    <span>Communication Consent</span>
+                    <strong>@Display(patient.CommunicationConsent)</strong>
+                </div>
+            </div>
+        </section>
+
+        <!-- ADDITIONAL INFORMATION -->
+        <section class="details-card">
+            <div class="section-heading">
+                <div>
+                    <h2>Additional Information</h2>
+                    <p>Patient preferences and assistance details</p>
+                </div>
+            </div>
+
+            <div class="details-grid">
+                <div class="detail-item">
+                    <span>Preferred Pharmacy</span>
+                    <strong>@Display(patient.PreferredPharmacy)</strong>
+                </div>
+
+                <div class="detail-item">
+                    <span>Referral Source</span>
+                    <strong>@Display(patient.ReferralSource)</strong>
+                </div>
+
+                <div class="detail-item">
+                    <span>Financial Assistance</span>
+                    <strong>@Display(patient.FinancialAssistance)</strong>
+                </div>
+            </div>
+        </section>
+
+        <!-- NOTES -->
+        <section class="details-card">
+            <div class="section-heading">
+                <div>
+                    <h2>Patient Notes</h2>
+                    <p>Additional recorded patient information</p>
+                </div>
+            </div>
+
+            <div class="notes-content">
+                @Display(patient.Notes)
+            </div>
+        </section>
+
+        <!-- FOOTER ACTIONS -->
+        <div class="details-footer">
+            <button type="button"
+                    class="btn-secondary"
+                    @onclick="BackToPatients">
+                Back to Patients
+            </button>
+
+            <button type="button"
+                    class="btn-primary"
+                    @onclick="EditPatient">
+                Edit Patient
+            </button>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public Guid PatientId { get; set; }
+
+    private PatientDto? patient;
+    private bool isLoading = true;
+    private string? errorMessage;
+
+    protected override Task OnParametersSetAsync()
+    {
+        return LoadPatientAsync();
+    }
+
+    private async Task LoadPatientAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+        patient = null;
+
+        try
+        {
+            patient = await PatientApiService.GetPatientByIdAsync(PatientId);
+
+            if (patient is null)
+            {
+                errorMessage = "The patient record was not found.";
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Unable to load patient details. {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void BackToPatients()
+    {
+        NavigationManager.NavigateTo("/patients");
+    }
+
+    private void EditPatient()
+    {
+        if (patient is null)
+            return;
+
+        NavigationManager.NavigateTo($"/patients/{PatientId}/edit");
+    }
+
+    private static string Display(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value) ? "—" : value;
+    }
+
+    private static string DisplayDate(DateTime? value)
+    {
+        return value?.ToString("MMM dd, yyyy") ?? "—";
+    }
+
+    private static string GetInitials(string? firstName, string? lastName)
+    {
+        var first = string.IsNullOrWhiteSpace(firstName)
+            ? ""
+            : firstName[..1];
+
+        var last = string.IsNullOrWhiteSpace(lastName)
+            ? ""
+            : lastName[..1];
+
+        return $"{first}{last}".ToUpperInvariant();
+    }
+
+    private static string GetStatusClass(string? status)
+    {
+        return status?.ToLowerInvariant() switch
+        {
+            "active" => "active",
+            "inactive" => "inactive",
+            "deceased" => "deceased",
+            "merged" => "merged",
+            _ => ""
+        };
+    }
+}

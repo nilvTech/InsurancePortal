@@ -1,4 +1,7 @@
+
+using System.Text.RegularExpressions;
 using InsureFlow.Domain.Entities;
+using InsureFlow.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -7,8 +10,7 @@ namespace InsureFlow.Infrastructure.Persistence.Configurations;
 public sealed class PatientInsuranceConfiguration
     : IEntityTypeConfiguration<PatientInsurance>
 {
-    public void Configure(
-        EntityTypeBuilder<PatientInsurance> builder)
+    public void Configure(EntityTypeBuilder<PatientInsurance> builder)
     {
         builder.ToTable("patient_insurances");
 
@@ -25,65 +27,64 @@ public sealed class PatientInsuranceConfiguration
 
         builder.HasIndex(x => x.ExternalId)
             .IsUnique()
-            .HasDatabaseName(
-                "uk_patient_insurances_patient_insurance_uuid");
+            .HasDatabaseName("uk_patient_insurances_patient_insurance_uuid");
 
         builder.Property(x => x.TenantId)
             .HasColumnName("tenant_id")
             .IsRequired();
 
         builder.HasIndex(x => x.TenantId)
-            .HasDatabaseName(
-                "idx_patient_insurances_tenant_id");
+            .HasDatabaseName("idx_patient_insurances_tenant_id");
 
         builder.Property(x => x.PatientId)
             .HasColumnName("patient_id")
             .IsRequired();
 
         builder.HasIndex(x => x.PatientId)
-            .HasDatabaseName(
-                "idx_patient_insurances_patient_id");
+            .HasDatabaseName("idx_patient_insurances_patient_id");
 
         builder.Property(x => x.PayerId)
             .HasColumnName("payer_id")
             .IsRequired();
 
         builder.HasIndex(x => x.PayerId)
-            .HasDatabaseName(
-                "idx_patient_insurances_payer_id");
+            .HasDatabaseName("idx_patient_insurances_payer_id");
 
         builder.Property(x => x.InsurancePlanId)
             .HasColumnName("insurance_plan_id");
 
         builder.HasIndex(x => x.InsurancePlanId)
-            .HasDatabaseName(
-                "idx_patient_insurances_insurance_plan_id");
+            .HasDatabaseName("idx_patient_insurances_insurance_plan_id");
 
         builder.Property(x => x.InsuranceType)
             .HasColumnName("insurance_type")
-            .HasConversion<string>()
+            .HasConversion(
+                value => ToDatabaseEnum(value),
+                value => FromDatabaseEnum<InsuranceType>(value))
             .HasMaxLength(30)
             .IsRequired();
 
         builder.Property(x => x.CoveragePriority)
             .HasColumnName("coverage_priority")
-            .HasConversion<string>()
+            .HasConversion(
+                value => ToDatabaseEnum(value),
+                value => FromDatabaseEnum<CoveragePriority>(value))
             .HasMaxLength(20)
             .IsRequired();
 
         builder.HasIndex(x => x.CoveragePriority)
-            .HasDatabaseName(
-                "idx_patient_insurances_coverage_priority");
+            .HasDatabaseName("idx_patient_insurances_coverage_priority");
 
         builder.Property(x => x.InsuranceStatus)
             .HasColumnName("insurance_status")
-            .HasConversion<string>()
+            .HasConversion(
+                value => ToDatabaseEnum(value),
+                value => FromDatabaseEnum<InsuranceStatus>(value))
             .HasMaxLength(30)
             .IsRequired();
 
         builder.HasIndex(x => x.InsuranceStatus)
-            .HasDatabaseName(
-                "idx_patient_insurances_insurance_status");
+            .HasDatabaseName("idx_patient_insurances_insurance_status");
 
         builder.Property(x => x.MemberId)
             .HasColumnName("member_id")
@@ -91,8 +92,7 @@ public sealed class PatientInsuranceConfiguration
             .IsRequired();
 
         builder.HasIndex(x => x.MemberId)
-            .HasDatabaseName(
-                "idx_patient_insurances_member_id");
+            .HasDatabaseName("idx_patient_insurances_member_id");
 
         builder.Property(x => x.GroupNumber)
             .HasColumnName("group_number")
@@ -112,7 +112,9 @@ public sealed class PatientInsuranceConfiguration
 
         builder.Property(x => x.SubscriberRelationship)
             .HasColumnName("subscriber_relationship")
-            .HasConversion<string>()
+            .HasConversion(
+                value => ToDatabaseEnum(value),
+                value => FromDatabaseEnum<SubscriberRelationship>(value))
             .HasMaxLength(20)
             .IsRequired();
 
@@ -130,13 +132,14 @@ public sealed class PatientInsuranceConfiguration
 
         builder.Property(x => x.EligibilityStatus)
             .HasColumnName("eligibility_status")
-            .HasConversion<string>()
+            .HasConversion(
+                value => ToDatabaseEnum(value),
+                value => FromDatabaseEnum<EligibilityStatus>(value))
             .HasMaxLength(20)
             .IsRequired();
 
         builder.HasIndex(x => x.EligibilityStatus)
-            .HasDatabaseName(
-                "idx_patient_insurances_eligibility_status");
+            .HasDatabaseName("idx_patient_insurances_eligibility_status");
 
         builder.Property(x => x.LastVerifiedAt)
             .HasColumnName("last_verified_at")
@@ -155,7 +158,7 @@ public sealed class PatientInsuranceConfiguration
             .HasColumnName("updated_at")
             .HasColumnType("datetime(6)");
 
-        // The existing patient_insurances table does not contain
+        // Existing patient_insurances table does not contain
         // created_by_user_id or updated_by_user_id columns.
         builder.Ignore(x => x.CreatedByUserId);
         builder.Ignore(x => x.UpdatedByUserId);
@@ -179,5 +182,23 @@ public sealed class PatientInsuranceConfiguration
             .WithMany()
             .HasForeignKey(x => x.InsurancePlanId)
             .OnDelete(DeleteBehavior.Restrict);
+    }
+
+    private static string ToDatabaseEnum<TEnum>(TEnum value)
+        where TEnum : struct, Enum
+    {
+        return Regex.Replace(
+                value.ToString(),
+                "([a-z0-9])([A-Z])",
+                "$1_$2")
+            .ToUpperInvariant();
+    }
+
+    private static TEnum FromDatabaseEnum<TEnum>(string value)
+        where TEnum : struct, Enum
+    {
+        return Enum.Parse<TEnum>(
+            value.Replace("_", string.Empty),
+            ignoreCase: true);
     }
 }

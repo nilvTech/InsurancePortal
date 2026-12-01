@@ -1,8 +1,10 @@
-
+﻿
 @page "/patients"
 
 @using insureflow_portal.Models.Patients
 @using insureflow_portal.Services.Patients
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Web
 
 @inject NavigationManager NavigationManager
 @inject IPatientApiService PatientApiService
@@ -27,7 +29,6 @@
     <div class="toolbar">
         <div class="search-box">
             <span>⌕</span>
-
             <input @bind="SearchText"
                    @bind:event="oninput"
                    @bind:after="OnSearchChanged"
@@ -35,133 +36,149 @@
         </div>
 
         <select @bind="StatusFilter"
-                @bind:after="OnStatusChanged">
-            <option value="All Statuses">All Statuses</option>
-            <option value="Active">Active</option>
-            <option value="Inactive">Inactive</option>
-            <option value="Pending">Pending</option>
+                @bind:after="OnStatusChanged"
+                disabled="@IsLoading">
+            <option value="">All Statuses</option>
+            <option value="1">Active</option>
+            <option value="2">Inactive</option>
+            <option value="3">Deceased</option>
+            <option value="4">Merged</option>
         </select>
     </div>
 
     <!-- PATIENT TABLE -->
     <div class="table-card">
-        <table>
-            <thead>
-                <tr>
-                    <th>Patient ID</th>
-                    <th>MRN</th>
-                    <th>Patient</th>
-                    <th>DOB</th>
-                    <th>Gender</th>
-                    <th>Provider</th>
-                    <th>Insurance</th>
-                    <th>Status</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
 
-            <tbody>
-                @if (IsLoading)
-                {
+        <!-- Horizontal scrolling container -->
+        <div class="table-wrapper">
+
+            <table>
+                <thead>
                     <tr>
-                        <td colspan="9">Loading patients...</td>
+                        <th>Patient ID</th>
+                        <th>MRN</th>
+                        <th>Patient</th>
+                        <th>DOB</th>
+                        <th>Gender</th>
+                        <th>Provider</th>
+                        <th>Insurance</th>
+                        <th>Status</th>
+                        <th>Actions</th>
                     </tr>
-                }
-                else if (!string.IsNullOrWhiteSpace(ErrorMessage))
-                {
-                    <tr>
-                        <td colspan="9">@ErrorMessage</td>
-                    </tr>
-                }
-                else if (Data.Count == 0)
-                {
-                    <tr>
-                        <td colspan="9">No patients found.</td>
-                    </tr>
-                }
-                else
-                {
-                    @foreach (var row in Data)
+                </thead>
+
+                <tbody>
+                    @if (IsLoading)
                     {
                         <tr>
-                            <td>
-                                <span class="patient-id">
-                                    @row.PatientId
-                                </span>
-                            </td>
-
-                            <td>
-                                <strong>@(row.Mrn ?? "—")</strong>
-                            </td>
-
-                            <td>
-                                <div class="patient-name">
-                                    <div class="patient-avatar">
-                                        @GetInitials(row.FirstName, row.LastName)
-                                    </div>
-
-                                    <div>
-                                        <strong>
-                                            @row.FirstName @row.LastName
-                                        </strong>
-
-                                        <small>
-                                            @(!string.IsNullOrWhiteSpace(row.PreferredName)
-                                                ? row.PreferredName
-                                                : row.AccountNumber ?? "—")
-                                        </small>
-                                    </div>
-                                </div>
-                            </td>
-
-                            <td>
-                                @row.DateOfBirth.ToString("MM/dd/yyyy")
-                            </td>
-
-                            <td>@(row.Gender ?? "—")</td>
-
-                            <td>
-                                <div class="provider-info">
-                                    <strong>—</strong>
-                                    <small>Not available</small>
-                                </div>
-                            </td>
-
-                            <td>
-                                <div class="insurance-info">
-                                    <strong>—</strong>
-                                    <small>Not available</small>
-                                </div>
-                            </td>
-
-                            <td>
-                                <span class="status @GetStatusClass(row.Status)">
-                                    @row.Status
-                                </span>
-                            </td>
-
-                            <td class="actions-cell">
-                                <button type="button"
-                                        class="icon-button"
-                                        title="View Patient"
-                                        @onclick="() => ViewPatient(row.Id)">
-                                    ◉
-                                </button>
+                            <td colspan="9">Loading patients...</td>
+                        </tr>
+                    }
+                    else if (!string.IsNullOrWhiteSpace(ErrorMessage))
+                    {
+                        <tr>
+                            <td colspan="9">
+                                @ErrorMessage
 
                                 <button type="button"
-                                        class="icon-button"
-                                        title="Edit Patient"
-                                        @onclick="() => EditPatient(row.Id)">
-                                    ✎
+                                        class="page-button"
+                                        @onclick="LoadPatientsAsync">
+                                    Retry
                                 </button>
                             </td>
                         </tr>
                     }
-                }
-            </tbody>
-        </table>
+                    else if (Data.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="9">No patients found.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var row in Data)
+                        {
+                            <tr @key="row.Id">
+                                <td>
+                                    <span class="patient-id">
+                                        @row.PatientId
+                                    </span>
+                                </td>
 
-        <!-- FOOTER -->
+                                <td>
+                                    <strong>@row.Mrn</strong>
+                                </td>
+
+                                <td>
+                                    <div class="patient-name">
+                                        <div class="patient-avatar">
+                                            @GetInitials(row.FirstName, row.LastName)
+                                        </div>
+
+                                        <div>
+                                            <strong>
+                                                @row.FirstName @row.LastName
+                                            </strong>
+
+                                            <small>
+                                                @(!string.IsNullOrWhiteSpace(row.PreferredName)
+                                                    ? row.PreferredName
+                                                    : row.AccountNumber)
+                                            </small>
+                                        </div>
+                                    </div>
+                                </td>
+
+                                <td>
+                                    @row.DateOfBirth.ToString("MM/dd/yyyy")
+                                </td>
+
+                                <td>@row.Gender</td>
+
+                                <td>
+                                    <div class="provider-info">
+                                        <strong>—</strong>
+                                        <small>Not available</small>
+                                    </div>
+                                </td>
+
+                                <td>
+                                    <div class="insurance-info">
+                                        <strong>—</strong>
+                                        <small>Not available</small>
+                                    </div>
+                                </td>
+
+                                <td>
+                                    <span class="status @GetStatusClass(row.Status)">
+                                        @row.Status
+                                    </span>
+                                </td>
+
+                                <td class="actions-cell">
+                                    <button type="button"
+                                            class="icon-button"
+                                            title="View Patient"
+                                            @onclick="() => ViewPatient(row.Id)">
+                                        ◉
+                                    </button>
+
+                                    <button type="button"
+                                            class="icon-button"
+                                            title="Edit Patient"
+                                            @onclick="() => EditPatient(row.Id)">
+                                        ✎
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+
+        </div>
+
+        <!-- PAGINATION -->
         <div class="table-footer">
             <span>
                 @if (IsLoading)
@@ -170,9 +187,7 @@
                 }
                 else
                 {
-                    <text>
-                        Showing @Data.Count records on page @CurrentPage
-                    </text>
+                    <text>Showing @Data.Count records on page @CurrentPage</text>
                 }
             </span>
 
@@ -198,6 +213,7 @@
                 </button>
             </div>
         </div>
+
     </div>
 </div>
 
@@ -205,65 +221,73 @@
     private List<PatientDto> Data = new();
 
     private string SearchText = string.Empty;
-
-    private string StatusFilter = "All Statuses";
+    private string StatusFilter = string.Empty;
 
     private const int PageSize = 10;
+    private const int ApiPageSize = PageSize + 1;
 
     private int CurrentPage = 1;
-
     private bool HasNextPage;
-
     private bool IsLoading;
-
     private string? ErrorMessage;
+
+    private int _loadRequestVersion;
 
     protected override async Task OnInitializedAsync()
     {
         await LoadPatientsAsync();
     }
 
-    // =========================
-    // API DATA
-    // =========================
-
     private async Task LoadPatientsAsync()
     {
+        var requestVersion = ++_loadRequestVersion;
+
         IsLoading = true;
         ErrorMessage = null;
 
         try
         {
-            var status = StatusFilter == "All Statuses"
-                ? null
-                : StatusFilter;
-
             var patients = await PatientApiService.GetPatientsAsync(
-                search: SearchText,
-                status: status,
+                search: SearchText.Trim(),
+                status: GetApiStatusFilter(),
                 page: CurrentPage,
-                pageSize: PageSize);
+                pageSize: ApiPageSize);
 
-            Data = patients ?? new List<PatientDto>();
+            if (requestVersion != _loadRequestVersion)
+                return;
 
-            HasNextPage = Data.Count == PageSize;
+            var results = patients ?? new List<PatientDto>();
+
+            HasNextPage = results.Count > PageSize;
+            Data = results.Take(PageSize).ToList();
         }
         catch (Exception ex)
         {
+            if (requestVersion != _loadRequestVersion)
+                return;
+
             Data = new List<PatientDto>();
             HasNextPage = false;
-
             ErrorMessage = $"Unable to load patients. {ex.Message}";
         }
         finally
         {
-            IsLoading = false;
+            if (requestVersion == _loadRequestVersion)
+                IsLoading = false;
         }
     }
 
-    // =========================
-    // SEARCH AND FILTER
-    // =========================
+    private string? GetApiStatusFilter()
+    {
+        return StatusFilter switch
+        {
+            "1" => "Active",
+            "2" => "Inactive",
+            "3" => "Deceased",
+            "4" => "Merged",
+            _ => null
+        };
+    }
 
     private async Task OnSearchChanged()
     {
@@ -276,10 +300,6 @@
         CurrentPage = 1;
         await LoadPatientsAsync();
     }
-
-    // =========================
-    // PAGINATION
-    // =========================
 
     private async Task PreviousPage()
     {
@@ -299,10 +319,6 @@
         await LoadPatientsAsync();
     }
 
-    // =========================
-    // NAVIGATION
-    // =========================
-
     private void ViewPatient(Guid patientGuid)
     {
         NavigationManager.NavigateTo(
@@ -315,11 +331,9 @@
             $"/patients/{patientGuid}/edit");
     }
 
-    // =========================
-    // HELPERS
-    // =========================
-
-    private string GetInitials(string? firstName, string? lastName)
+    private static string GetInitials(
+        string? firstName,
+        string? lastName)
     {
         var firstInitial = string.IsNullOrWhiteSpace(firstName)
             ? ""
@@ -332,13 +346,14 @@
         return $"{firstInitial}{lastInitial}".ToUpperInvariant();
     }
 
-    private string GetStatusClass(string? status)
+    private static string GetStatusClass(string? status)
     {
         return status?.ToLowerInvariant() switch
         {
             "active" => "active",
             "inactive" => "inactive",
-            "pending" => "pending",
+            "deceased" => "inactive",
+            "merged" => "pending",
             _ => ""
         };
     }

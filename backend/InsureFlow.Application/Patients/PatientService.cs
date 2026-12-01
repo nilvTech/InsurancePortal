@@ -1,3 +1,4 @@
+
 using InsureFlow.Application.Abstractions;
 using InsureFlow.Application.Persistence;
 using InsureFlow.Application.Tenants;
@@ -278,6 +279,24 @@ public sealed class PatientService : IPatientService
                 request.ReferralSource,
                 nameof(request.ReferralSource));
 
+        // Preserve the existing status when older API callers
+        // do not provide a Status value.
+        var patientStatus = patient.Status;
+
+        if (!string.IsNullOrWhiteSpace(request.Status))
+        {
+            patientStatus = ParseEnum<PatientStatus>(
+                request.Status,
+                nameof(request.Status));
+
+            if (!Enum.IsDefined(patientStatus))
+            {
+                throw new ArgumentException(
+                    "Invalid patient status.",
+                    nameof(request.Status));
+            }
+        }
+
         patient.UpdateIdentifiers(
             patientId,
             mrn,
@@ -298,6 +317,34 @@ public sealed class PatientService : IPatientService
             request.PreferredPharmacy,
             referralSource,
             request.Notes);
+
+        // Update the domain status using its existing methods.
+        if (patient.Status != patientStatus)
+        {
+            switch (patientStatus)
+            {
+                case PatientStatus.Active:
+                    patient.Activate();
+                    break;
+
+                case PatientStatus.Inactive:
+                    patient.Deactivate();
+                    break;
+
+                case PatientStatus.Deceased:
+                    patient.MarkDeceased();
+                    break;
+
+                case PatientStatus.Merged:
+                    patient.MarkMerged();
+                    break;
+
+                default:
+                    throw new ArgumentException(
+                        "Invalid patient status.",
+                        nameof(request.Status));
+            }
+        }
 
         await _patientRepository.UpdateAsync(
             patient,

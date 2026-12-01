@@ -1,3 +1,4 @@
+
 using InsureFlow.Application.PatientInsurances;
 using InsureFlow.Contracts.PatientInsurances;
 using Microsoft.AspNetCore.Mvc;
@@ -14,20 +15,19 @@ public sealed class PatientInsurancesController(
     [ProducesResponseType(
         typeof(IReadOnlyList<PatientInsuranceDto>),
         StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<IReadOnlyList<PatientInsuranceDto>>> Get(
-        [FromQuery] long patientId,
+        [FromQuery] long? patientId,
         [FromQuery] PatientInsuranceListRequest request,
         CancellationToken cancellationToken)
     {
-        if (patientId <= 0)
+        if (patientId.HasValue && patientId.Value <= 0)
         {
-            return BadRequest(
-                new
-                {
-                    title = "Invalid patient ID.",
-                    detail =
-                        "patientId must be greater than zero."
-                });
+            return BadRequest(new
+            {
+                title = "Invalid patient ID.",
+                detail = "patientId must be greater than zero."
+            });
         }
 
         var result = await service.GetPagedAsync(
@@ -164,10 +164,9 @@ public sealed class PatientInsurancesController(
         Guid id,
         CancellationToken cancellationToken)
     {
-        var updated =
-            await service.MarkEligibilityVerifiedAsync(
-                id,
-                cancellationToken);
+        var updated = await service.MarkEligibilityVerifiedAsync(
+            id,
+            cancellationToken);
 
         if (!updated)
         {
@@ -184,10 +183,9 @@ public sealed class PatientInsurancesController(
         Guid id,
         CancellationToken cancellationToken)
     {
-        var updated =
-            await service.MarkEligibilityInactiveAsync(
-                id,
-                cancellationToken);
+        var updated = await service.MarkEligibilityInactiveAsync(
+            id,
+            cancellationToken);
 
         if (!updated)
         {
@@ -204,10 +202,9 @@ public sealed class PatientInsurancesController(
         Guid id,
         CancellationToken cancellationToken)
     {
-        var updated =
-            await service.MarkEligibilityErrorAsync(
-                id,
-                cancellationToken);
+        var updated = await service.MarkEligibilityErrorAsync(
+            id,
+            cancellationToken);
 
         if (!updated)
         {

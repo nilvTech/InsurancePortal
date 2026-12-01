@@ -1,688 +1,653 @@
+
 @page "/insurance/details"
 @page "/insurance/{InsuranceId:guid}"
 
+@using insureflow_portal.Models.Insurance
+@using insureflow_portal.Services.Insurance
+@using Microsoft.AspNetCore.Components
+
+@inject IPatientInsuranceApiService InsuranceService
+@inject NavigationManager NavigationManager
+
+<PageTitle>Insurance Details | InsureFlow</PageTitle>
 
 <div class="insurance-details-page">
 
-    <a href="/insurance" class="back-link">
-        ← Back to Insurance
-    </a>
-
-
-    <!-- HEADER -->
-
-    <div class="insurance-header">
-
-        <div class="insurance-title">
-
-            <div class="payer-logo">
-                ABC
-            </div>
-
-            <div>
-
-                <div class="eyebrow">
-                    PRIMARY INSURANCE
+    @if (isLoading)
+    {
+        <div class="details-loading">
+            <div class="loading-spinner"></div>
+            <span>Loading insurance details...</span>
+        </div>
+    }
+    else if (!string.IsNullOrWhiteSpace(loadError))
+    {
+        <div class="details-error">
+            <div class="error-content">
+                <h2>Unable to load insurance details</h2>
+                <p>@loadError</p>
+                <div class="error-actions">
+                    <button type="button" class="btn-secondary" @onclick="LoadInsuranceAsync">
+                        Try Again
+                    </button>
+                    <button type="button" class="btn-primary" @onclick="GoBack">
+                        Back to Insurance
+                    </button>
                 </div>
+            </div>
+        </div>
+    }
+    else if (insurance is not null)
+    {
+        <!-- PAGE HEADER -->
+        <div class="details-page-header">
+            <div class="header-left">
+                <button type="button"
+                        class="back-button"
+                        @onclick="GoBack">
+                    <span class="back-arrow">←</span>
+                    Back to Insurance
+                </button>
 
-                <h1>
-                    ABC Health
-                </h1>
-
-                <p>
-                    Commercial PPO · John Smith · MRN-10001
-                </p>
-
+                <div class="page-heading">
+                    <div class="eyebrow">INSURANCE MANAGEMENT</div>
+                    <h1>Insurance Details</h1>
+                    <p>View and manage patient insurance coverage information.</p>
+                </div>
             </div>
 
-            <span class="active-status">
-                Active
-            </span>
+            <div class="header-actions">
+                <button type="button"
+                        class="btn-secondary"
+                        @onclick="LoadInsuranceAsync">
+                    Refresh
+                </button>
 
+                <button type="button"
+                        class="btn-primary"
+                        @onclick="EditInsurance">
+                    Edit Insurance
+                </button>
+            </div>
         </div>
 
-
-        <div class="header-actions">
-
-            <button class="secondary-button">
-                Verify Eligibility
-            </button>
-
-            <a href="/insurance/create" class="primary-button">
-                Edit Insurance
-            </a>
-
-        </div>
-
-    </div>
-
-
-    <!-- COVERAGE SUMMARY -->
-
-    <div class="coverage-summary">
-
-        <div>
-            <label>Coverage Level</label>
-            <strong>Primary</strong>
-        </div>
-
-        <div>
-            <label>Insurance Type</label>
-            <strong>Commercial</strong>
-        </div>
-
-        <div>
-            <label>Plan Type</label>
-            <strong>PPO</strong>
-        </div>
-
-        <div>
-            <label>Effective Date</label>
-            <strong>01/01/2026</strong>
-        </div>
-
-        <div>
-            <label>Eligibility</label>
-            <strong class="verified">
-                ✓ Verified
-            </strong>
-        </div>
-
-    </div>
-
-
-    <!-- TABS -->
-
-    <div class="tabs">
-
-        <a class="active">
-            Overview
-        </a>
-
-        <a>
-            Eligibility
-        </a>
-
-        <a>
-            Benefits
-        </a>
-
-        <a>
-            Claims
-        </a>
-
-        <a>
-            Authorizations
-        </a>
-
-        <a>
-            Verification History
-        </a>
-
-    </div>
-
-
-    <!-- CONTENT -->
-
-    <div class="details-grid">
-
-
-        <!-- PATIENT -->
-
-        <section class="panel">
-
-            <div class="panel-title">
-
-                <h2>
-                    Patient
-                </h2>
-
-                <a href="/patients/details">
-                    View Patient
-                </a>
-
-            </div>
-
-
-            <div class="patient-profile">
-
-                <div class="avatar">
-                    JS
+        <!-- INSURANCE SUMMARY -->
+        <section class="insurance-summary-card">
+            <div class="summary-main">
+                <div class="payer-avatar">
+                    @GetInitials(insurance.PayerName)
                 </div>
 
-                <div>
-
-                    <strong>
-                        John Smith
-                    </strong>
-
-                    <small>
-                        MRN-10001
-                    </small>
-
-                </div>
-
-            </div>
-
-
-            <div class="info-grid">
-
-                <div>
-                    <label>Date of Birth</label>
-                    <strong>01/15/1980</strong>
-                </div>
-
-                <div>
-                    <label>Gender</label>
-                    <strong>Male</strong>
-                </div>
-
-                <div>
-                    <label>Organization</label>
-                    <strong>Demo Medical Group</strong>
-                </div>
-
-                <div>
-                    <label>Location</label>
-                    <strong>Main Clinic</strong>
-                </div>
-
-            </div>
-
-        </section>
-
-
-        <!-- PAYER -->
-
-        <section class="panel">
-
-            <div class="panel-title">
-
-                <h2>
-                    Payer Information
-                </h2>
-
-            </div>
-
-
-            <div class="info-grid">
-
-                <div>
-                    <label>Payer</label>
-                    <strong>ABC Health</strong>
-                </div>
-
-                <div>
-                    <label>Plan</label>
-                    <strong>Commercial PPO</strong>
-                </div>
-
-                <div>
-                    <label>Plan Type</label>
-                    <strong>PPO</strong>
-                </div>
-
-                <div>
-                    <label>Coverage Type</label>
-                    <strong>Commercial</strong>
-                </div>
-
-                <div>
-                    <label>Member ID</label>
-                    <strong>ABC123456</strong>
-                </div>
-
-                <div>
-                    <label>Subscriber ID</label>
-                    <strong>SUB123456</strong>
-                </div>
-
-                <div>
-                    <label>Group Number</label>
-                    <strong>GRP-001</strong>
-                </div>
-
-            </div>
-
-        </section>
-
-
-        <!-- SUBSCRIBER -->
-
-        <section class="panel">
-
-            <div class="panel-title">
-
-                <h2>
-                    Subscriber / Policy Holder
-                </h2>
-
-            </div>
-
-
-            <div class="info-grid">
-
-                <div>
-                    <label>Policy Holder</label>
-                    <strong>
-                        John Michael Smith
-                    </strong>
-                </div>
-
-                <div>
-                    <label>Relationship</label>
-                    <strong>
-                        Self
-                    </strong>
-                </div>
-
-                <div>
-                    <label>Subscriber ID</label>
-                    <strong>
-                        SUB123456
-                    </strong>
-                </div>
-
-                <div>
-                    <label>Effective Date</label>
-                    <strong>
-                        01/01/2026
-                    </strong>
-                </div>
-
-                <div>
-                    <label>Termination Date</label>
-                    <strong>
-                        —
-                    </strong>
-                </div>
-
-                <div>
-                    <label>Coverage Status</label>
-                    <strong class="verified">
-                        Active
-                    </strong>
-                </div>
-
-            </div>
-
-        </section>
-
-
-        <!-- BENEFITS -->
-
-        <section class="panel">
-
-            <div class="panel-title">
-
-                <h2>
-                    Benefits & Cost Sharing
-                </h2>
-
-                <a>
-                    Update
-                </a>
-
-            </div>
-
-
-            <div class="benefit-grid">
-
-                <div class="benefit-card">
-
-                    <label>
-                        Copay
-                    </label>
-
-                    <strong>
-                        $30.00
-                    </strong>
-
-                    <small>
-                        Office Visit
-                    </small>
-
-                </div>
-
-
-                <div class="benefit-card">
-
-                    <label>
-                        Coinsurance
-                    </label>
-
-                    <strong>
-                        20%
-                    </strong>
-
-                    <small>
-                        After deductible
-                    </small>
-
-                </div>
-
-
-                <div class="benefit-card">
-
-                    <label>
-                        Deductible
-                    </label>
-
-                    <strong>
-                        $1,500.00
-                    </strong>
-
-                    <small>
-                        Individual
-                    </small>
-
-                </div>
-
-
-                <div class="benefit-card">
-
-                    <label>
-                        Out-of-Pocket Maximum
-                    </label>
-
-                    <strong>
-                        $6,500.00
-                    </strong>
-
-                    <small>
-                        Individual
-                    </small>
-
-                </div>
-
-            </div>
-
-        </section>
-
-
-        <!-- ELIGIBILITY -->
-
-        <section class="panel">
-
-            <div class="panel-title">
-
-                <h2>
-                    Eligibility Verification
-                </h2>
-
-                <span class="verified-pill">
-                    ✓ Verified
-                </span>
-
-            </div>
-
-
-            <div class="verification-status">
-
-                <div class="verification-icon">
-                    ✓
-                </div>
-
-                <div>
-
-                    <strong>
-                        Coverage is active
-                    </strong>
-
-                    <p>
-                        ABC Health confirmed active coverage for this patient.
+                <div class="payer-information">
+                    <div class="payer-title-row">
+                        <h2>@insurance.PayerName</h2>
+                        <span class="@GetStatusCssClass(insurance.InsuranceStatus)">
+                            @FormatStatus(insurance.InsuranceStatus)
+                        </span>
+                    </div>
+
+                    <p class="patient-summary-name">
+                        Patient: <strong>@insurance.PatientName</strong>
                     </p>
 
-                    <small>
-                        Last verified: September 1, 2026 at 09:12 AM
-                    </small>
-
+                    <div class="member-summary">
+                        <span>Member ID</span>
+                        <strong>@DisplayValue(insurance.MemberId)</strong>
+                    </div>
                 </div>
-
             </div>
 
+            <div class="summary-metrics">
+                <div class="summary-metric">
+                    <span class="metric-label">Coverage Priority</span>
+                    <strong>@FormatStatus(insurance.CoveragePriority)</strong>
+                </div>
 
-            <div class="info-grid">
+                <div class="summary-metric">
+                    <span class="metric-label">Insurance Type</span>
+                    <strong>@FormatStatus(insurance.InsuranceType)</strong>
+                </div>
 
-                <div>
-                    <label>Verification Source</label>
-                    <strong>
-                        Electronic Eligibility
+                <div class="summary-metric">
+                    <span class="metric-label">Eligibility</span>
+                    <strong class="@GetEligibilityCssClass(insurance.EligibilityStatus)">
+                        @FormatStatus(insurance.EligibilityStatus)
                     </strong>
                 </div>
 
-                <div>
-                    <label>Response</label>
-                    <strong>
-                        Active Coverage
-                    </strong>
+                <div class="summary-metric">
+                    <span class="metric-label">Last Verified</span>
+                    <strong>@FormatDateTime(insurance.LastVerifiedAt)</strong>
                 </div>
-
-                <div>
-                    <label>Effective Date</label>
-                    <strong>
-                        01/01/2026
-                    </strong>
-                </div>
-
-                <div>
-                    <label>Next Verification</label>
-                    <strong>
-                        10/01/2026
-                    </strong>
-                </div>
-
             </div>
-
         </section>
 
-
-        <!-- COVERAGE PRIORITY -->
-
-        <section class="panel">
-
-            <div class="panel-title">
-
-                <h2>
-                    Coverage Priority
-                </h2>
-
+        <!-- FEEDBACK -->
+        @if (!string.IsNullOrWhiteSpace(actionMessage))
+        {
+            <div class="details-success-message">
+                @actionMessage
             </div>
+        }
 
+        @if (!string.IsNullOrWhiteSpace(actionError))
+        {
+            <div class="details-error-message">
+                @actionError
+            </div>
+        }
 
-            <div class="coverage-priority">
+        <!-- TABS -->
+        <div class="details-tabs">
+            <button type="button"
+                    class="@GetTabCssClass("overview")"
+                    @onclick='() => SelectTab("overview")'>
+                Overview
+            </button>
 
-                <div class="priority active">
+            <button type="button"
+                    class="@GetTabCssClass("eligibility")"
+                    @onclick='() => SelectTab("eligibility")'>
+                Eligibility
+            </button>
 
-                    <span class="number">
-                        1
-                    </span>
+            <button type="button"
+                    class="@GetTabCssClass("benefits")"
+                    @onclick='() => SelectTab("benefits")'>
+                Benefits
+            </button>
 
-                    <div>
+            <button type="button"
+                    class="@GetTabCssClass("claims")"
+                    @onclick='() => SelectTab("claims")'>
+                Claims
+            </button>
 
-                        <strong>
-                            ABC Health
-                        </strong>
+            <button type="button"
+                    class="@GetTabCssClass("authorizations")"
+                    @onclick='() => SelectTab("authorizations")'>
+                Authorizations
+            </button>
 
-                        <small>
-                            Commercial PPO
-                        </small>
+            <button type="button"
+                    class="@GetTabCssClass("history")"
+                    @onclick='() => SelectTab("history")'>
+                Verification History
+            </button>
+        </div>
 
+        <!-- TAB CONTENT -->
+        <div class="details-tab-content">
+
+            @if (activeTab == "overview")
+            {
+                <section class="details-section">
+                    <div class="section-heading">
+                        <div>
+                            <h3>Insurance Information</h3>
+                            <p>Patient insurance and payer details.</p>
+                        </div>
                     </div>
 
-                    <span class="priority-label">
-                        Primary
-                    </span>
+                    <div class="details-grid">
+                        <DetailField Label="Patient Name"
+                                     Value="@insurance.PatientName" />
 
-                </div>
+                        <DetailField Label="Patient ID"
+                                     Value="@insurance.PatientId.ToString()" />
 
+                        <DetailField Label="Payer Name"
+                                     Value="@insurance.PayerName" />
 
-                <div class="priority">
+                        <DetailField Label="Insurance Plan"
+                                     Value="@insurance.InsurancePlanName" />
 
-                    <span class="number">
-                        2
-                    </span>
+                        <DetailField Label="Insurance Type"
+                                     Value="@FormatStatus(insurance.InsuranceType)" />
 
-                    <div>
+                        <DetailField Label="Coverage Priority"
+                                     Value="@FormatStatus(insurance.CoveragePriority)" />
 
-                        <strong>
-                            Demo Medicare
-                        </strong>
+                        <DetailField Label="Insurance Status"
+                                     Value="@FormatStatus(insurance.InsuranceStatus)" />
 
-                        <small>
-                            Medicare Advantage
-                        </small>
+                        <DetailField Label="Member ID"
+                                     Value="@insurance.MemberId" />
 
+                        <DetailField Label="Group Number"
+                                     Value="@insurance.GroupNumber" />
+
+                        <DetailField Label="Payer ID"
+                                     Value="@insurance.PayerIdDisplay" />
+
+                        <DetailField Label="Subscriber ID"
+                                     Value="@insurance.SubscriberId" />
+
+                        <DetailField Label="Subscriber Relationship"
+                                     Value="@FormatStatus(insurance.SubscriberRelationship)" />
+
+                        <DetailField Label="Subscriber First Name"
+                                     Value="@insurance.SubscriberFirstName" />
+
+                        <DetailField Label="Subscriber Last Name"
+                                     Value="@insurance.SubscriberLastName" />
+
+                        <DetailField Label="Effective Date"
+                                     Value="@FormatDate(insurance.EffectiveDate)" />
+
+                        <DetailField Label="Termination Date"
+                                     Value="@FormatDate(insurance.TerminationDate)" />
+
+                        <DetailField Label="Eligibility Status"
+                                     Value="@FormatStatus(insurance.EligibilityStatus)" />
+
+                        <DetailField Label="Last Verified"
+                                     Value="@FormatDateTime(insurance.LastVerifiedAt)" />
+                    </div>
+                </section>
+
+                <section class="details-section record-information-section">
+                    <div class="section-heading">
+                        <div>
+                            <h3>Record Information</h3>
+                            <p>System and audit information for this insurance record.</p>
+                        </div>
                     </div>
 
-                    <span class="priority-label secondary">
-                        Secondary
-                    </span>
+                    <div class="details-grid">
+                        <DetailField Label="Insurance Record ID"
+                                     Value="@insurance.Id.ToString()" />
 
-                </div>
+                        <DetailField Label="Tenant ID"
+                                     Value="@insurance.TenantId.ToString()" />
 
+                        <DetailField Label="Created At"
+                                     Value="@FormatDateTime(insurance.CreatedAtUtc)" />
 
-                <div class="priority empty">
+                        <DetailField Label="Last Updated"
+                                     Value="@FormatDateTime(insurance.UpdatedAtUtc)" />
 
-                    <span class="number">
-                        3
-                    </span>
-
-                    <div>
-
-                        <strong>
-                            No Tertiary Coverage
-                        </strong>
-
-                        <small>
-                            Additional coverage not recorded
-                        </small>
-
+                        <DetailField Label="Active Record"
+                                     Value="@(insurance.IsActive ? "Yes" : "No")" />
+                    </div>
+                </section>
+            }
+            else if (activeTab == "eligibility")
+            {
+                <section class="details-section">
+                    <div class="section-heading">
+                        <div>
+                            <h3>Eligibility Information</h3>
+                            <p>Current eligibility status recorded for this insurance.</p>
+                        </div>
                     </div>
 
-                </div>
+                    <div class="eligibility-status-card">
+                        <div class="eligibility-status-content">
+                            <span class="metric-label">Current Eligibility Status</span>
+                            <strong class="@GetEligibilityCssClass(insurance.EligibilityStatus)">
+                                @FormatStatus(insurance.EligibilityStatus)
+                            </strong>
+                            <span class="eligibility-date">
+                                Last verified: @FormatDateTime(insurance.LastVerifiedAt)
+                            </span>
+                        </div>
+                    </div>
 
-            </div>
+                    <div class="eligibility-actions-section">
+                        <h4>Update Recorded Eligibility Status</h4>
+                        <p>
+                            These actions update the eligibility status stored in InsureFlow.
+                            They do not submit a real-time eligibility inquiry to the payer.
+                        </p>
 
-        </section>
+                        <div class="eligibility-actions">
+                            <button type="button"
+                                    class="btn-primary"
+                                    disabled="@isUpdating"
+                                    @onclick='() => UpdateEligibility("Verified")'>
+                                Mark Verified
+                            </button>
 
+                            <button type="button"
+                                    class="btn-secondary"
+                                    disabled="@isUpdating"
+                                    @onclick='() => UpdateEligibility("Inactive")'>
+                                Mark Inactive
+                            </button>
 
-        <!-- ACTIVITY -->
+                            <button type="button"
+                                    class="btn-danger"
+                                    disabled="@isUpdating"
+                                    @onclick='() => UpdateEligibility("Error")'>
+                                Mark Error
+                            </button>
+                        </div>
 
-        <section class="panel full-width">
+                        @if (isUpdating)
+                        {
+                            <div class="action-progress">
+                                Updating eligibility status...
+                            </div>
+                        }
+                    </div>
+                </section>
+            }
+            else if (activeTab == "benefits")
+            {
+                <section class="details-section">
+                    <div class="section-heading">
+                        <div>
+                            <h3>Benefits Information</h3>
+                            <p>Coverage benefits and cost-sharing information.</p>
+                        </div>
+                    </div>
 
-            <div class="panel-title">
+                    <div class="details-empty-state">
+                        <div class="empty-state-icon">i</div>
+                        <h4>Benefits information is not available</h4>
+                        <p>
+                            The current patient insurance API does not provide benefit details
+                            such as copay, coinsurance, deductible, or out-of-pocket maximum.
+                            These values are not displayed until supported by the backend.
+                        </p>
+                    </div>
+                </section>
+            }
+            else if (activeTab == "claims")
+            {
+                <section class="details-section">
+                    <div class="section-heading">
+                        <div>
+                            <h3>Related Claims</h3>
+                            <p>Claims associated with this patient insurance record.</p>
+                        </div>
+                    </div>
 
-                <h2>
-                    Verification History
-                </h2>
+                    <div class="details-empty-state">
+                        <div class="empty-state-icon">i</div>
+                        <h4>Claims are not connected to this view</h4>
+                        <p>
+                            Claim information is not currently loaded by this insurance
+                            details page.
+                        </p>
+                    </div>
+                </section>
+            }
+            else if (activeTab == "authorizations")
+            {
+                <section class="details-section">
+                    <div class="section-heading">
+                        <div>
+                            <h3>Related Authorizations</h3>
+                            <p>Authorizations associated with this patient insurance record.</p>
+                        </div>
+                    </div>
 
-                <a>
-                    View All
-                </a>
+                    <div class="details-empty-state">
+                        <div class="empty-state-icon">i</div>
+                        <h4>Authorizations are not connected to this view</h4>
+                        <p>
+                            Authorization information is not currently loaded by this
+                            insurance details page.
+                        </p>
+                    </div>
+                </section>
+            }
+            else if (activeTab == "history")
+            {
+                <section class="details-section">
+                    <div class="section-heading">
+                        <div>
+                            <h3>Verification History</h3>
+                            <p>Available verification information for this insurance record.</p>
+                        </div>
+                    </div>
 
-            </div>
+                    <div class="details-grid">
+                        <DetailField Label="Current Eligibility Status"
+                                     Value="@FormatStatus(insurance.EligibilityStatus)" />
 
+                        <DetailField Label="Last Verified At"
+                                     Value="@FormatDateTime(insurance.LastVerifiedAt)" />
 
-            <div class="activity-table">
+                        <DetailField Label="Insurance Created At"
+                                     Value="@FormatDateTime(insurance.CreatedAtUtc)" />
 
-                <div class="activity-row header">
+                        <DetailField Label="Insurance Updated At"
+                                     Value="@FormatDateTime(insurance.UpdatedAtUtc)" />
+                    </div>
 
-                    <span>Date / Time</span>
-                    <span>Source</span>
-                    <span>Response</span>
-                    <span>Performed By</span>
-                    <span>Status</span>
+                    <div class="details-information-note">
+                        A complete verification event history is not currently exposed
+                        by the patient insurance API.
+                    </div>
+                </section>
+            }
 
-                </div>
-
-
-                <div class="activity-row">
-
-                    <span>
-                        09/01/2026 09:12 AM
-                    </span>
-
-                    <span>
-                        Electronic Eligibility
-                    </span>
-
-                    <span>
-                        Active Coverage
-                    </span>
-
-                    <span>
-                        System
-                    </span>
-
-                    <span class="verified-pill">
-                        Verified
-                    </span>
-
-                </div>
-
-
-                <div class="activity-row">
-
-                    <span>
-                        08/01/2026 10:21 AM
-                    </span>
-
-                    <span>
-                        Electronic Eligibility
-                    </span>
-
-                    <span>
-                        Active Coverage
-                    </span>
-
-                    <span>
-                        System
-                    </span>
-
-                    <span class="verified-pill">
-                        Verified
-                    </span>
-
-                </div>
-
-
-                <div class="activity-row">
-
-                    <span>
-                        07/01/2026 02:44 PM
-                    </span>
-
-                    <span>
-                        Payer Portal
-                    </span>
-
-                    <span>
-                        Active Coverage
-                    </span>
-
-                    <span>
-                        Jane Admin
-                    </span>
-
-                    <span class="verified-pill">
-                        Verified
-                    </span>
-
-                </div>
-
-            </div>
-
-        </section>
-
-    </div>
-
+        </div>
+    }
 </div>
 
-
 @code {
-
     [Parameter]
-    public Guid? InsuranceId { get; set; }
+    public Guid InsuranceId { get; set; }
 
+    private PatientInsuranceDto? insurance;
+
+    private bool isLoading = true;
+    private bool isUpdating;
+
+    private string activeTab = "overview";
+    private string? loadError;
+    private string? actionMessage;
+    private string? actionError;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadInsuranceAsync();
+    }
+
+    private async Task LoadInsuranceAsync()
+    {
+        isLoading = true;
+        loadError = null;
+        actionError = null;
+        actionMessage = null;
+
+        try
+        {
+            if (InsuranceId == Guid.Empty)
+            {
+                throw new InvalidOperationException(
+                    "A valid insurance record ID was not provided.");
+            }
+
+            insurance = await InsuranceService.GetPatientInsuranceByIdAsync(
+                InsuranceId);
+
+            if (insurance is null)
+            {
+                loadError = "The requested insurance record was not found.";
+            }
+        }
+        catch (Exception ex)
+        {
+            loadError = ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void SelectTab(string tab)
+    {
+        activeTab = tab;
+        actionError = null;
+        actionMessage = null;
+    }
+
+    private async Task UpdateEligibility(string status)
+    {
+        if (insurance is null || isUpdating)
+        {
+            return;
+        }
+
+        isUpdating = true;
+        actionError = null;
+        actionMessage = null;
+
+        try
+        {
+            switch (status)
+            {
+                case "Verified":
+                    await InsuranceService.MarkEligibilityVerifiedAsync(
+                        insurance.Id);
+                    break;
+
+                case "Inactive":
+                    await InsuranceService.MarkEligibilityInactiveAsync(
+                        insurance.Id);
+                    break;
+
+                case "Error":
+                    await InsuranceService.MarkEligibilityErrorAsync(
+                        insurance.Id);
+                    break;
+
+                default:
+                    throw new InvalidOperationException(
+                        "Unsupported eligibility status.");
+            }
+
+            actionMessage =
+                $"Eligibility status successfully updated to {status}.";
+
+            await LoadInsuranceAfterUpdateAsync();
+        }
+        catch (Exception ex)
+        {
+            actionError = $"Unable to update eligibility: {ex.Message}";
+        }
+        finally
+        {
+            isUpdating = false;
+        }
+    }
+
+    private async Task LoadInsuranceAfterUpdateAsync()
+    {
+        var updatedInsurance =
+            await InsuranceService.GetPatientInsuranceByIdAsync(InsuranceId);
+
+        if (updatedInsurance is not null)
+        {
+            insurance = updatedInsurance;
+        }
+    }
+
+    private void EditInsurance()
+    {
+        NavigationManager.NavigateTo(
+            $"/insurance/{InsuranceId}/edit");
+    }
+
+    private void GoBack()
+    {
+        NavigationManager.NavigateTo("/insurance");
+    }
+
+    private static string DisplayValue(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value)
+            ? "Not available"
+            : value;
+    }
+
+    private static string FormatStatus(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return "Not available";
+        }
+
+        return string.Join(
+            " ",
+            value.Replace("_", " ")
+                 .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                 .Select(word =>
+                    char.ToUpperInvariant(word[0]) +
+                    word[1..].ToLowerInvariant()));
+    }
+
+    private static string FormatDate(DateTime? value)
+    {
+        return value.HasValue
+            ? value.Value.ToString("MMM dd, yyyy")
+            : "Not available";
+    }
+
+    private static string FormatDateTime(DateTime? value)
+    {
+        return value.HasValue
+            ? value.Value.ToString("MMM dd, yyyy hh:mm tt")
+            : "Not available";
+    }
+
+    private static string GetInitials(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return "IN";
+        }
+
+        var words = name.Split(
+            ' ',
+            StringSplitOptions.RemoveEmptyEntries);
+
+        if (words.Length == 1)
+        {
+            return words[0].Length >= 2
+                ? words[0][..2].ToUpperInvariant()
+                : words[0].ToUpperInvariant();
+        }
+
+        return $"{words[0][0]}{words[^1][0]}".ToUpperInvariant();
+    }
+
+    private static string GetStatusCssClass(string? status)
+    {
+        return status?.Trim().ToUpperInvariant() switch
+        {
+            "ACTIVE" => "status-badge status-active",
+            "INACTIVE" => "status-badge status-inactive",
+            "TERMINATED" => "status-badge status-inactive",
+            "PENDING" => "status-badge status-pending",
+            "EXPIRED" => "status-badge status-inactive",
+            _ => "status-badge status-neutral"
+        };
+    }
+
+    private static string GetEligibilityCssClass(string? status)
+    {
+        return status?.Trim().ToUpperInvariant() switch
+        {
+            "VERIFIED" => "eligibility-value eligibility-verified",
+            "INACTIVE" => "eligibility-value eligibility-inactive",
+            "ERROR" => "eligibility-value eligibility-error",
+            "NOTVERIFIED" => "eligibility-value eligibility-pending",
+            "NOT_VERIFIED" => "eligibility-value eligibility-pending",
+            _ => "eligibility-value eligibility-pending"
+        };
+    }
+
+    private string GetTabCssClass(string tab)
+    {
+        return activeTab == tab
+            ? "details-tab active"
+            : "details-tab";
+    }
 }

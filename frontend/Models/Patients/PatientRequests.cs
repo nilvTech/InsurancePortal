@@ -1,3 +1,4 @@
+
 namespace insureflow_portal.Models.Patients;
 
 public sealed record CreatePatientRequest(
@@ -32,4 +33,5 @@ public sealed record UpdatePatientRequest(
     string PatientClass,
     string? PreferredPharmacy,
     string? ReferralSource,
-    string? Notes);
+    string? Notes,
+    string? Status = null);

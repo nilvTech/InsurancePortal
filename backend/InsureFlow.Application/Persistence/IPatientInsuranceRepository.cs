@@ -1,3 +1,4 @@
+
 using InsureFlow.Domain.Entities;
 
 namespace InsureFlow.Application.Persistence;
@@ -5,7 +6,7 @@ namespace InsureFlow.Application.Persistence;
 public interface IPatientInsuranceRepository
 {
     Task<IReadOnlyList<PatientInsurance>> GetPagedAsync(
-        long patientId,
+        long? patientId,
         string? search,
         string? status,
         string? insuranceType,
@@ -18,7 +19,7 @@ public interface IPatientInsuranceRepository
     Task<PatientInsurance?> GetByExternalIdAsync(
         Guid externalId,
         CancellationToken cancellationToken = default);
-        
+
     Task<PatientInsurance?> GetByIdAsync(
         long id,
         CancellationToken cancellationToken = default);

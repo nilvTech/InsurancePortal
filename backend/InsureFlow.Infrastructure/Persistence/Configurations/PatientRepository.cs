@@ -1,5 +1,7 @@
-﻿using InsureFlow.Application.Persistence;
+﻿
+using InsureFlow.Application.Persistence;
 using InsureFlow.Domain.Entities;
+using InsureFlow.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace InsureFlow.Infrastructure.Persistence.Repositories;
@@ -8,8 +10,7 @@ public sealed class PatientRepository : IPatientRepository
 {
     private readonly InsureFlowDbContext _dbContext;
 
-    public PatientRepository(
-        InsureFlowDbContext dbContext)
+    public PatientRepository(InsureFlowDbContext dbContext)
     {
         _dbContext = dbContext;
     }
@@ -43,30 +44,35 @@ public sealed class PatientRepository : IPatientRepository
                  x.PreferredName.Contains(normalizedSearch)));
         }
 
-        if (!string.IsNullOrWhiteSpace(status))
+        if (!string.IsNullOrWhiteSpace(status) &&
+            Enum.TryParse<PatientStatus>(
+                status.Trim(),
+                true,
+                out var parsedStatus) &&
+            Enum.IsDefined(parsedStatus))
         {
-            var normalizedStatus = status.Trim();
-
-            query = query.Where(x =>
-                x.Status.ToString() == normalizedStatus);
+            query = query.Where(x => x.Status == parsedStatus);
         }
 
-        if (!string.IsNullOrWhiteSpace(gender))
+        if (!string.IsNullOrWhiteSpace(gender) &&
+            Enum.TryParse<PatientGender>(
+                gender.Trim(),
+                true,
+                out var parsedGender) &&
+            Enum.IsDefined(parsedGender))
         {
-            var normalizedGender = gender.Trim();
-
-            query = query.Where(x =>
-                x.Gender.ToString() == normalizedGender);
+            query = query.Where(x => x.Gender == parsedGender);
         }
 
-        if (!string.IsNullOrWhiteSpace(patientClass))
+        if (!string.IsNullOrWhiteSpace(patientClass) &&
+            Enum.TryParse<PatientClass>(
+                patientClass.Trim(),
+                true,
+                out var parsedPatientClass) &&
+            Enum.IsDefined(parsedPatientClass))
         {
-            var normalizedPatientClass =
-                patientClass.Trim();
-
-            query = query.Where(x =>
-                x.PatientClass.ToString() ==
-                normalizedPatientClass);
+            query = query.Where(
+                x => x.PatientClass == parsedPatientClass);
         }
 
         return await query
@@ -109,8 +115,7 @@ public sealed class PatientRepository : IPatientRepository
         if (excludeExternalId.HasValue)
         {
             query = query.Where(
-                x => x.ExternalId !=
-                     excludeExternalId.Value);
+                x => x.ExternalId != excludeExternalId.Value);
         }
 
         return await query.AnyAsync(cancellationToken);
@@ -127,8 +132,7 @@ public sealed class PatientRepository : IPatientRepository
         if (excludeExternalId.HasValue)
         {
             query = query.Where(
-                x => x.ExternalId !=
-                     excludeExternalId.Value);
+                x => x.ExternalId != excludeExternalId.Value);
         }
 
         return await query.AnyAsync(cancellationToken);
@@ -140,14 +144,12 @@ public sealed class PatientRepository : IPatientRepository
         CancellationToken cancellationToken = default)
     {
         var query = _dbContext.Patients
-            .Where(x =>
-                x.AccountNumber == accountNumber);
+            .Where(x => x.AccountNumber == accountNumber);
 
         if (excludeExternalId.HasValue)
         {
             query = query.Where(
-                x => x.ExternalId !=
-                     excludeExternalId.Value);
+                x => x.ExternalId != excludeExternalId.Value);
         }
 
         return await query.AnyAsync(cancellationToken);
@@ -167,14 +169,12 @@ public sealed class PatientRepository : IPatientRepository
         CancellationToken cancellationToken = default)
     {
         _dbContext.Patients.Update(patient);
-
         return Task.CompletedTask;
     }
 
     public async Task SaveChangesAsync(
         CancellationToken cancellationToken = default)
     {
-        await _dbContext.SaveChangesAsync(
-            cancellationToken);
+        await _dbContext.SaveChangesAsync(cancellationToken);
     }
 }

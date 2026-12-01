@@ -1,0 +1,15 @@
+
+<div class="detail-field">
+    <span class="detail-label">@Label</span>
+    <strong class="detail-value">
+        @(string.IsNullOrWhiteSpace(Value) ? "Not available" : Value)
+    </strong>
+</div>
+
+@code {
+    [Parameter]
+    public string Label { get; set; } = string.Empty;
+
+    [Parameter]
+    public string? Value { get; set; }
+}

@@ -13,7 +13,7 @@ public sealed class PatientInsuranceService(
     : IPatientInsuranceService
 {
     public async Task<IReadOnlyList<PatientInsuranceDto>> GetPagedAsync(
-        long patientId,
+        long ? patientId,
         PatientInsuranceListRequest request,
         CancellationToken cancellationToken = default)
     {

@@ -4,8 +4,7 @@ using insureflow_portal.Configuration;
 using insureflow_portal.Services.Api;
 using insureflow_portal.Services.Dashboard;
 using insureflow_portal.Services.Patients;
-
-
+using insureflow_portal.Services.Insurance;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -50,7 +49,9 @@ builder.Services.AddHttpClient<IApiClient, ApiClient>(
     });
 builder.Services.AddScoped<IDashboardApiService, DashboardApiService>();
 builder.Services.AddScoped<IPatientApiService, PatientApiService>();
-
+builder.Services.AddScoped<IPayerApiService, PayerApiService>();
+builder.Services.AddScoped<IInsurancePlanApiService, InsurancePlanApiService>();
+builder.Services.AddScoped<IPatientInsuranceApiService, PatientInsuranceApiService>();
 
 // Blazor services
 builder.Services.AddRazorComponents()
