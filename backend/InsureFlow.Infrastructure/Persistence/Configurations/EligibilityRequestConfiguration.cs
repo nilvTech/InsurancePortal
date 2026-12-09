@@ -1,4 +1,4 @@
-using InsureFlow.Domain.Entities;
+﻿using InsureFlow.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -65,7 +65,9 @@ public sealed class EligibilityRequestConfiguration
 
         builder.Property(x => x.RequestType)
             .HasColumnName("request_type")
-            .HasConversion<string>()
+            .HasConversion(
+                value => ToDatabaseRequestType(value),
+                value => FromDatabaseRequestType(value))
             .HasMaxLength(30)
             .IsRequired();
 
@@ -155,4 +157,33 @@ public sealed class EligibilityRequestConfiguration
             .HasForeignKey(x => x.EligibilityRequestId)
             .OnDelete(DeleteBehavior.Cascade);
     }
-}
+
+    private static string ToDatabaseRequestType(
+        InsureFlow.Domain.Enums.EligibilityRequestType value)
+    {
+        return value switch
+        {
+            InsureFlow.Domain.Enums.EligibilityRequestType.Manual => "MANUAL",
+            InsureFlow.Domain.Enums.EligibilityRequestType.RealTime => "REAL_TIME",
+            InsureFlow.Domain.Enums.EligibilityRequestType.Scheduled => "SCHEDULED",
+            InsureFlow.Domain.Enums.EligibilityRequestType.Batch => "BATCH",
+            _ => throw new InvalidOperationException(
+                $"Unknown eligibility request type: {value}")
+        };
+    }
+
+    private static InsureFlow.Domain.Enums.EligibilityRequestType
+        FromDatabaseRequestType(string value)
+    {
+        return value switch
+        {
+            "MANUAL" => InsureFlow.Domain.Enums.EligibilityRequestType.Manual,
+            "REAL_TIME" => InsureFlow.Domain.Enums.EligibilityRequestType.RealTime,
+            "SCHEDULED" => InsureFlow.Domain.Enums.EligibilityRequestType.Scheduled,
+            "BATCH" => InsureFlow.Domain.Enums.EligibilityRequestType.Batch,
+            _ => throw new InvalidOperationException(
+                $"Unknown eligibility request type in database: {value}")
+        };
+    }}
+
+

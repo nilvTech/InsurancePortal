@@ -1,5 +1,16 @@
+
 @page "/eligibility/create"
 
+@using insureflow_portal.Models.Insurance
+@using insureflow_portal.Models.Eligibility
+@using insureflow_portal.Services.Patients
+@using insureflow_portal.Services.Insurance
+@using insureflow_portal.Services.Eligibility
+
+@inject IPatientApiService PatientService
+@inject IPatientInsuranceApiService InsuranceService
+@inject IEligibilityApiService EligibilityService
+@inject NavigationManager NavigationManager
 
 <div class="eligibility-create-page">
 
@@ -8,491 +19,452 @@
     </a>
 
     <div class="page-header">
-
-        <div class="eyebrow">
-            ELIGIBILITY VERIFICATION
-        </div>
-
-        <h1>
-            Verify Eligibility
-        </h1>
-
-        <p>
-            Submit an eligibility request to the payer or clearinghouse.
-        </p>
-
+        <div class="eyebrow">ELIGIBILITY VERIFICATION</div>
+        <h1>Verify Eligibility</h1>
+        <p>Submit an eligibility request for a patient's insurance coverage.</p>
     </div>
-
 
     <div class="form-card">
 
-
-        <!-- REQUEST TYPE -->
-
         <div class="section-heading">
-
             <span>01</span>
-
             <div>
                 <h2>Verification Method</h2>
-
-                <p>
-                    Select how this eligibility verification should be processed.
-                </p>
+                <p>Select the available verification method.</p>
             </div>
-
         </div>
-
 
         <div class="method-grid">
-
             <label class="method-card selected">
-
-                <input type="radio"
-                       name="method"
-                       checked />
-
-                <span class="method-icon">
-                    ✓
-                </span>
-
+                <input type="radio" name="method" checked disabled />
+                <span class="method-icon">✓</span>
                 <span>
                     <strong>Manual Verification</strong>
-                    <small>
-                        Submit an immediate verification request.
-                    </small>
+                    <small>Create an eligibility request.</small>
                 </span>
-
             </label>
 
-
-            <label class="method-card">
-
-                <input type="radio"
-                       name="method" />
-
-                <span class="method-icon">
-                    ⚡
-                </span>
-
+            <label class="method-card disabled">
+                <input type="radio" name="method" disabled />
+                <span class="method-icon">⚡</span>
                 <span>
                     <strong>Automated</strong>
-                    <small>
-                        Process using configured payer integration.
-                    </small>
+                    <small>Payer integration not configured.</small>
                 </span>
-
             </label>
 
-
-            <label class="method-card">
-
-                <input type="radio"
-                       name="method" />
-
-                <span class="method-icon">
-                    ◷
-                </span>
-
+            <label class="method-card disabled">
+                <input type="radio" name="method" disabled />
+                <span class="method-icon">◷</span>
                 <span>
                     <strong>Scheduled</strong>
-                    <small>
-                        Schedule recurring verification.
-                    </small>
+                    <small>Scheduling is not available yet.</small>
                 </span>
-
             </label>
 
-
-            <label class="method-card">
-
-                <input type="radio"
-                       name="method" />
-
-                <span class="method-icon">
-                    ▦
-                </span>
-
+            <label class="method-card disabled">
+                <input type="radio" name="method" disabled />
+                <span class="method-icon">▦</span>
                 <span>
                     <strong>Batch</strong>
-                    <small>
-                        Verify multiple patient coverages.
-                    </small>
+                    <small>Batch processing is not available yet.</small>
                 </span>
-
             </label>
-
         </div>
-
-
-        <!-- PATIENT -->
 
         <div class="section-heading">
-
             <span>02</span>
-
             <div>
                 <h2>Patient & Insurance</h2>
-
-                <p>
-                    Select the patient and insurance coverage to verify.
-                </p>
+                <p>Select the patient and their insurance coverage.</p>
             </div>
-
         </div>
-
 
         <div class="form-grid">
 
             <div class="form-field full">
-
                 <label>Patient *</label>
-
-                <select>
-
-                    <option>
-                        Select patient
-                    </option>
-
-                    <option selected>
-                        John Smith — MRN-10001
-                    </option>
-
-                    <option>
-                        Mary Jones — MRN-10002
-                    </option>
-
-                    <option>
-                        Robert Brown — MRN-10003
-                    </option>
-
-                    <option>
-                        Linda Davis — MRN-10004
-                    </option>
-
+                <select value="@SelectedPatientId" @onchange="OnPatientChanged">
+                    <option value="">Select patient</option>
+                    @foreach (var patient in Patients)
+                    {
+                        <option value="@GetPatientId(patient)">
+                            @GetPatientDisplay(patient)
+                        </option>
+                    }
                 </select>
-
             </div>
 
-
             <div class="form-field">
-
                 <label>Coverage *</label>
-
-                <select>
-
-                    <option>
-                        ABC Health — Commercial PPO — Primary
-                    </option>
-
-                    <option>
-                        Demo Medicare — Medicare Advantage — Secondary
-                    </option>
-
+                <select value="@SelectedInsuranceId" @onchange="OnInsuranceChanged">
+                    <option value="">Select insurance coverage</option>
+                    @foreach (var insurance in PatientInsurances)
+                    {
+                        <option value="@insurance.Id">
+                            @insurance.PayerName — @insurance.InsuranceType — @insurance.CoveragePriority
+                        </option>
+                    }
                 </select>
-
             </div>
 
-
             <div class="form-field">
-
                 <label>Coverage Level</label>
-
-                <input value="Primary"
-                       readonly />
-
+                <input value="@SelectedInsurance?.CoveragePriority" readonly />
             </div>
 
-
             <div class="form-field">
-
                 <label>Insurance Type</label>
-
-                <input value="Commercial"
-                       readonly />
-
+                <input value="@SelectedInsurance?.InsuranceType" readonly />
             </div>
 
-
             <div class="form-field">
-
                 <label>Payer</label>
-
-                <input value="ABC Health"
-                       readonly />
-
+                <input value="@SelectedInsurance?.PayerName" readonly />
             </div>
 
         </div>
 
-
-        <!-- MEMBER -->
-
         <div class="section-heading">
-
             <span>03</span>
-
             <div>
                 <h2>Member Information</h2>
-
-                <p>
-                    Information used to construct the eligibility request.
-                </p>
+                <p>Member information is populated from the selected insurance record.</p>
             </div>
-
         </div>
-
 
         <div class="form-grid">
 
             <div class="form-field">
-
                 <label>Member ID *</label>
-
-                <input value="ABC123456" />
-
+                <input value="@SelectedInsurance?.MemberId" readonly />
             </div>
 
-
             <div class="form-field">
-
                 <label>Subscriber ID</label>
-
-                <input value="SUB123456" />
-
+                <input value="@SelectedInsurance?.SubscriberId" readonly />
             </div>
 
-
             <div class="form-field">
-
                 <label>Group Number</label>
-
-                <input value="GRP-001" />
-
+                <input value="@SelectedInsurance?.GroupNumber" readonly />
             </div>
 
-
             <div class="form-field">
-
                 <label>Relationship</label>
-
-                <select>
-
-                    <option>Self</option>
-                    <option>Spouse</option>
-                    <option>Child</option>
-                    <option>Other</option>
-
-                </select>
-
+                <input value="@SelectedInsurance?.SubscriberRelationship" readonly />
             </div>
 
         </div>
 
-
-        <!-- TRANSACTION -->
-
         <div class="section-heading">
-
             <span>04</span>
-
             <div>
                 <h2>Eligibility Transaction</h2>
-
-                <p>
-                    Configure the transaction source and payer routing.
-                </p>
+                <p>Configure the request information.</p>
             </div>
-
         </div>
-
 
         <div class="form-grid">
 
             <div class="form-field">
-
                 <label>Transaction Standard</label>
-
-                <select>
-
-                    <option>X12 270/271</option>
-                    <option>REST API</option>
-                    <option>SOAP API</option>
-                    <option>Manual</option>
-
-                </select>
-
+                <input value="Internal Eligibility Request" readonly />
             </div>
 
-
             <div class="form-field">
-
-                <label>Clearinghouse</label>
-
-                <select>
-
-                    <option>Default Clearinghouse</option>
-                    <option>Availity</option>
-                    <option>Change Healthcare</option>
-                    <option>Direct Payer</option>
-
-                </select>
-
+                <label>Request Source</label>
+                <input value="API" readonly />
             </div>
 
-
             <div class="form-field">
-
                 <label>Service Type</label>
-
-                <select>
-
-                    <option>Health Benefit Plan Coverage</option>
-                    <option>Hospital</option>
-                    <option>Medical Care</option>
-                    <option>Dental Care</option>
-                    <option>Mental Health</option>
-                    <option>Pharmacy</option>
-
+                <select @bind="ServiceType">
+                    <option value="30">Health Benefit Plan Coverage</option>
+                    <option value="48">Hospital</option>
+                    <option value="98">Professional Physician Visit</option>
+                    <option value="35">Dental Care</option>
+                    <option value="86">Emergency Services</option>
+                    <option value="88">Pharmacy</option>
                 </select>
-
             </div>
-
 
             <div class="form-field">
-
                 <label>Service Date</label>
-
-                <input type="date"
-                       value="2026-09-02" />
-
+                <input type="date" @bind="ServiceDate" />
             </div>
 
         </div>
 
-
-        <!-- SCHEDULE -->
-
         <div class="section-heading">
-
             <span>05</span>
-
             <div>
-                <h2>Scheduling</h2>
-
-                <p>
-                    Optional scheduling configuration for recurring verification.
-                </p>
+                <h2>Request Information</h2>
+                <p>Optional reference information for tracking this request.</p>
             </div>
-
         </div>
 
-
-        <div class="schedule-box">
-
-            <label class="checkbox-row">
-
-                <input type="checkbox" />
-
-                <span>
-                    Schedule recurring eligibility verification
-                </span>
-
-            </label>
-
-
-            <div class="form-grid">
-
-                <div class="form-field">
-
-                    <label>Frequency</label>
-
-                    <select>
-
-                        <option>Daily</option>
-                        <option>Weekly</option>
-                        <option>Monthly</option>
-
-                    </select>
-
-                </div>
-
-
-                <div class="form-field">
-
-                    <label>Next Verification</label>
-
-                    <input type="date"
-                           value="2026-10-01" />
-
-                </div>
-
+        <div class="form-grid">
+            <div class="form-field full">
+                <label>Request Number (Optional)</label>
+                <input @bind="RequestNumber"
+                       placeholder="Enter an external reference number" />
             </div>
-
         </div>
-
-
-        <!-- OPTIONS -->
 
         <div class="section-heading">
-
             <span>06</span>
-
             <div>
-                <h2>Processing Options</h2>
-
-                <p>
-                    Control how the request should be processed.
-                </p>
+                <h2>Processing Information</h2>
+                <p>Review what will happen when you submit this request.</p>
             </div>
-
         </div>
-
 
         <div class="options">
-
             <label>
-                <input type="checkbox" checked />
-                Store normalized eligibility response
+                <input type="checkbox" checked disabled />
+                Create eligibility request and audit history
             </label>
-
             <label>
-                <input type="checkbox" checked />
-                Store payer response
+                <input type="checkbox" checked disabled />
+                Store request information
             </label>
-
             <label>
-                <input type="checkbox" checked />
-                Extract benefit information
+                <input type="checkbox" checked disabled />
+                Allow response recording through the API
             </label>
-
-            <label>
-                <input type="checkbox" checked />
-                Create audit record
-            </label>
-
         </div>
 
+        @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+        {
+            <div class="error-message">@ErrorMessage</div>
+        }
 
-        <!-- ACTIONS -->
+        @if (!string.IsNullOrWhiteSpace(SuccessMessage))
+        {
+            <div class="success-message">@SuccessMessage</div>
+        }
 
         <div class="form-actions">
 
-            <a href="/eligibility"
-               class="cancel-button">
+            <button type="button"
+                    class="cancel-button"
+                    @onclick="Cancel">
                 Cancel
-            </a>
-
-            <button class="draft-button">
-                Save Draft
             </button>
 
-            <button class="primary-button">
-                Submit Verification
+            <button type="button"
+                    class="primary-button"
+                    disabled="@(!CanSubmit || IsSubmitting)"
+                    @onclick="SubmitRequest">
+                @(IsSubmitting ? "Submitting..." : "Submit Verification")
             </button>
 
         </div>
 
     </div>
-
 </div>
+
+@code {
+    private List<object> Patients = [];
+    private List<PatientInsuranceDto> AllInsurances = [];
+    private List<PatientInsuranceDto> PatientInsurances = [];
+
+    private string SelectedPatientId = string.Empty;
+    private string SelectedInsuranceId = string.Empty;
+
+    private string ServiceType = "30";
+    private DateTime ServiceDate = DateTime.Today;
+    private string? RequestNumber;
+
+    private bool IsLoading;
+    private bool IsSubmitting;
+
+    private string? ErrorMessage;
+    private string? SuccessMessage;
+
+    private PatientInsuranceDto? SelectedInsurance =>
+        PatientInsurances.FirstOrDefault(x =>
+            x.Id.ToString() == SelectedInsuranceId);
+
+    private bool CanSubmit =>
+        !IsLoading &&
+        !IsSubmitting &&
+        SelectedInsurance is not null &&
+        !string.IsNullOrWhiteSpace(SelectedInsurance.MemberId);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadFormData();
+    }
+
+    private async Task LoadFormData()
+    {
+        IsLoading = true;
+        ErrorMessage = null;
+
+        try
+        {
+            var patientTask = PatientService.GetPatientsAsync(
+                page: 1,
+                pageSize: 100);
+
+            var insuranceTask = InsuranceService.GetPatientInsurancesAsync(
+                page: 1,
+                pageSize: 100);
+
+            await Task.WhenAll(patientTask, insuranceTask);
+
+            Patients = (await patientTask)?
+                .Cast<object>()
+                .ToList() ?? [];
+
+            AllInsurances = (await insuranceTask)?
+                .Where(x => x.IsActive)
+                .ToList() ?? [];
+
+            PatientInsurances = [];
+
+            if (Patients.Count == 0)
+            {
+                ErrorMessage = "No patients were found. Create a patient before submitting an eligibility request.";
+            }
+            else if (AllInsurances.Count == 0)
+            {
+                ErrorMessage = "No active insurance records were found.";
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Unable to load patient and insurance data: {ex.Message}";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private void OnPatientChanged(ChangeEventArgs args)
+    {
+        SelectedPatientId = args.Value?.ToString() ?? string.Empty;
+        SelectedInsuranceId = string.Empty;
+
+        PatientInsurances = Guid.TryParse(SelectedPatientId, out var patientId)
+            ? AllInsurances
+                .Where(x => x.PatientId == patientId)
+                .ToList()
+            : [];
+
+        ErrorMessage = null;
+        SuccessMessage = null;
+    }
+
+    private void OnInsuranceChanged(ChangeEventArgs args)
+    {
+        SelectedInsuranceId = args.Value?.ToString() ?? string.Empty;
+        ErrorMessage = null;
+        SuccessMessage = null;
+    }
+
+    private async Task SubmitRequest()
+    {
+        if (!CanSubmit || SelectedInsurance is null)
+            return;
+
+        IsSubmitting = true;
+        ErrorMessage = null;
+        SuccessMessage = null;
+
+        try
+        {
+            var insurance = SelectedInsurance;
+
+            var request = new CreateEligibilityRequest
+            {
+                PatientId = insurance.PatientInternalId,
+                PatientInsuranceId = insurance.InternalId,
+                PayerId = insurance.PayerInternalId,
+                RequestNumber = string.IsNullOrWhiteSpace(RequestNumber)
+                    ? null
+                    : RequestNumber.Trim(),
+                RequestType = "Manual",
+                Source = "API",
+                TraceId = Guid.NewGuid().ToString(),
+                RawRequest = System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    ServiceType,
+                    ServiceDate,
+                    InsuranceId = insurance.Id
+                })
+            };
+
+            var result = await EligibilityService.CreateAsync(request);
+
+            if (result is null)
+            {
+                ErrorMessage = "The eligibility request could not be created.";
+                return;
+            }
+
+            NavigationManager.NavigateTo($"/eligibility/details/{result.Id}");
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Unable to submit eligibility request: {ex.Message}";
+        }
+        finally
+        {
+            IsSubmitting = false;
+        }
+    }
+
+    private void Cancel()
+    {
+        NavigationManager.NavigateTo("/eligibility");
+    }
+
+    private static Guid GetPatientId(object patient)
+    {
+        var value = patient.GetType()
+            .GetProperty("Id")?
+            .GetValue(patient);
+
+        return value is Guid id ? id : Guid.Empty;
+    }
+
+    private static string GetPatientDisplay(object patient)
+    {
+        var type = patient.GetType();
+
+        string? Read(params string[] names)
+        {
+            foreach (var name in names)
+            {
+                var value = type.GetProperty(name)?.GetValue(patient)?.ToString();
+
+                if (!string.IsNullOrWhiteSpace(value))
+                    return value;
+            }
+
+            return null;
+        }
+
+        var fullName = Read("FullName", "DisplayName", "PatientName");
+
+        if (string.IsNullOrWhiteSpace(fullName))
+        {
+            var firstName = Read("FirstName", "GivenName");
+            var lastName = Read("LastName", "FamilyName");
+            fullName = $"{firstName} {lastName}".Trim();
+        }
+
+        var mrn = Read("MRN", "Mrn", "MedicalRecordNumber");
+
+        if (string.IsNullOrWhiteSpace(fullName))
+            fullName = GetPatientId(patient).ToString();
+
+        return string.IsNullOrWhiteSpace(mrn)
+            ? fullName
+            : $"{fullName} — {mrn}";
+    }
+}

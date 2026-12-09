@@ -1,4 +1,11 @@
+
 @page "/claims/details"
+
+@using System.Globalization
+@using insureflow_portal.Models.Claims
+@using insureflow_portal.Services.Claims
+
+@inject IClaimApiService ClaimService
 
 <div class="claims-page">
 
@@ -11,259 +18,814 @@
 
         <div class="header-actions">
             <a href="/claims/list" class="secondary-button">← Back</a>
-            <a href="/claims/validation" class="secondary-button">Validate</a>
-            <a href="/claims/submission" class="primary-button">Submit Claim</a>
+
+            @if (Claim is not null)
+            {
+                <a href="@($"/claims/validation?id={Claim.Id}")"
+                   class="secondary-button">Validate</a>
+
+                <a href="@($"/claims/submission?id={Claim.Id}")"
+                   class="primary-button">Submit Claim</a>
+            }
         </div>
     </div>
 
-    <div class="claim-header-card">
+    @if (IsLoading)
+    {
+        <div class="content-card">
+            <p>Loading claim details...</p>
+        </div>
+    }
+    else if (!string.IsNullOrWhiteSpace(ErrorMessage))
+    {
+        <div class="content-card">
+            <h2>Unable to load claim</h2>
+            <p>@ErrorMessage</p>
 
-        <div class="claim-title">
-            <div class="claim-icon">CL</div>
+            <button type="button"
+                    class="primary-button"
+                    @onclick="LoadClaimAsync">
+                Retry
+            </button>
+        </div>
+    }
+    else if (Claim is null)
+    {
+        <div class="content-card">
+            <h2>Claim not found</h2>
+            <p>No claim information is available for the selected claim.</p>
+            <a href="/claims/list" class="secondary-button">Back to Claims</a>
+        </div>
+    }
+    else
+    {
+        <div class="claim-header-card">
+            <div class="claim-title">
+                <div class="claim-icon">CL</div>
+                <div>
+                    <span>CLAIM NUMBER</span>
+                    <h2>@Claim.ClaimNumber</h2>
+                    <small>
+                        @Claim.ClaimType Claim • Created
+                        @Claim.CreatedAtUtc.ToLocalTime().ToString("MM/dd/yyyy")
+                    </small>
+                </div>
+            </div>
 
-            <div>
-                <span>CLAIM NUMBER</span>
-                <h2>CLM-2026-001248</h2>
-                <small>Professional Claim • Created 09/03/2026</small>
+            <div class="claim-status">
+                <span class="status @GetStatusCssClass(Claim.Status)">
+                    @FormatStatus(Claim.Status)
+                </span>
+
+                <small>
+                    @if (Claim.UpdatedAtUtc.HasValue)
+                    {
+                        <span>
+                            Last updated
+                            @Claim.UpdatedAtUtc.Value.ToLocalTime().ToString("MM/dd/yyyy hh:mm tt")
+                        </span>
+                    }
+                    else
+                    {
+                        <span>Not updated</span>
+                    }
+                </small>
             </div>
         </div>
 
-        <div class="claim-status">
-            <span class="status submitted">Submitted</span>
-            <small>Last updated 09/04/2026 09:42 AM</small>
-        </div>
-
-    </div>
-
-    <div class="summary-grid">
-
-        <div class="summary-card">
-            <span>Total Charge</span>
-            <strong>$1,250.00</strong>
-            <small>Submitted amount</small>
-        </div>
-
-        <div class="summary-card">
-            <span>Allowed</span>
-            <strong>$980.00</strong>
-            <small>Payer allowed amount</small>
-        </div>
-
-        <div class="summary-card">
-            <span>Paid</span>
-            <strong>$784.00</strong>
-            <small>Payment received</small>
-        </div>
-
-        <div class="summary-card warning">
-            <span>Patient Responsibility</span>
-            <strong>$196.00</strong>
-            <small>Outstanding</small>
-        </div>
-
-    </div>
-
-    <div class="tab-bar">
-        <a class="active" href="/claims/details">Overview</a>
-        <a href="/claims/details">Patient</a>
-        <a href="/claims/details">Insurance</a>
-        <a href="/claims/details">Providers</a>
-        <a href="/claims/details">Diagnoses</a>
-        <a href="/claims/details">Procedures</a>
-        <a href="/claims/details">Submission</a>
-        <a href="/claims/details">History</a>
-    </div>
-
-    <section class="content-card">
-
-        <div class="section-heading">
-            <div>
-                <h2>Claim Information</h2>
-                <p>Core claim and billing information.</p>
+        <div class="summary-grid">
+            <div class="summary-card">
+                <span>Total Charge</span>
+                <strong>@FormatCurrency(Claim.TotalChargeAmount)</strong>
+                <small>Claim charge amount</small>
             </div>
 
-            <a href="/claims/create" class="secondary-button">Edit Claim</a>
-        </div>
-
-        <div class="detail-grid">
-
-            <div class="detail-item">
-                <span>Claim Number</span>
-                <strong>CLM-2026-001248</strong>
+            <div class="summary-card">
+                <span>Claim Lines</span>
+                <strong>@ClaimLines.Count</strong>
+                <small>Services billed</small>
             </div>
 
-            <div class="detail-item">
+            <div class="summary-card">
                 <span>Claim Type</span>
-                <strong>Professional</strong>
+                <strong>@Claim.ClaimType</strong>
+                <small>Claim classification</small>
             </div>
 
-            <div class="detail-item">
-                <span>Patient Account</span>
-                <strong>PA-10245</strong>
+            <div class="summary-card">
+                <span>Status</span>
+                <strong>@FormatStatus(Claim.Status)</strong>
+                <small>Current internal status</small>
             </div>
-
-            <div class="detail-item">
-                <span>Place of Service</span>
-                <strong>11 — Office</strong>
-            </div>
-
-            <div class="detail-item">
-                <span>Date of Service</span>
-                <strong>09/03/2026</strong>
-            </div>
-
-            <div class="detail-item">
-                <span>Claim Frequency</span>
-                <strong>Original</strong>
-            </div>
-
         </div>
 
-    </section>
-
-    <div class="two-column">
+        <div class="tab-bar">
+            <a class="active" href="@($"/claims/details?id={Claim.Id}")">Overview</a>
+            <a href="@($"/claims/history?id={Claim.Id}")">History</a>
+            <a href="@($"/claims/validation?id={Claim.Id}")">Validation</a>
+            <a href="@($"/claims/response?id={Claim.Id}")">Response</a>
+            <a href="@($"/claims/rejection?id={Claim.Id}")">Rejections</a>
+        </div>
 
         <section class="content-card">
-
             <div class="section-heading">
                 <div>
-                    <h2>Patient</h2>
-                    <p>Patient associated with this claim.</p>
+                    <h2>Claim Information</h2>
+                    <p>Core claim and billing information.</p>
                 </div>
             </div>
 
             <div class="detail-grid">
-
                 <div class="detail-item">
-                    <span>Name</span>
-                    <strong>Robert Johnson</strong>
+                    <span>Claim Number</span>
+                    <strong>@Claim.ClaimNumber</strong>
                 </div>
 
                 <div class="detail-item">
-                    <span>MRN</span>
-                    <strong>MRN-10245</strong>
+                    <span>Claim Type</span>
+                    <strong>@Claim.ClaimType</strong>
                 </div>
 
                 <div class="detail-item">
-                    <span>Date of Birth</span>
-                    <strong>04/18/1981</strong>
+                    <span>Claim ID</span>
+                    <strong>@Claim.Id</strong>
                 </div>
 
                 <div class="detail-item">
-                    <span>Account Number</span>
-                    <strong>PA-10245</strong>
+                    <span>Tenant ID</span>
+                    <strong>@Claim.TenantId</strong>
                 </div>
 
+                <div class="detail-item">
+                    <span>Service From</span>
+                    <strong>@Claim.ServiceFrom.ToString("MM/dd/yyyy")</strong>
+                </div>
+
+                <div class="detail-item">
+                    <span>Service To</span>
+                    <strong>@Claim.ServiceTo.ToString("MM/dd/yyyy")</strong>
+                </div>
+
+                <div class="detail-item">
+                    <span>Current Status</span>
+                    <strong>@FormatStatus(Claim.Status)</strong>
+                </div>
+
+                <div class="detail-item">
+                    <span>Total Charge</span>
+                    <strong>@FormatCurrency(Claim.TotalChargeAmount)</strong>
+                </div>
+
+                <div class="detail-item">
+                    <span>Created</span>
+                    <strong>@Claim.CreatedAtUtc.ToLocalTime().ToString("MM/dd/yyyy hh:mm tt")</strong>
+                </div>
+
+                <div class="detail-item">
+                    <span>Updated</span>
+                    <strong>
+                        @(Claim.UpdatedAtUtc?.ToLocalTime().ToString("MM/dd/yyyy hh:mm tt") ?? "—")
+                    </strong>
+                </div>
             </div>
 
+            @if (!string.IsNullOrWhiteSpace(Claim.Notes))
+            {
+                <div class="detail-item">
+                    <span>Notes</span>
+                    <strong>@Claim.Notes</strong>
+                </div>
+            }
         </section>
 
-        <section class="content-card">
+        <div class="two-column">
+            <section class="content-card">
+                <div class="section-heading">
+                    <div>
+                        <h2>Patient</h2>
+                        <p>Patient associated with this claim.</p>
+                    </div>
+                </div>
 
+                <div class="detail-grid">
+                    <div class="detail-item">
+                        <span>Patient ID</span>
+                        <strong>@Claim.PatientId</strong>
+                    </div>
+
+                    <div class="detail-item">
+                        <span>Insurance Record ID</span>
+                        <strong>@Claim.PatientInsuranceId</strong>
+                    </div>
+                </div>
+            </section>
+
+            <section class="content-card">
+                <div class="section-heading">
+                    <div>
+                        <h2>Insurance and Provider</h2>
+                        <p>Claim coverage and billing provider references.</p>
+                    </div>
+                </div>
+
+                <div class="detail-grid">
+                    <div class="detail-item">
+                        <span>Payer ID</span>
+                        <strong>@Claim.PayerId</strong>
+                    </div>
+
+                    <div class="detail-item">
+                        <span>Provider ID</span>
+                        <strong>@Claim.ProviderId</strong>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <section class="content-card">
             <div class="section-heading">
                 <div>
-                    <h2>Insurance</h2>
-                    <p>Coverage used for this claim.</p>
+                    <h2>Submission Information</h2>
+                    <p>Claim submission references and timestamps.</p>
                 </div>
             </div>
 
             <div class="detail-grid">
-
                 <div class="detail-item">
-                    <span>Payer</span>
-                    <strong>Blue Cross Blue Shield</strong>
+                    <span>Payer Claim Number</span>
+                    <strong>@(Claim.PayerClaimNumber ?? "—")</strong>
                 </div>
 
                 <div class="detail-item">
-                    <span>Member ID</span>
-                    <strong>X123456789</strong>
+                    <span>Submission Reference</span>
+                    <strong>@(Claim.SubmissionReference ?? "—")</strong>
                 </div>
 
                 <div class="detail-item">
-                    <span>Group Number</span>
-                    <strong>GRP-88219</strong>
+                    <span>Submitted At</span>
+                    <strong>
+                        @(Claim.SubmittedAtUtc?.ToLocalTime().ToString("MM/dd/yyyy hh:mm tt") ?? "—")
+                    </strong>
                 </div>
 
                 <div class="detail-item">
-                    <span>Priority</span>
-                    <strong>Primary</strong>
+                    <span>Last Status Checked</span>
+                    <strong>
+                        @(Claim.LastStatusCheckedAtUtc?.ToLocalTime().ToString("MM/dd/yyyy hh:mm tt") ?? "—")
+                    </strong>
                 </div>
-
             </div>
+        </section>
+
+       
+        <section class="content-card">
+
+            <div class="section-heading">
+                <div>
+                    <h2>Claim Lines</h2>
+                    <p>Manage CPT/HCPCS services, units and billing charges.</p>
+                </div>
+
+                @if (IsDraftClaim)
+                {
+                    <button type="button"
+                            class="primary-button"
+                            disabled="@IsSavingLine"
+                            @onclick="StartNewLine">
+                        + Add Claim Line
+                    </button>
+                }
+            </div>
+
+            @if (!IsDraftClaim)
+            {
+                <div class="line-status-notice">
+                    <strong>Claim is read-only</strong>
+                    <p>
+                        Claim lines cannot be added, edited or deleted because this claim
+                        is currently @FormatStatus(Claim.Status).
+                        Only draft claims can be modified.
+                    </p>
+                </div>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(LineMessage))
+            {
+                <div class="line-success-message">@LineMessage</div>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(LineError))
+            {
+                <div class="line-error-message">@LineError</div>
+            }
+
+            @if (ShowLineForm && IsDraftClaim)
+            {
+                <div class="line-form-card">
+
+                    <div class="section-heading">
+                        <div>
+                            <h2>@(EditingLineId.HasValue ? "Edit Claim Line" : "Add Claim Line")</h2>
+                            <p>Enter the procedure, service and billing information.</p>
+                        </div>
+                    </div>
+
+                    <div class="form-grid">
+
+                        <div class="field">
+                            <label for="lineNumber">Line Number *</label>
+                            <input id="lineNumber"
+                                   type="number"
+                                   min="1"
+                                   @bind="LineNumber" />
+                        </div>
+
+                        <div class="field">
+                            <label for="procedureCode">CPT / HCPCS Code *</label>
+                            <input id="procedureCode"
+                                   type="text"
+                                   maxlength="20"
+                                   placeholder="e.g. 99213"
+                                   @bind="ProcedureCode" />
+                        </div>
+
+                        <div class="field">
+                            <label for="serviceDate">Date of Service *</label>
+                            <input id="serviceDate"
+                                   type="date"
+                                   @bind="LineServiceDate" />
+                        </div>
+
+                        <div class="field">
+                            <label for="units">Units *</label>
+                            <input id="units"
+                                   type="number"
+                                   min="0.01"
+                                   step="0.01"
+                                   @bind="LineUnits" />
+                        </div>
+
+                        <div class="field">
+                            <label for="chargeAmount">Charge Amount ($) *</label>
+                            <input id="chargeAmount"
+                                   type="number"
+                                   min="0"
+                                   step="0.01"
+                                   placeholder="0.00"
+                                   @bind="LineChargeAmount" />
+                        </div>
+
+                        <div class="field">
+                            <label for="placeOfService">Place of Service</label>
+                            <input id="placeOfService"
+                                   type="text"
+                                   maxlength="10"
+                                   placeholder="e.g. 11"
+                                   @bind="PlaceOfService" />
+                        </div>
+
+                        <div class="field">
+                            <label for="modifier1">Modifier 1</label>
+                            <input id="modifier1"
+                                   maxlength="2"
+                                   placeholder="Modifier"
+                                   @bind="Modifier1" />
+                        </div>
+
+                        <div class="field">
+                            <label for="modifier2">Modifier 2</label>
+                            <input id="modifier2"
+                                   maxlength="2"
+                                   placeholder="Modifier"
+                                   @bind="Modifier2" />
+                        </div>
+
+                        <div class="field">
+                            <label for="modifier3">Modifier 3</label>
+                            <input id="modifier3"
+                                   maxlength="2"
+                                   placeholder="Modifier"
+                                   @bind="Modifier3" />
+                        </div>
+
+                        <div class="field">
+                            <label for="modifier4">Modifier 4</label>
+                            <input id="modifier4"
+                                   maxlength="2"
+                                   placeholder="Modifier"
+                                   @bind="Modifier4" />
+                        </div>
+
+                        <div class="field field-wide">
+                            <label for="diagnosisPointers">Diagnosis Pointers</label>
+                            <input id="diagnosisPointers"
+                                   type="text"
+                                   maxlength="50"
+                                   placeholder="e.g. A, B"
+                                   @bind="DiagnosisPointers" />
+                        </div>
+
+                    </div>
+
+                    <div class="form-footer">
+                        <button type="button"
+                                class="secondary-button"
+                                disabled="@IsSavingLine"
+                                @onclick="CancelLineForm">
+                            Cancel
+                        </button>
+
+                        <button type="button"
+                                class="primary-button"
+                                disabled="@IsSavingLine"
+                                @onclick="SaveLineAsync">
+                            @(IsSavingLine ? "Saving..." :
+                                EditingLineId.HasValue ? "Update Claim Line" : "Save Claim Line")
+                        </button>
+                    </div>
+
+                </div>
+            }
+
+            @if (ClaimLines.Count == 0)
+            {
+                <div class="empty-state">
+                    No claim lines are available for this claim.
+                </div>
+            }
+            else
+            {
+                <div class="table-wrapper">
+                    <table class="data-table">
+
+                        <thead>
+                            <tr>
+                                <th>Line</th>
+                                <th>DOS</th>
+                                <th>CPT/HCPCS</th>
+                                <th>Modifier</th>
+                                <th>Units</th>
+                                <th>Charge</th>
+                                <th>Diagnosis Pointers</th>
+
+                                @if (IsDraftClaim)
+                                {
+                                    <th>Actions</th>
+                                }
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            @foreach (var line in ClaimLines)
+                            {
+                                <tr @key="line.Id">
+                                    <td>@line.LineNumber</td>
+                                    <td>@line.ServiceDate.ToString("MM/dd/yyyy")</td>
+                                    <td><strong>@line.ProcedureCode</strong></td>
+                                    <td>@GetModifiers(line)</td>
+                                    <td>@line.Units</td>
+                                    <td>@FormatCurrency(line.ChargeAmount)</td>
+                                    <td>@(line.DiagnosisPointers ?? "—")</td>
+
+                                    @if (IsDraftClaim)
+                                    {
+                                        <td>
+                                            <div class="line-actions">
+                                                <button type="button"
+                                                        class="line-edit-button"
+                                                        disabled="@IsSavingLine"
+                                                        @onclick="() => EditLine(line)">
+                                                    Edit
+                                                </button>
+
+                                                <button type="button"
+                                                        class="line-delete-button"
+                                                        disabled="@IsSavingLine"
+                                                        @onclick="() => DeleteLineAsync(line)">
+                                                    Delete
+                                                </button>
+                                            </div>
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+
+                    </table>
+                </div>
+            }
 
         </section>
 
-    </div>
-
-    <section class="content-card">
-
-        <div class="section-heading">
-            <div>
-                <h2>Claim Lines</h2>
-                <p>Services billed on this claim.</p>
-            </div>
-        </div>
-
-        <div class="table-wrapper">
-
-            <table class="data-table">
-
-                <thead>
-                    <tr>
-                        <th>Line</th>
-                        <th>DOS</th>
-                        <th>CPT/HCPCS</th>
-                        <th>Modifier</th>
-                        <th>Units</th>
-                        <th>Charge</th>
-                        <th>Allowed</th>
-                        <th>Paid</th>
-                        <th>Status</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-
-                    <tr>
-                        <td>1</td>
-                        <td>09/03/2026</td>
-                        <td>
-                            <strong>99213</strong>
-                            <small>Office visit</small>
-                        </td>
-                        <td>25</td>
-                        <td>1</td>
-                        <td>$175.00</td>
-                        <td>$140.00</td>
-                        <td>$112.00</td>
-                        <td>
-                            <span class="status paid">Paid</span>
-                        </td>
-                    </tr>
-
-                    <tr>
-                        <td>2</td>
-                        <td>09/03/2026</td>
-                        <td>
-                            <strong>99490</strong>
-                            <small>Care management</small>
-                        </td>
-                        <td>—</td>
-                        <td>1</td>
-                        <td>$1,075.00</td>
-                        <td>$840.00</td>
-                        <td>$672.00</td>
-                        <td>
-                            <span class="status paid">Paid</span>
-                        </td>
-                    </tr>
-
-                </tbody>
-
-            </table>
-
-        </div>
-
-    </section>
-
+    }
 </div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "id")]
+    public Guid? Id { get; set; }
+
+    private ClaimDto? Claim { get; set; }
+
+    private List<ClaimLineDto> ClaimLines { get; set; } = [];
+
+    private bool IsLoading { get; set; }
+
+    private bool IsSavingLine { get; set; }
+
+    private bool ShowLineForm { get; set; }
+
+    private string? ErrorMessage { get; set; }
+
+    private string? LineError { get; set; }
+
+    private string? LineMessage { get; set; }
+
+    private Guid? EditingLineId { get; set; }
+
+    private int LineNumber { get; set; } = 1;
+
+    private string ProcedureCode { get; set; } = string.Empty;
+
+    private DateTime LineServiceDate { get; set; } = DateTime.Today;
+
+    private decimal LineUnits { get; set; } = 1;
+
+    private decimal LineChargeAmount { get; set; }
+
+    private string? PlaceOfService { get; set; }
+
+    private string? Modifier1 { get; set; }
+
+    private string? Modifier2 { get; set; }
+
+    private string? Modifier3 { get; set; }
+
+    private string? Modifier4 { get; set; }
+
+    private string? DiagnosisPointers { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadClaimAsync();
+    }
+
+    private async Task LoadClaimAsync()
+    {
+        Claim = null;
+        ClaimLines = [];
+        ErrorMessage = null;
+        LineError = null;
+
+        if (!Id.HasValue || Id.Value == Guid.Empty)
+        {
+            ErrorMessage = "A valid claim ID was not supplied. Please select a claim from the Claims List.";
+            return;
+        }
+
+        IsLoading = true;
+
+        try
+        {
+            Claim = await ClaimService.GetClaimByIdAsync(Id.Value);
+
+            if (Claim is null)
+            {
+                ErrorMessage = "The requested claim was not found.";
+                return;
+            }
+
+            var lines = await ClaimService.GetLinesAsync(Id.Value);
+            ClaimLines = lines ?? [];
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Unable to retrieve claim details. {ex.Message}";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private void StartNewLine()
+    {
+        ResetLineForm();
+
+        LineNumber = ClaimLines.Count == 0
+            ? 1
+            : ClaimLines.Max(x => x.LineNumber) + 1;
+
+        LineServiceDate = Claim!.ServiceFrom;
+        ShowLineForm = true;
+    }
+
+    private void EditLine(ClaimLineDto line)
+    {
+        ResetLineForm();
+
+        EditingLineId = line.Id;
+        LineNumber = line.LineNumber;
+        ProcedureCode = line.ProcedureCode;
+        LineServiceDate = line.ServiceDate;
+        LineUnits = line.Units;
+        LineChargeAmount = line.ChargeAmount;
+        PlaceOfService = line.PlaceOfService;
+        Modifier1 = line.Modifier1;
+        Modifier2 = line.Modifier2;
+        Modifier3 = line.Modifier3;
+        Modifier4 = line.Modifier4;
+        DiagnosisPointers = line.DiagnosisPointers;
+
+        ShowLineForm = true;
+    }
+
+    private void CancelLineForm()
+    {
+        ShowLineForm = false;
+        ResetLineForm();
+    }
+
+    private void ResetLineForm()
+    {
+        EditingLineId = null;
+        LineError = null;
+        LineMessage = null;
+
+        LineNumber = 1;
+        ProcedureCode = string.Empty;
+        LineServiceDate = DateTime.Today;
+        LineUnits = 1;
+        LineChargeAmount = 0;
+        PlaceOfService = null;
+        Modifier1 = null;
+        Modifier2 = null;
+        Modifier3 = null;
+        Modifier4 = null;
+        DiagnosisPointers = null;
+    }
+
+    private async Task SaveLineAsync()
+    {
+        if (Claim is null || !Id.HasValue)
+            return;
+
+        LineError = null;
+        LineMessage = null;
+
+        if (LineNumber <= 0)
+        {
+            LineError = "Line number must be greater than zero.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(ProcedureCode))
+        {
+            LineError = "CPT/HCPCS procedure code is required.";
+            return;
+        }
+
+        if (LineUnits <= 0)
+        {
+            LineError = "Units must be greater than zero.";
+            return;
+        }
+
+        if (LineChargeAmount < 0)
+        {
+            LineError = "Charge amount cannot be negative.";
+            return;
+        }
+
+        if (LineServiceDate.Date < Claim.ServiceFrom.Date ||
+            LineServiceDate.Date > Claim.ServiceTo.Date)
+        {
+            LineError = "Date of service must be within the claim service date range.";
+            return;
+        }
+
+        var request = new ClaimLineInput(
+            LineNumber,
+            ProcedureCode.Trim(),
+            LineUnits,
+            LineChargeAmount,
+            LineServiceDate,
+            Clean(Modifier1),
+            Clean(Modifier2),
+            Clean(Modifier3),
+            Clean(Modifier4),
+            Clean(PlaceOfService),
+            Clean(DiagnosisPointers));
+
+        IsSavingLine = true;
+
+        try
+        {
+            if (EditingLineId.HasValue)
+            {
+                await ClaimService.UpdateLineAsync(
+                    Claim.Id,
+                    EditingLineId.Value,
+                    request);
+            }
+            else
+            {
+                await ClaimService.AddLineAsync(Claim.Id, request);
+            }
+
+            ShowLineForm = false;
+            ResetLineForm();
+
+            await LoadClaimAsync();
+
+            LineMessage = "Claim line saved successfully.";
+        }
+        catch (Exception ex)
+        {
+            LineError = $"Unable to save claim line. {ex.Message}";
+        }
+        finally
+        {
+            IsSavingLine = false;
+        }
+    }
+
+    private async Task DeleteLineAsync(ClaimLineDto line)
+    {
+        if (Claim is null)
+            return;
+
+        LineError = null;
+        LineMessage = null;
+        IsSavingLine = true;
+
+        try
+        {
+            await ClaimService.DeleteLineAsync(Claim.Id, line.Id);
+
+            await LoadClaimAsync();
+
+            LineMessage = $"Claim line {line.LineNumber} deleted successfully.";
+        }
+        catch (Exception ex)
+        {
+            LineError = $"Unable to delete claim line. {ex.Message}";
+        }
+        finally
+        {
+            IsSavingLine = false;
+        }
+    }
+
+    private static string? Clean(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
+
+    private static string FormatCurrency(decimal amount)
+    {
+        return amount.ToString("C2", CultureInfo.GetCultureInfo("en-US"));
+    }
+
+    private static string FormatStatus(string? status)
+    {
+        return string.IsNullOrWhiteSpace(status)
+            ? "Unknown"
+            : status.Replace('_', ' ');
+    }
+
+    private static string GetStatusCssClass(string? status)
+    {
+        return status?.ToUpperInvariant() switch
+        {
+            "SUBMITTED" => "submitted",
+            "PAID" => "paid",
+            "REJECTED" => "rejected",
+            "DENIED" => "rejected",
+            "VALIDATION_FAILED" => "rejected",
+            "READY_TO_SUBMIT" => "pending",
+            "DRAFT" => "pending",
+            _ => "pending"
+        };
+    }
+
+    private static string GetModifiers(ClaimLineDto line)
+    {
+        var modifiers = new[]
+        {
+            line.Modifier1,
+            line.Modifier2,
+            line.Modifier3,
+            line.Modifier4
+        };
+
+        return string.Join(", ",
+            modifiers.Where(value => !string.IsNullOrWhiteSpace(value))
+                     .DefaultIfEmpty("—"));
+    }
+
+    private bool IsDraftClaim =>
+    string.Equals(
+        Claim?.Status,
+        "DRAFT",
+        StringComparison.OrdinalIgnoreCase);
+}

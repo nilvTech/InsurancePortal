@@ -3,6 +3,7 @@ using InsureFlow.Application.Persistence;
 using InsureFlow.Infrastructure.Auditing;
 using InsureFlow.Infrastructure.Persistence;
 using InsureFlow.Infrastructure.Persistence.Repositories;
+using InsureFlow.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -41,72 +42,31 @@ public static class InfrastructureServiceCollectionExtensions
             }
         });
 
-        services.AddScoped<
-            ITenantRepository,
-            TenantRepository>();
+        services.AddScoped<ITenantRepository, TenantRepository>();
+        services.AddScoped<IOrganizationRepository, OrganizationRepository>();
+        services.AddScoped<IProviderRepository, ProviderRepository>();
+        services.AddScoped<IPayerRepository, PayerRepository>();
+        services.AddScoped<IPatientRepository, PatientRepository>();
+        services.AddScoped<IInsurancePlanRepository, InsurancePlanRepository>();
+        services.AddScoped<IPatientInsuranceRepository, PatientInsuranceRepository>();
 
-        services.AddScoped<
-            IOrganizationRepository,
-            OrganizationRepository>();
+        services.AddScoped<IClaimRepository, ClaimRepository>();
 
-        services.AddScoped<
-            IProviderRepository,
-            ProviderRepository>();
-        
-        services.AddScoped<
-            IPayerRepository,
-            PayerRepository>();
-        
-        services.AddScoped<
-            IPatientRepository,
-            PatientRepository>();
+        services.AddScoped<IEligibilityRequestRepository, EligibilityRequestRepository>();
+        services.AddScoped<IEligibilityResponseRepository, EligibilityResponseRepository>();
+        services.AddScoped<IEligibilityBenefitRepository, EligibilityBenefitRepository>();
+        services.AddScoped<IEligibilityHistoryRepository, EligibilityHistoryRepository>();
 
-        services.AddScoped<
-            IInsurancePlanRepository,
-            InsurancePlanRepository>();
+        services.AddScoped<IAuditService, LoggingAuditService>();
 
-        services.AddScoped<
-            IPatientInsuranceRepository,
-            PatientInsuranceRepository>();
+        services.AddScoped<IDenialRepository, DenialRepository>();
+        services.AddScoped<IAppealRepository, AppealRepository>();
+        services.AddScoped<IPaymentRepository, PaymentRepository>();
 
-            
-
-        services.AddScoped<
-            IClaimRepository,
-            ClaimRepository>();
-
-        services.AddScoped<
-            IEligibilityRequestRepository,
-            EligibilityRequestRepository>();
-
-        services.AddScoped<
-            IEligibilityResponseRepository,
-            EligibilityResponseRepository>();
-
-        services.AddScoped<
-            IEligibilityBenefitRepository,
-            EligibilityBenefitRepository>();
-
-        services.AddScoped<
-            IEligibilityHistoryRepository,
-            EligibilityHistoryRepository>();
-
-        services.AddScoped<
-            IAuditService,
-            LoggingAuditService>();
-
-        services.AddScoped<
-            IDenialRepository,
-            DenialRepository>();
-
-        services.AddScoped<
-            IAppealRepository,
-             AppealRepository>();
-
-        services.AddScoped<
-            IPaymentRepository,
-            PaymentRepository>();
-
+        // Authorizations
+        services.AddScoped<IAuthorizationRepository, AuthorizationRepository>();
+        services.AddScoped<IPayerRepository, PayerRepository>();
+        services.AddScoped<IPayerLookupRepository, PayerRepository>();
         return services;
     }
 }

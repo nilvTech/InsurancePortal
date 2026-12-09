@@ -1,4 +1,3 @@
-
 namespace insureflow_portal.Models.Insurance;
 
 public sealed record PatientInsuranceDto(
@@ -26,4 +25,7 @@ public sealed record PatientInsuranceDto(
     DateTime? LastVerifiedAt,
     bool IsActive,
     DateTime CreatedAtUtc,
-    DateTime? UpdatedAtUtc);
+    DateTime? UpdatedAtUtc,
+    long InternalId,
+    long PatientInternalId,
+    long PayerInternalId);

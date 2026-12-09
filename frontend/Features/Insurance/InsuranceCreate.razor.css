@@ -1,3 +1,4 @@
+
 .insurance-form-page {
     padding: 28px 32px;
     background: #f5f7fa;
@@ -9,6 +10,10 @@
     color: #718096;
     text-decoration: none;
     font-size: 13px;
+}
+
+.back-link:hover {
+    color: #18978f;
 }
 
 .eyebrow {
@@ -38,6 +43,26 @@
     border-radius: 10px;
     padding: 27px;
     max-width: 1120px;
+}
+
+.form-error,
+.form-success {
+    padding: 12px 15px;
+    border-radius: 7px;
+    margin-bottom: 20px;
+    font-size: 13px;
+}
+
+.form-error {
+    color: #b42318;
+    background: #fef3f2;
+    border: 1px solid #fecdca;
+}
+
+.form-success {
+    color: #067647;
+    background: #ecfdf3;
+    border: 1px solid #abefc6;
 }
 
 /* SECTIONS */
@@ -83,11 +108,15 @@
 
 .form-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 17px;
 }
 
 /* FIELD */
+
+.form-field {
+    min-width: 0;
+}
 
 .form-field label {
     display: block;
@@ -101,20 +130,38 @@
 .form-field select {
     display: block;
     width: 100%;
+    min-width: 0;
     box-sizing: border-box;
-    padding: 10px 11px;
+    height: 42px;
+    padding: 10px 12px;
     border: 1px solid #dfe4ea;
-    border-radius: 6px;
+    border-radius: 7px;
     outline: none;
     background: #ffffff;
     font-size: 13px;
+    line-height: 1.4;
     color: #172b4d;
 }
 
 .form-field input:focus,
 .form-field select:focus {
     border-color: #18978f;
-    box-shadow: 0 0 0 2px rgba(24, 151, 143, .08);
+    box-shadow: 0 0 0 3px rgba(24, 151, 143, .10);
+}
+
+.form-field input:disabled,
+.form-field select:disabled {
+    background: #f5f7fa;
+    color: #718096;
+    cursor: not-allowed;
+}
+
+.form-field small {
+    display: block;
+    margin-top: 6px;
+    color: #718096;
+    font-size: 11px;
+    line-height: 1.5;
 }
 
 /* BENEFITS */
@@ -126,42 +173,61 @@
     padding: 18px;
 }
 
-/* CURRENCY */
+.benefit-box > small,
+.verification-box > small {
+    display: block;
+    margin-top: 14px;
+    color: #718096;
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+/* CURRENCY AND PERCENTAGE */
 
 .currency-input,
 .percentage-input {
     display: flex;
     align-items: center;
+    width: 100%;
 }
 
 .currency-input span,
 .percentage-input span {
-    height: 38px;
+    height: 42px;
+    box-sizing: border-box;
     padding: 0 11px;
     display: flex;
     align-items: center;
+    justify-content: center;
     background: #f1f3f5;
     border: 1px solid #dfe4ea;
     color: #718096;
     font-size: 12px;
+    flex-shrink: 0;
 }
 
 .currency-input span {
-    border-radius: 6px 0 0 6px;
+    border-radius: 7px 0 0 7px;
     border-right: 0;
 }
 
 .percentage-input span {
-    border-radius: 0 6px 6px 0;
+    border-radius: 0 7px 7px 0;
     border-left: 0;
 }
 
 .currency-input input {
-    border-radius: 0 6px 6px 0;
+    border-radius: 0 7px 7px 0;
 }
 
 .percentage-input input {
-    border-radius: 6px 0 0 6px;
+    border-radius: 7px 0 0 7px;
+}
+
+.benefit-box input:disabled {
+    background: #f5f7fa;
+    color: #718096;
+    cursor: not-allowed;
 }
 
 /* VERIFICATION */
@@ -184,8 +250,10 @@
     border-top: 1px solid #edf0f3;
 }
 
-.cancel-button,
-.draft-button {
+.cancel-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     padding: 10px 16px;
     color: #5e6c84;
     text-decoration: none;
@@ -193,10 +261,11 @@
     border: 1px solid #dfe4ea;
     border-radius: 7px;
     cursor: pointer;
+    font-size: 13px;
 }
 
-.draft-button {
-    color: #344563;
+.cancel-button:hover {
+    background: #f8fafb;
 }
 
 .primary-button {
@@ -205,20 +274,29 @@
     color: #ffffff;
     padding: 10px 18px;
     border-radius: 7px;
+    font-size: 13px;
     font-weight: 600;
     cursor: pointer;
+}
+
+.primary-button:hover:not(:disabled) {
+    background: #137f78;
+}
+
+.primary-button:disabled {
+    opacity: .65;
+    cursor: not-allowed;
 }
 
 /* RESPONSIVE */
 
 @media (max-width: 900px) {
-
     .insurance-form-page {
         padding: 20px;
     }
 
     .form-grid {
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .form-card {
@@ -227,9 +305,16 @@
 }
 
 @media (max-width: 600px) {
+    .insurance-form-page {
+        padding: 15px;
+    }
 
     .form-grid {
         grid-template-columns: 1fr;
+    }
+
+    .form-card {
+        padding: 16px;
     }
 
     .form-actions {

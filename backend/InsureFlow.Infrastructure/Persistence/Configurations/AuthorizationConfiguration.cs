@@ -25,7 +25,8 @@ public sealed class AuthorizationConfiguration
             .IsRequired();
 
         b.HasIndex(x => x.ExternalId)
-            .IsUnique();
+            .IsUnique()
+            .HasDatabaseName("uk_authorizations_authorization_guid");
 
         b.Property(x => x.TenantId)
             .HasColumnName("tenant_id")
@@ -56,6 +57,16 @@ public sealed class AuthorizationConfiguration
             .HasColumnName("authorization_number")
             .HasMaxLength(60)
             .IsRequired();
+
+        // Multiple authorizations per tenant,
+        // but authorization numbers must be unique within that tenant.
+        b.HasIndex(x => new
+        {
+            x.TenantId,
+            x.AuthorizationNumber
+        })
+            .IsUnique()
+            .HasDatabaseName("uk_authorizations_tenant_number");
 
         b.Property(x => x.RequestType)
             .HasColumnName("request_type")

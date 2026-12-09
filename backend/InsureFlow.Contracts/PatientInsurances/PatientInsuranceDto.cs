@@ -25,4 +25,7 @@ public sealed record PatientInsuranceDto(
     DateTime? LastVerifiedAt,
     bool IsActive,
     DateTime CreatedAtUtc,
-    DateTime? UpdatedAtUtc);
+    DateTime? UpdatedAtUtc,
+    long InternalId,
+    long PatientInternalId,
+    long PayerInternalId);

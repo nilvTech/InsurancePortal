@@ -1,853 +1,552 @@
-@page "/eligibility/details"
 
+@page "/eligibility/details/{Id:long}"
+
+@using insureflow_portal.Models.Eligibility
+@using insureflow_portal.Services.Eligibility
+
+@inject IEligibilityApiService EligibilityService
+@inject NavigationManager NavigationManager
 
 <div class="eligibility-details-page">
 
-    <a href="/eligibility" class="back-link">
-        ← Eligibility
-    </a>
-
-
-    <!-- HEADER -->
-
-    <div class="page-header">
-
-        <div class="request-title">
-
-            <div class="status-icon">
-                ✓
-            </div>
-
-            <div>
-
-                <div class="eyebrow">
-                    ELIGIBILITY VERIFICATION
-                </div>
-
-                <h1>
-                    Verified Coverage
-                </h1>
-
-                <p>
-                    ELG-20260901-0001 · September 1, 2026
-                </p>
-
-            </div>
-
-            <span class="verified-status">
-                Verified
-            </span>
-
+    @if (IsLoading)
+    {
+        <div class="loading-state">
+            <div class="loading-spinner"></div>
+            <p>Loading eligibility details...</p>
         </div>
-
-
-        <div class="header-actions">
-
-            <button class="secondary-button">
-                Retry
+    }
+    else if (!string.IsNullOrWhiteSpace(ErrorMessage))
+    {
+        <div class="error-state">
+            <h3>Unable to load eligibility details</h3>
+            <p>@ErrorMessage</p>
+            <button class="btn btn-secondary" @onclick="LoadAsync">
+                Try Again
             </button>
-
-            <button class="secondary-button">
-                View Raw Response
+            <button class="btn btn-outline" @onclick="BackToEligibility">
+                Back to Eligibility
             </button>
-
         </div>
-
-    </div>
-
-
-    <!-- REQUEST PIPELINE -->
-
-    <div class="pipeline">
-
-        <div class="pipeline-step completed">
-
-            <span>✓</span>
-
+    }
+    else if (Request is not null)
+    {
+        <!-- PAGE HEADER -->
+        <div class="page-header">
             <div>
-                <strong>Request</strong>
-                <small>Created</small>
+                <div class="eyebrow">INSURANCE MANAGEMENT</div>
+                <h1>Eligibility Details</h1>
+                <p>View eligibility request, coverage information and processing history.</p>
             </div>
 
-        </div>
+            <div class="header-actions">
+                <button class="btn btn-secondary" @onclick="BackToEligibility">
+                    Back to Eligibility
+                </button>
 
+                @if (IsStatus("Failed"))
+                {
+                    <button class="btn btn-primary"
+                            disabled="@IsSaving"
+                            @onclick="RetryAsync">
+                        @(IsSaving ? "Retrying..." : "Retry Request")
+                    </button>
+                }
 
-        <div class="pipeline-line completed"></div>
-
-
-        <div class="pipeline-step completed">
-
-            <span>✓</span>
-
-            <div>
-                <strong>Payer</strong>
-                <small>Received</small>
+                @if (IsStatus("Pending"))
+                {
+                    <button class="btn btn-danger"
+                            disabled="@IsSaving"
+                            @onclick="CancelAsync">
+                        @(IsSaving ? "Cancelling..." : "Cancel Request")
+                    </button>
+                }
             </div>
-
         </div>
 
+        @if (!string.IsNullOrWhiteSpace(ActionMessage))
+        {
+            <div class="success-message">@ActionMessage</div>
+        }
 
-        <div class="pipeline-line completed"></div>
+        @if (!string.IsNullOrWhiteSpace(ActionError))
+        {
+            <div class="error-message">@ActionError</div>
+        }
 
-
-        <div class="pipeline-step completed">
-
-            <span>✓</span>
-
-            <div>
-                <strong>Response</strong>
-                <small>Received</small>
-            </div>
-
-        </div>
-
-
-        <div class="pipeline-line completed"></div>
-
-
-        <div class="pipeline-step completed">
-
-            <span>✓</span>
-
-            <div>
-                <strong>Normalized</strong>
-                <small>Completed</small>
-            </div>
-
-        </div>
-
-
-        <div class="pipeline-line completed"></div>
-
-
-        <div class="pipeline-step completed">
-
-            <span>✓</span>
-
-            <div>
-                <strong>Benefits</strong>
-                <small>Available</small>
-            </div>
-
-        </div>
-
-    </div>
-
-
-    <!-- SUMMARY -->
-
-    <div class="summary-grid">
-
-        <div class="summary-card">
-
-            <label>Patient</label>
-
-            <strong>
-                John Smith
-            </strong>
-
-            <small>
-                MRN-10001
-            </small>
-
-        </div>
-
-
-        <div class="summary-card">
-
-            <label>Payer</label>
-
-            <strong>
-                ABC Health
-            </strong>
-
-            <small>
-                Commercial PPO
-            </small>
-
-        </div>
-
-
-        <div class="summary-card">
-
-            <label>Member ID</label>
-
-            <strong>
-                ABC123456
-            </strong>
-
-            <small>
-                Primary Coverage
-            </small>
-
-        </div>
-
-
-        <div class="summary-card">
-
-            <label>Response Source</label>
-
-            <strong>
-                X12 271
-            </strong>
-
-            <small>
-                Clearinghouse
-            </small>
-
-        </div>
-
-    </div>
-
-
-    <!-- CONTENT -->
-
-    <div class="content-grid">
-
-
-        <!-- COVERAGE -->
-
-        <section class="panel">
-
-            <div class="panel-title">
-
+        <!-- REQUEST SUMMARY -->
+        <section class="details-card">
+            <div class="section-header">
                 <div>
-                    <h2>Coverage Information</h2>
-                    <p>Normalized eligibility response</p>
+                    <h2>Request Summary</h2>
+                    <p>Eligibility request identification and current status.</p>
                 </div>
 
-                <span class="active-pill">
-                    Active
+                <span class="@GetStatusClass(Request.Status)">
+                    @Request.Status
                 </span>
-
             </div>
 
-
-            <div class="info-grid">
-
-                <div>
-                    <label>Coverage Status</label>
-                    <strong class="verified">
-                        Active
-                    </strong>
+            <div class="details-grid">
+                <div class="detail-item">
+                    <label>Request Number</label>
+                    <strong>@Display(Request.RequestNumber)</strong>
                 </div>
 
-                <div>
-                    <label>Coverage Level</label>
-                    <strong>
-                        Primary
-                    </strong>
-                </div>
-
-                <div>
-                    <label>Effective Date</label>
-                    <strong>
-                        01/01/2026
-                    </strong>
-                </div>
-
-                <div>
-                    <label>Termination Date</label>
-                    <strong>
-                        —
-                    </strong>
-                </div>
-
-                <div>
-                    <label>Plan</label>
-                    <strong>
-                        Commercial PPO
-                    </strong>
-                </div>
-
-                <div>
-                    <label>Plan Type</label>
-                    <strong>
-                        PPO
-                    </strong>
-                </div>
-
-            </div>
-
-        </section>
-
-
-        <!-- PAYER -->
-
-        <section class="panel">
-
-            <div class="panel-title">
-
-                <div>
-                    <h2>Payer Response</h2>
-                    <p>Response and transaction details</p>
-                </div>
-
-            </div>
-
-
-            <div class="info-grid">
-
-                <div>
-                    <label>Payer</label>
-                    <strong>
-                        ABC Health
-                    </strong>
-                </div>
-
-                <div>
-                    <label>Payer ID</label>
-                    <strong>
-                        ABC001
-                    </strong>
-                </div>
-
-                <div>
-                    <label>Transaction</label>
-                    <strong>
-                        X12 270 / 271
-                    </strong>
-                </div>
-
-                <div>
-                    <label>Trace Number</label>
-                    <strong>
-                        TRACE829341
-                    </strong>
-                </div>
-
-                <div>
-                    <label>Clearinghouse</label>
-                    <strong>
-                        Default Clearinghouse
-                    </strong>
-                </div>
-
-                <div>
-                    <label>Response Time</label>
-                    <strong>
-                        1.42 seconds
-                    </strong>
-                </div>
-
-            </div>
-
-        </section>
-
-
-        <!-- MEMBER -->
-
-        <section class="panel">
-
-            <div class="panel-title">
-
-                <h2>Member Information</h2>
-
-            </div>
-
-
-            <div class="info-grid">
-
-                <div>
-                    <label>Member ID</label>
-                    <strong>
-                        ABC123456
-                    </strong>
-                </div>
-
-                <div>
-                    <label>Subscriber ID</label>
-                    <strong>
-                        SUB123456
-                    </strong>
-                </div>
-
-                <div>
-                    <label>Group Number</label>
-                    <strong>
-                        GRP-001
-                    </strong>
-                </div>
-
-                <div>
-                    <label>Relationship</label>
-                    <strong>
-                        Self
-                    </strong>
-                </div>
-
-                <div>
-                    <label>Policy Holder</label>
-                    <strong>
-                        John Michael Smith
-                    </strong>
-                </div>
-
-                <div>
-                    <label>Patient</label>
-                    <strong>
-                        John Smith
-                    </strong>
-                </div>
-
-            </div>
-
-        </section>
-
-
-        <!-- BENEFITS -->
-
-        <section class="panel">
-
-            <div class="panel-title">
-
-                <div>
-                    <h2>Benefits</h2>
-                    <p>Normalized benefit information</p>
-                </div>
-
-            </div>
-
-
-            <div class="benefit-grid">
-
-                <div class="benefit-card">
-
-                    <label>Office Visit</label>
-
-                    <strong>
-                        $30
-                    </strong>
-
-                    <small>
-                        Copay
-                    </small>
-
-                </div>
-
-
-                <div class="benefit-card">
-
-                    <label>Specialist</label>
-
-                    <strong>
-                        $50
-                    </strong>
-
-                    <small>
-                        Copay
-                    </small>
-
-                </div>
-
-
-                <div class="benefit-card">
-
-                    <label>Deductible</label>
-
-                    <strong>
-                        $1,500
-                    </strong>
-
-                    <small>
-                        Individual
-                    </small>
-
-                </div>
-
-
-                <div class="benefit-card">
-
-                    <label>Deductible Met</label>
-
-                    <strong>
-                        $850
-                    </strong>
-
-                    <small>
-                        Remaining $650
-                    </small>
-
-                </div>
-
-
-                <div class="benefit-card">
-
-                    <label>Coinsurance</label>
-
-                    <strong>
-                        20%
-                    </strong>
-
-                    <small>
-                        After deductible
-                    </small>
-
-                </div>
-
-
-                <div class="benefit-card">
-
-                    <label>Out-of-Pocket Maximum</label>
-
-                    <strong>
-                        $6,500
-                    </strong>
-
-                    <small>
-                        Individual
-                    </small>
-
-                </div>
-
-            </div>
-
-        </section>
-
-
-        <!-- SERVICE BENEFITS -->
-
-        <section class="panel full-width">
-
-            <div class="panel-title">
-
-                <div>
-                    <h2>Service-Level Benefits</h2>
-                    <p>Benefits returned by the payer</p>
-                </div>
-
-            </div>
-
-
-            <div class="service-table">
-
-                <div class="service-row header">
-
-                    <span>Service Type</span>
-                    <span>Coverage</span>
-                    <span>Copay</span>
-                    <span>Coinsurance</span>
-                    <span>Deductible</span>
-                    <span>Status</span>
-
-                </div>
-
-
-                <div class="service-row">
-
-                    <span>
-                        Primary Care
-                    </span>
-
-                    <span>
-                        Covered
-                    </span>
-
-                    <span>
-                        $30
-                    </span>
-
-                    <span>
-                        20%
-                    </span>
-
-                    <span>
-                        Applies
-                    </span>
-
-                    <span class="active-pill">
-                        Active
-                    </span>
-
-                </div>
-
-
-                <div class="service-row">
-
-                    <span>
-                        Specialist
-                    </span>
-
-                    <span>
-                        Covered
-                    </span>
-
-                    <span>
-                        $50
-                    </span>
-
-                    <span>
-                        20%
-                    </span>
-
-                    <span>
-                        Applies
-                    </span>
-
-                    <span class="active-pill">
-                        Active
-                    </span>
-
-                </div>
-
-
-                <div class="service-row">
-
-                    <span>
-                        Emergency
-                    </span>
-
-                    <span>
-                        Covered
-                    </span>
-
-                    <span>
-                        $250
-                    </span>
-
-                    <span>
-                        20%
-                    </span>
-
-                    <span>
-                        Applies
-                    </span>
-
-                    <span class="active-pill">
-                        Active
-                    </span>
-
-                </div>
-
-
-                <div class="service-row">
-
-                    <span>
-                        Hospital
-                    </span>
-
-                    <span>
-                        Covered
-                    </span>
-
-                    <span>
-                        $500
-                    </span>
-
-                    <span>
-                        20%
-                    </span>
-
-                    <span>
-                        Applies
-                    </span>
-
-                    <span class="active-pill">
-                        Active
-                    </span>
-
-                </div>
-
-            </div>
-
-        </section>
-
-
-        <!-- REQUEST DETAILS -->
-
-        <section class="panel">
-
-            <div class="panel-title">
-
-                <h2>Request Details</h2>
-
-            </div>
-
-
-            <div class="info-grid">
-
-                <div>
+                <div class="detail-item">
                     <label>Request ID</label>
-                    <strong>
-                        ELG-20260901-0001
-                    </strong>
+                    <strong>@Request.Id</strong>
                 </div>
 
-                <div>
+                <div class="detail-item">
                     <label>Request Type</label>
-                    <strong>
-                        Eligibility
-                    </strong>
+                    <strong>@Display(Request.RequestType)</strong>
                 </div>
 
-                <div>
-                    <label>Submitted</label>
-                    <strong>
-                        09/01/2026 09:12 AM
-                    </strong>
-                </div>
-
-                <div>
-                    <label>Completed</label>
-                    <strong>
-                        09/01/2026 09:12 AM
-                    </strong>
-                </div>
-
-                <div>
+                <div class="detail-item">
                     <label>Source</label>
-                    <strong>
-                        Automated
-                    </strong>
+                    <strong>@Display(Request.Source)</strong>
                 </div>
 
-                <div>
-                    <label>Processing Status</label>
-                    <strong class="verified">
-                        Completed
-                    </strong>
+                <div class="detail-item">
+                    <label>Requested At</label>
+                    <strong>@FormatDate(Request.RequestedAt)</strong>
                 </div>
 
+                <div class="detail-item">
+                    <label>Completed At</label>
+                    <strong>@FormatDate(Request.CompletedAt)</strong>
+                </div>
+
+                <div class="detail-item">
+                    <label>External Reference</label>
+                    <strong>@Request.ExternalId</strong>
+                </div>
+
+                <div class="detail-item">
+                    <label>Trace ID</label>
+                    <strong>@Display(Request.TraceId)</strong>
+                </div>
             </div>
-
         </section>
 
-
-        <!-- NORMALIZATION -->
-
-        <section class="panel">
-
-            <div class="panel-title">
-
-                <h2>Normalization</h2>
-
+        <!-- PATIENT AND INSURANCE -->
+        <section class="details-card">
+            <div class="section-header">
+                <div>
+                    <h2>Patient & Insurance Information</h2>
+                    <p>Internal records associated with this eligibility request.</p>
+                </div>
             </div>
 
-
-            <div class="normalization">
-
-                <div>
-                    <span class="check">✓</span>
-                    <strong>Response received</strong>
+            <div class="details-grid">
+                <div class="detail-item">
+                    <label>Patient ID</label>
+                    <strong>@Request.PatientId</strong>
                 </div>
 
-                <div>
-                    <span class="check">✓</span>
-                    <strong>Coverage normalized</strong>
+                <div class="detail-item">
+                    <label>Patient Insurance ID</label>
+                    <strong>@Request.PatientInsuranceId</strong>
                 </div>
 
-                <div>
-                    <span class="check">✓</span>
-                    <strong>Benefits normalized</strong>
+                <div class="detail-item">
+                    <label>Payer ID</label>
+                    <strong>@Request.PayerId</strong>
                 </div>
 
-                <div>
-                    <span class="check">✓</span>
-                    <strong>Result stored</strong>
+                <div class="detail-item">
+                    <label>Tenant ID</label>
+                    <strong>@Request.TenantId</strong>
                 </div>
-
             </div>
-
         </section>
 
+        <!-- ERROR INFORMATION -->
+        @if (!string.IsNullOrWhiteSpace(Request.ErrorCode)
+            || !string.IsNullOrWhiteSpace(Request.ErrorMessage))
+        {
+            <section class="details-card error-card">
+                <div class="section-header">
+                    <div>
+                        <h2>Processing Error</h2>
+                        <p>Information recorded when the request failed.</p>
+                    </div>
+                </div>
 
-        <!-- AUDIT -->
+                <div class="details-grid">
+                    <div class="detail-item">
+                        <label>Error Code</label>
+                        <strong>@Display(Request.ErrorCode)</strong>
+                    </div>
 
-        <section class="panel full-width">
+                    <div class="detail-item">
+                        <label>Error Message</label>
+                        <strong>@Display(Request.ErrorMessage)</strong>
+                    </div>
+                </div>
+            </section>
+        }
 
-            <div class="panel-title">
+        <!-- ELIGIBILITY RESPONSE -->
+        <section class="details-card">
+            <div class="section-header">
+                <div>
+                    <h2>Eligibility Response</h2>
+                    <p>Coverage and benefit information recorded for this request.</p>
+                </div>
 
-                <h2>Processing Timeline</h2>
-
+                @if (Request.Response is not null)
+                {
+                    <span class="@GetStatusClass(Request.Response.Status)">
+                        @Request.Response.Status
+                    </span>
+                }
             </div>
 
-
-            <div class="timeline">
-
-                <div class="timeline-item">
-
-                    <span class="timeline-dot"></span>
-
-                    <div>
-
-                        <strong>
-                            Eligibility request created
-                        </strong>
-
-                        <small>
-                            09/01/2026 09:12:01 AM
-                        </small>
-
+            @if (Request.Response is null)
+            {
+                <div class="empty-state">
+                    <p>No eligibility response has been recorded for this request.</p>
+                </div>
+            }
+            else
+            {
+                <div class="details-grid">
+                    <div class="detail-item">
+                        <label>Coverage Status</label>
+                        <strong>@Display(Request.Response.CoverageStatus)</strong>
                     </div>
 
-                </div>
-
-
-                <div class="timeline-item">
-
-                    <span class="timeline-dot"></span>
-
-                    <div>
-
-                        <strong>
-                            X12 270 submitted to clearinghouse
-                        </strong>
-
-                        <small>
-                            09/01/2026 09:12:02 AM
-                        </small>
-
+                    <div class="detail-item">
+                        <label>Payer Reference</label>
+                        <strong>@Display(Request.Response.PayerReference)</strong>
                     </div>
 
-                </div>
-
-
-                <div class="timeline-item">
-
-                    <span class="timeline-dot"></span>
-
-                    <div>
-
-                        <strong>
-                            X12 271 response received
-                        </strong>
-
-                        <small>
-                            09/01/2026 09:12:03 AM
-                        </small>
-
+                    <div class="detail-item">
+                        <label>Effective Date</label>
+                        <strong>@FormatDate(Request.Response.EffectiveDate)</strong>
                     </div>
 
-                </div>
-
-
-                <div class="timeline-item">
-
-                    <span class="timeline-dot"></span>
-
-                    <div>
-
-                        <strong>
-                            Response normalized and benefits extracted
-                        </strong>
-
-                        <small>
-                            09/01/2026 09:12:04 AM
-                        </small>
-
+                    <div class="detail-item">
+                        <label>Termination Date</label>
+                        <strong>@FormatDate(Request.Response.TerminationDate)</strong>
                     </div>
 
+                    <div class="detail-item">
+                        <label>Individual Deductible</label>
+                        <strong>@FormatMoney(Request.Response.DeductibleIndividual)</strong>
+                    </div>
+
+                    <div class="detail-item">
+                        <label>Deductible Remaining</label>
+                        <strong>@FormatMoney(Request.Response.DeductibleRemaining)</strong>
+                    </div>
+
+                    <div class="detail-item">
+                        <label>Copay</label>
+                        <strong>@FormatMoney(Request.Response.Copay)</strong>
+                    </div>
+
+                    <div class="detail-item">
+                        <label>Coinsurance</label>
+                        <strong>@FormatPercent(Request.Response.CoinsurancePercent)</strong>
+                    </div>
+
+                    <div class="detail-item">
+                        <label>Responded At</label>
+                        <strong>@FormatDate(Request.Response.RespondedAt)</strong>
+                    </div>
                 </div>
 
-            </div>
+                @if (!string.IsNullOrWhiteSpace(Request.Response.ResponseMessage))
+                {
+                    <div class="response-message">
+                        <label>Response Message</label>
+                        <p>@Request.Response.ResponseMessage</p>
+                    </div>
+                }
 
+                <!-- BENEFITS -->
+                <div class="subsection-header">
+                    <h3>Coverage Benefits</h3>
+                    <span>@Request.Response.Benefits.Count benefit(s)</span>
+                </div>
+
+                @if (Request.Response.Benefits.Count == 0)
+                {
+                    <div class="empty-state">
+                        <p>No benefit details are available.</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="details-table">
+                            <thead>
+                                <tr>
+                                    <th>Category</th>
+                                    <th>Service Code</th>
+                                    <th>Description</th>
+                                    <th>Coverage Level</th>
+                                    <th>Copay</th>
+                                    <th>Coinsurance</th>
+                                    <th>Deductible</th>
+                                    <th>Remaining</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var benefit in Request.Response.Benefits)
+                                {
+                                    <tr @key="benefit.Id">
+                                        <td>@Display(benefit.Category)</td>
+                                        <td>@Display(benefit.ServiceTypeCode)</td>
+                                        <td>@Display(benefit.Description)</td>
+                                        <td>@Display(benefit.CoverageLevel)</td>
+                                        <td>@FormatMoney(benefit.Copay)</td>
+                                        <td>@FormatPercent(benefit.CoinsurancePercent)</td>
+                                        <td>@FormatMoney(benefit.Deductible)</td>
+                                        <td>@FormatMoney(benefit.Remaining)</td>
+                                        <td>
+                                            <span class="@GetStatusClass(benefit.Status)">
+                                                @benefit.Status
+                                            </span>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            }
         </section>
 
-    </div>
+        <!-- REQUEST HISTORY -->
+        <section class="details-card">
+            <div class="section-header">
+                <div>
+                    <h2>Processing History</h2>
+                    <p>Status changes recorded during the request lifecycle.</p>
+                </div>
 
+                <span class="history-count">@History.Count event(s)</span>
+            </div>
+
+            @if (History.Count == 0)
+            {
+                <div class="empty-state">
+                    <p>No processing history is available for this request.</p>
+                </div>
+            }
+            else
+            {
+                <div class="history-list">
+                    @foreach (var item in History.OrderByDescending(x => x.ChangedAt))
+                    {
+                        <div class="history-item" @key="item.Id">
+                            <div class="history-marker"></div>
+
+                            <div class="history-content">
+                                <div class="history-heading">
+                                    <strong>
+                                        @Display(item.FromStatus)
+                                        <span class="history-arrow">→</span>
+                                        @Display(item.ToStatus)
+                                    </strong>
+
+                                    <span class="history-date">
+                                        @FormatDate(item.ChangedAt)
+                                    </span>
+                                </div>
+
+                                @if (!string.IsNullOrWhiteSpace(item.Reason))
+                                {
+                                    <p>@item.Reason</p>
+                                }
+
+                                @if (item.ChangedByUserId.HasValue)
+                                {
+                                    <small>Changed by user ID: @item.ChangedByUserId</small>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </section>
+
+        <div class="page-footer">
+            <button class="btn btn-secondary" @onclick="BackToEligibility">
+                Back to Eligibility List
+            </button>
+        </div>
+    }
 </div>
 
-
 @code {
+    [Parameter]
+    public long Id { get; set; }
 
+    private EligibilityRequestDto? Request { get; set; }
+
+    private IReadOnlyList<EligibilityHistoryDto> History { get; set; }
+        = Array.Empty<EligibilityHistoryDto>();
+
+    private bool IsLoading { get; set; } = true;
+    private bool IsSaving { get; set; }
+
+    private string? ErrorMessage { get; set; }
+    private string? ActionMessage { get; set; }
+    private string? ActionError { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        IsLoading = true;
+        ErrorMessage = null;
+        ActionError = null;
+
+        try
+        {
+            Request = await EligibilityService.GetByIdAsync(Id);
+
+            if (Request is null)
+            {
+                ErrorMessage = "The requested eligibility record could not be found.";
+                History = Array.Empty<EligibilityHistoryDto>();
+                return;
+            }
+
+            History = await EligibilityService.GetHistoryAsync(Id)
+                ?? Array.Empty<EligibilityHistoryDto>();
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private async Task RetryAsync()
+    {
+        if (Request is null || IsSaving)
+            return;
+
+        IsSaving = true;
+        ActionMessage = null;
+        ActionError = null;
+
+        try
+        {
+            var result = await EligibilityService.RetryAsync(Request.Id);
+
+            if (result is null)
+            {
+                ActionError = "The eligibility request could not be retried.";
+                return;
+            }
+
+            ActionMessage = "Eligibility request successfully moved back to Pending.";
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            ActionError = ex.Message;
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
+
+    private async Task CancelAsync()
+    {
+        if (Request is null || IsSaving)
+            return;
+
+        IsSaving = true;
+        ActionMessage = null;
+        ActionError = null;
+
+        try
+        {
+            var result = await EligibilityService.CancelAsync(Request.Id);
+
+            if (result is null)
+            {
+                ActionError = "The eligibility request could not be cancelled.";
+                return;
+            }
+
+            ActionMessage = "Eligibility request successfully cancelled.";
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            ActionError = ex.Message;
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
+
+    private bool IsStatus(string status)
+    {
+        return Request is not null
+            && string.Equals(Request.Status, status, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string GetStatusClass(string? status)
+    {
+        return status?.Trim().ToLowerInvariant() switch
+        {
+            "verified" or "completed" or "active" or "covered"
+                => "status-badge status-success",
+
+            "pending" or "processing"
+                => "status-badge status-pending",
+
+            "failed" or "error" or "inactive" or "notcovered"
+                => "status-badge status-danger",
+
+            "cancelled" or "notverified"
+                => "status-badge status-neutral",
+
+            _ => "status-badge status-neutral"
+        };
+    }
+
+    private static string Display(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value) ? "—" : value;
+    }
+
+    private static string FormatDate(DateTime? value)
+    {
+        return value?.ToString("dd MMM yyyy, hh:mm tt") ?? "—";
+    }
+
+    private static string FormatMoney(decimal? value)
+    {
+        return value.HasValue ? value.Value.ToString("C2") : "—";
+    }
+
+    private static string FormatPercent(decimal? value)
+    {
+        return value.HasValue ? $"{value.Value:0.##}%" : "—";
+    }
+
+    private void BackToEligibility()
+    {
+        NavigationManager.NavigateTo("/eligibility");
+    }
 }

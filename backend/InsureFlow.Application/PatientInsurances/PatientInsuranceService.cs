@@ -483,7 +483,7 @@ public sealed class PatientInsuranceService(
     }
 
     private static PatientInsuranceDto MapToDto(
-        PatientInsurance insurance)
+     PatientInsurance insurance)
     {
         return new PatientInsuranceDto(
             insurance.ExternalId,
@@ -510,9 +510,11 @@ public sealed class PatientInsuranceService(
             insurance.LastVerifiedAt,
             insurance.IsActive,
             insurance.CreatedAtUtc,
-            insurance.UpdatedAtUtc);
+            insurance.UpdatedAtUtc,
+            insurance.Id,
+            insurance.PatientId,
+            insurance.PayerId);
     }
-
     private static string BuildPatientName(
         Patient patient)
     {

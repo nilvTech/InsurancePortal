@@ -1,380 +1,692 @@
+﻿
 @page "/authorizations/{Id:guid}"
 
+@using insureflow_portal.Models.Authorizations
+@using insureflow_portal.Services.Authorizations
 
-<div class="details-page">
+@inject IAuthorizationApiService AuthorizationService
+@inject NavigationManager Navigation
+
+<PageTitle>Authorization Details</PageTitle>
+
+<div class="master-page">
 
     <div class="page-header">
-
         <div>
-
-            <div class="breadcrumb">
-                <a href="/dashboard">Dashboard</a>
-                <span>/</span>
-                <a href="/authorizations">Authorizations</a>
-                <span>/</span>
-                <span>Details</span>
-            </div>
-
-            <div class="title-row">
-
-                <div>
-                    <h1>Authorization Details</h1>
-
-                    <p>
-                        @authorization.AuthorizationNumber
-                    </p>
-                </div>
-
-                <span class="status @GetStatusClass(authorization.Status)">
-                    @authorization.Status
-                </span>
-
-            </div>
-
+            <div class="eyebrow">AUTHORIZATION MANAGEMENT</div>
+            <h1>Authorization Details</h1>
+            <p>Review authorization information, clinical records and workflow activity.</p>
         </div>
 
-        <div class="page-actions">
-
-            <a href="@($"/authorizations/{Id}/edit")"
-               class="secondary-button">
-                Edit
-            </a>
-
-            <a href="/authorizations"
-               class="secondary-button">
-                Back
-            </a>
-
-        </div>
-
+        <button class="secondary-button" @onclick="GoBack">
+            Back to List
+        </button>
     </div>
 
-    <section class="summary-grid">
-
-        <div class="summary-card">
-            <span>Patient</span>
-            <strong>@authorization.PatientName</strong>
-            <small>@authorization.PatientMrn</small>
+    @if (isLoading)
+    {
+        <div class="loading-state">Loading authorization details...</div>
+    }
+    else if (authorization is null)
+    {
+        <div class="error-message">
+            @(string.IsNullOrWhiteSpace(errorMessage)
+                ? "Authorization record was not found."
+                : errorMessage)
         </div>
 
-        <div class="summary-card">
-            <span>Payer</span>
-            <strong>@authorization.PayerName</strong>
-            <small>@authorization.PlanName</small>
-        </div>
+        <button class="secondary-button" @onclick="LoadDetails">
+            Retry
+        </button>
+    }
+    else
+    {
+        <!-- AUTHORIZATION OVERVIEW -->
 
-        <div class="summary-card">
-            <span>Provider</span>
-            <strong>@authorization.ProviderName</strong>
-            <small>@authorization.PlaceOfService</small>
-        </div>
+        <section class="detail-card">
 
-        <div class="summary-card">
-            <span>Priority</span>
-            <strong>@authorization.Priority</strong>
-            <small>@authorization.AuthorizationType</small>
-        </div>
-
-    </section>
-
-    <div class="details-grid">
-
-        <main>
-
-            <section class="content-card">
-
-                <div class="card-header">
-                    <div>
-                        <h2>Authorization Information</h2>
-                        <p>Core authorization request information.</p>
-                    </div>
+            <div class="detail-header">
+                <div>
+                    <div class="section-eyebrow">AUTHORIZATION NUMBER</div>
+                    <h2>@authorization.AuthorizationNumber</h2>
+                    <span class="status-badge @GetStatusClass(authorization.Status)">
+                        @FormatStatus(authorization.Status)
+                    </span>
                 </div>
 
-                <div class="info-grid">
+                <div class="action-buttons">
 
-                    <div class="info-item">
-                        <span>Authorization Number</span>
-                        <strong>@authorization.AuthorizationNumber</strong>
-                    </div>
+                    @if (authorization.Status == "DRAFT")
+                    {
+                        <button class="secondary-button"
+                                @onclick="EditAuthorization">
+                            Edit
+                        </button>
 
-                    <div class="info-item">
-                        <span>Authorization Type</span>
-                        <strong>@authorization.AuthorizationType</strong>
-                    </div>
+                        <button class="primary-button"
+                                @onclick="Submit"
+                                disabled="@isSaving">
+                            Submit
+                        </button>
+                    }
 
-                    <div class="info-item">
-                        <span>Requested Date</span>
-                        <strong>
-                            @authorization.RequestedDate.ToString("MM/dd/yyyy")
-                        </strong>
-                    </div>
+                    @if (authorization.Status == "PENDING")
+                    {
+                        <button class="primary-button"
+                                @onclick="Approve"
+                                disabled="@isSaving">
+                            Approve
+                        </button>
 
-                    <div class="info-item">
-                        <span>Service Start</span>
-                        <strong>
-                            @authorization.ServiceStartDate.ToString("MM/dd/yyyy")
-                        </strong>
-                    </div>
+                        <button class="secondary-button"
+                                @onclick="Deny"
+                                disabled="@isSaving">
+                            Deny
+                        </button>
+                    }
 
-                    <div class="info-item">
-                        <span>Service End</span>
-                        <strong>
-                            @authorization.ServiceEndDate.ToString("MM/dd/yyyy")
-                        </strong>
-                    </div>
+                    @if (authorization.Status == "DENIED")
+                    {
+                        <button class="primary-button"
+                                @onclick="OpenAppeal">
+                            Appeal
+                        </button>
+                    }
 
-                    <div class="info-item">
-                        <span>Requested Units</span>
-                        <strong>@authorization.RequestedUnits</strong>
-                    </div>
-
-                </div>
-
-            </section>
-
-            <section class="content-card">
-
-                <div class="card-header">
-
-                    <div>
-                        <h2>Clinical Summary</h2>
-                        <p>Clinical information submitted with the request.</p>
-                    </div>
+                    @if (authorization.Status is "DRAFT" or "PENDING" or "APPROVED")
+                    {
+                        <button class="secondary-button"
+                                @onclick="Cancel"
+                                disabled="@isSaving">
+                            Cancel
+                        </button>
+                    }
 
                 </div>
+            </div>
 
-                <div class="clinical-summary">
-                    @authorization.ClinicalSummary
+            <div class="detail-grid">
+
+                <div>
+                    <label>Patient ID</label>
+                    <p>@authorization.PatientId</p>
                 </div>
 
-            </section>
-
-            <section class="content-card">
-
-                <div class="card-header">
-
-                    <div>
-                        <h2>Service Lines</h2>
-                        <p>Requested healthcare services.</p>
-                    </div>
-
+                <div>
+                    <label>Patient Insurance ID</label>
+                    <p>@authorization.PatientInsuranceId</p>
                 </div>
 
-                <div class="table-wrapper">
+                <div>
+                    <label>Payer ID</label>
+                    <p>@authorization.PayerId</p>
+                </div>
 
-                    <table class="service-table">
+                <div>
+                    <label>Provider ID</label>
+                    <p>@authorization.ProviderId</p>
+                </div>
 
+                <div>
+                    <label>Request Type</label>
+                    <p>@FormatValue(authorization.RequestType)</p>
+                </div>
+
+                <div>
+                    <label>Priority</label>
+                    <p>@FormatValue(authorization.Priority)</p>
+                </div>
+
+                <div>
+                    <label>Place of Service</label>
+                    <p>@FormatValue(authorization.PlaceOfService)</p>
+                </div>
+
+                <div>
+                    <label>Payer Reference</label>
+                    <p>@FormatValue(authorization.PayerReference)</p>
+                </div>
+
+                <div>
+                    <label>Requested From</label>
+                    <p>@FormatDate(authorization.RequestedFrom)</p>
+                </div>
+
+                <div>
+                    <label>Requested To</label>
+                    <p>@FormatDate(authorization.RequestedTo)</p>
+                </div>
+
+                <div>
+                    <label>Decision Date</label>
+                    <p>@FormatDate(authorization.DecisionDate)</p>
+                </div>
+
+                <div>
+                    <label>Created</label>
+                    <p>@authorization.CreatedAtUtc.ToLocalTime().ToString("MMM dd, yyyy HH:mm")</p>
+                </div>
+
+            </div>
+
+            <div class="detail-section">
+                <h3>Clinical Summary</h3>
+                <p>
+                    @(string.IsNullOrWhiteSpace(authorization.ClinicalSummary)
+                        ? "No clinical summary available."
+                        : authorization.ClinicalSummary)
+                </p>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(authorization.DecisionReason))
+            {
+                <div class="detail-section decision-section">
+                    <h3>Decision Reason</h3>
+                    <p>@authorization.DecisionReason</p>
+                </div>
+            }
+
+        </section>
+
+        <!-- REQUESTED SERVICES -->
+
+        <section class="detail-card">
+
+            <div class="card-heading">
+                <div>
+                    <h2>Requested Services</h2>
+                    <p>Procedure codes and requested authorization units.</p>
+                </div>
+
+                <span class="record-count">@serviceLines.Count Records</span>
+            </div>
+
+            @if (serviceLines.Count == 0)
+            {
+                <div class="empty-state">No service lines found.</div>
+            }
+            else
+            {
+                <div class="table-container">
+                    <table class="data-table">
                         <thead>
                             <tr>
-                                <th>Procedure</th>
-                                <th>CPT/HCPCS</th>
+                                <th>CPT / HCPCS</th>
+                                <th>Modifier</th>
                                 <th>Diagnosis</th>
-                                <th>Units</th>
-                                <th>Service Date</th>
+                                <th>Requested Units</th>
+                                <th>Approved Units</th>
+                                <th>Requested Amount</th>
+                                <th>Approved Amount</th>
+                                <th>Status</th>
                             </tr>
                         </thead>
 
                         <tbody>
-
-                            @foreach (var service in authorization.ServiceLines)
+                            @foreach (var line in serviceLines)
                             {
-                                <tr>
+                                <tr @key="line.Id">
+                                    <td><strong>@line.CptHcpcsCode</strong></td>
+                                    <td>@FormatValue(line.Modifier)</td>
+                                    <td>@FormatValue(line.DiagnosisCode)</td>
+                                    <td>@line.UnitsRequested</td>
+                                    <td>@(line.UnitsApproved?.ToString() ?? "-")</td>
+                                    <td>@FormatAmount(line.RequestedAmount)</td>
+                                    <td>@FormatAmount(line.ApprovedAmount)</td>
                                     <td>
-                                        <strong>@service.Description</strong>
-                                    </td>
-
-                                    <td>@service.Code</td>
-
-                                    <td>@service.Diagnosis</td>
-
-                                    <td>@service.Units</td>
-
-                                    <td>
-                                        @service.ServiceDate.ToString("MM/dd/yyyy")
+                                        <span class="table-status @GetStatusClass(line.Status)">
+                                            @FormatStatus(line.Status)
+                                        </span>
                                     </td>
                                 </tr>
                             }
-
                         </tbody>
-
                     </table>
+                </div>
+            }
 
+        </section>
+
+        <!-- DIAGNOSES -->
+
+        <section class="detail-card">
+
+            <div class="card-heading">
+                <div>
+                    <h2>Diagnoses</h2>
+                    <p>ICD-10 diagnoses associated with this authorization.</p>
                 </div>
 
-            </section>
+                <span class="record-count">@diagnoses.Count Records</span>
+            </div>
 
-        </main>
+            @if (diagnoses.Count == 0)
+            {
+                <div class="empty-state">No diagnoses found.</div>
+            }
+            else
+            {
+                <div class="table-container">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>ICD-10 Code</th>
+                                <th>Description</th>
+                                <th>Sequence</th>
+                            </tr>
+                        </thead>
 
-        <aside>
+                        <tbody>
+                            @foreach (var diagnosis in diagnoses)
+                            {
+                                <tr @key="diagnosis.Id">
+                                    <td><strong>@diagnosis.Icd10Code</strong></td>
+                                    <td>@FormatValue(diagnosis.Description)</td>
+                                    <td>@diagnosis.Sequence</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
 
-            <section class="content-card">
+        </section>
 
-                <div class="card-header">
-                    <h2>Actions</h2>
+        <!-- DOCUMENTS -->
+
+        <section class="detail-card">
+
+            <div class="card-heading">
+                <div>
+                    <h2>Supporting Documents</h2>
+                    <p>Documents registered against this authorization.</p>
                 </div>
 
-                <div class="action-list">
+                <span class="record-count">@documents.Count Documents</span>
+            </div>
 
-                    @if (authorization.Status == "Draft")
+            @if (documents.Count == 0)
+            {
+                <div class="empty-state">
+                    No supporting documents have been registered.
+                </div>
+            }
+            else
+            {
+                <div class="table-container">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>File Name</th>
+                                <th>Document Type</th>
+                                <th>Content Type</th>
+                                <th>File Size</th>
+                                <th>Uploaded</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            @foreach (var document in documents)
+                            {
+                                <tr @key="document.Id">
+                                    <td><strong>@document.FileName</strong></td>
+                                    <td>@FormatValue(document.DocumentType)</td>
+                                    <td>@FormatValue(document.ContentType)</td>
+                                    <td>@FormatFileSize(document.FileSize)</td>
+                                    <td>@document.UploadedAt.ToLocalTime().ToString("MMM dd, yyyy HH:mm")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+
+        </section>
+
+        <!-- NOTES -->
+
+        <section class="detail-card">
+
+            <div class="card-heading">
+                <div>
+                    <h2>Authorization Notes</h2>
+                    <p>Internal notes and authorization-related communication.</p>
+                </div>
+
+                <span class="record-count">@notes.Count Notes</span>
+            </div>
+
+            <div class="note-form">
+
+                <div class="form-field">
+                    <label for="noteType">Note Type</label>
+                    <select id="noteType" @bind="newNoteType">
+                        <option value="GENERAL">General</option>
+                        <option value="CLINICAL">Clinical</option>
+                        <option value="PAYER">Payer Communication</option>
+                        <option value="FOLLOW_UP">Follow-up</option>
+                    </select>
+                </div>
+
+                <div class="form-field note-text-field">
+                    <label for="noteText">Add Note</label>
+                    <textarea id="noteText"
+                              rows="3"
+                              maxlength="4000"
+                              @bind="newNoteText"
+                              placeholder="Enter authorization note...">
+                    </textarea>
+                </div>
+
+                <div class="note-submit">
+                    <button class="primary-button"
+                            @onclick="AddNote"
+                            disabled="@(isSaving || string.IsNullOrWhiteSpace(newNoteText))">
+                        Add Note
+                    </button>
+                </div>
+
+            </div>
+
+            @if (notes.Count == 0)
+            {
+                <div class="empty-state">No notes available.</div>
+            }
+            else
+            {
+                <div class="notes-list">
+                    @foreach (var note in notes.OrderByDescending(x => x.CreatedAt))
                     {
-                        <a href="@($"/authorizations/{Id}/edit")">
-                            Edit Authorization
-                        </a>
-                    }
-
-                    @if (authorization.Status == "Denied")
-                    {
-                        <a href="@($"/authorizations/{Id}/appeal")">
-                            Submit Appeal
-                        </a>
-                    }
-
-                    <a href="/authorizations/list">
-                        View Authorization List
-                    </a>
-
-                </div>
-
-            </section>
-
-            <section class="content-card">
-
-                <div class="card-header">
-                    <h2>Request History</h2>
-                </div>
-
-                <div class="history">
-
-                    @foreach (var history in authorization.History
-                        .OrderByDescending(x => x.Date))
-                    {
-                        <div class="history-item">
-
-                            <div class="history-dot"></div>
-
-                            <div>
-                                <strong>@history.Status</strong>
-
-                                <small>
-                                    @history.Date.ToString("MM/dd/yyyy HH:mm")
-                                </small>
-
-                                <p>
-                                    @history.Description
-                                </p>
+                        <article class="note-item" @key="note.Id">
+                            <div class="note-top">
+                                <span class="note-type">@FormatStatus(note.NoteType)</span>
+                                <time>@note.CreatedAt.ToLocalTime().ToString("MMM dd, yyyy HH:mm")</time>
                             </div>
 
-                        </div>
+                            <p>@note.NoteText</p>
+                        </article>
                     }
+                </div>
+            }
 
+        </section>
+
+        <!-- HISTORY -->
+
+        <section class="detail-card">
+
+            <div class="card-heading">
+                <div>
+                    <h2>Authorization History</h2>
+                    <p>Recorded status changes and workflow activity.</p>
                 </div>
 
-            </section>
+                <span class="record-count">@history.Count Events</span>
+            </div>
 
-        </aside>
+            @if (history.Count == 0)
+            {
+                <div class="empty-state">No authorization history available.</div>
+            }
+            else
+            {
+                <div class="history-timeline">
+                    @foreach (var item in history.OrderByDescending(x => x.ChangedAt))
+                    {
+                        <article class="history-item" @key="item.Id">
 
-    </div>
+                            <div class="history-marker"></div>
+
+                            <div class="history-content">
+                                <div class="history-top">
+                                    <strong>
+                                        @FormatStatus(item.FromStatus)
+                                        <span class="history-arrow">→</span>
+                                        @FormatStatus(item.ToStatus)
+                                    </strong>
+
+                                    <time>
+                                        @item.ChangedAt.ToLocalTime().ToString("MMM dd, yyyy HH:mm")
+                                    </time>
+                                </div>
+
+                                @if (!string.IsNullOrWhiteSpace(item.Note))
+                                {
+                                    <p>@item.Note</p>
+                                }
+
+                                @if (item.ChangedByUserId.HasValue)
+                                {
+                                    <small>Changed by User ID: @item.ChangedByUserId</small>
+                                }
+                            </div>
+
+                        </article>
+                    }
+                </div>
+            }
+
+        </section>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(actionMessage))
+    {
+        <div class="success-message">@actionMessage</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage) && authorization is not null)
+    {
+        <div class="error-message">@errorMessage</div>
+    }
 
 </div>
 
 @code {
-
     [Parameter]
     public Guid Id { get; set; }
 
-    private AuthorizationDetailsModel authorization = new()
+    private AuthorizationDto? authorization;
+
+    private List<AuthorizationServiceLineDto> serviceLines = [];
+    private List<AuthorizationDiagnosisDto> diagnoses = [];
+    private List<AuthorizationDocumentDto> documents = [];
+    private List<AuthorizationNoteDto> notes = [];
+    private List<AuthorizationHistoryDto> history = [];
+
+    private bool isLoading = true;
+    private bool isSaving;
+
+    private string errorMessage = string.Empty;
+    private string actionMessage = string.Empty;
+
+    private string newNoteType = "GENERAL";
+    private string newNoteText = string.Empty;
+
+    protected override async Task OnParametersSetAsync()
     {
-        AuthorizationNumber = "AUTH-2026-0001",
-        PatientName = "John Smith",
-        PatientMrn = "MRN-10001",
-        ProviderName = "Dr. Sarah Wilson",
-        PayerName = "Aetna",
-        PlanName = "Aetna PPO",
-        AuthorizationType = "Diagnostic Imaging",
-        Priority = "Routine",
-        PlaceOfService = "Outpatient Hospital",
-        Status = "Pending",
-        RequestedDate = DateTime.Today.AddDays(-2),
-        ServiceStartDate = DateTime.Today.AddDays(7),
-        ServiceEndDate = DateTime.Today.AddDays(37),
-        RequestedUnits = 1,
-        ClinicalSummary =
-            "Patient requires diagnostic imaging based on current clinical findings and provider assessment.",
-        ServiceLines =
-        [
-            new ServiceLine
+        await LoadDetails();
+    }
+
+    private async Task LoadDetails()
+    {
+        isLoading = true;
+        errorMessage = string.Empty;
+
+        try
+        {
+            authorization = await AuthorizationService.GetAuthorizationByIdAsync(Id);
+
+            if (authorization is null)
             {
-                Description = "MRI Brain without contrast",
-                Code = "70551",
-                Diagnosis = "R51.9",
-                Units = 1,
-                ServiceDate = DateTime.Today.AddDays(7)
+                errorMessage = "Authorization record was not found.";
+                return;
             }
-        ],
-        History =
-        [
-            new AuthorizationHistory
-            {
-                Status = "Pending",
-                Date = DateTime.Now.AddDays(-2),
-                Description = "Authorization request submitted to payer."
-            },
-            new AuthorizationHistory
-            {
-                Status = "Submitted",
-                Date = DateTime.Now.AddDays(-2).AddHours(-1),
-                Description = "Request completed validation and was submitted."
-            },
-            new AuthorizationHistory
-            {
-                Status = "Draft",
-                Date = DateTime.Now.AddDays(-3),
-                Description = "Authorization request created."
-            }
-        ]
-    };
 
-    private static string GetStatusClass(string status)
-    {
-        return status
-            .ToLowerInvariant()
-            .Replace(" ", "-");
+            var servicesTask = AuthorizationService.GetServiceLinesAsync(Id);
+            var diagnosesTask = AuthorizationService.GetDiagnosesAsync(Id);
+            var documentsTask = AuthorizationService.GetDocumentsAsync(Id);
+            var notesTask = AuthorizationService.GetNotesAsync(Id);
+            var historyTask = AuthorizationService.GetHistoryAsync(Id);
+
+            await Task.WhenAll(
+                servicesTask,
+                diagnosesTask,
+                documentsTask,
+                notesTask,
+                historyTask);
+
+            serviceLines = await servicesTask ?? [];
+            diagnoses = await diagnosesTask ?? [];
+            documents = await documentsTask ?? [];
+            notes = await notesTask ?? [];
+            history = await historyTask ?? [];
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Unable to load authorization details: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
     }
 
-    private sealed class AuthorizationDetailsModel
+    private async Task AddNote()
     {
-        public string AuthorizationNumber { get; init; } = string.Empty;
-        public string PatientName { get; init; } = string.Empty;
-        public string PatientMrn { get; init; } = string.Empty;
-        public string ProviderName { get; init; } = string.Empty;
-        public string PayerName { get; init; } = string.Empty;
-        public string PlanName { get; init; } = string.Empty;
-        public string AuthorizationType { get; init; } = string.Empty;
-        public string Priority { get; init; } = string.Empty;
-        public string PlaceOfService { get; init; } = string.Empty;
-        public string Status { get; init; } = string.Empty;
-        public DateTime RequestedDate { get; init; }
-        public DateTime ServiceStartDate { get; init; }
-        public DateTime ServiceEndDate { get; init; }
-        public int RequestedUnits { get; init; }
-        public string ClinicalSummary { get; init; } = string.Empty;
-        public List<ServiceLine> ServiceLines { get; init; } = [];
-        public List<AuthorizationHistory> History { get; init; } = [];
+        if (string.IsNullOrWhiteSpace(newNoteText))
+            return;
+
+        isSaving = true;
+        errorMessage = string.Empty;
+        actionMessage = string.Empty;
+
+        try
+        {
+            await AuthorizationService.AddNoteAsync(
+                Id,
+                new AddAuthorizationNoteRequest(
+                    newNoteType,
+                    newNoteText.Trim()));
+
+            newNoteText = string.Empty;
+            actionMessage = "Authorization note added successfully.";
+
+            await LoadDetails();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Unable to add note: {ex.Message}";
+        }
+        finally
+        {
+            isSaving = false;
+        }
     }
 
-    private sealed class ServiceLine
+    private void EditAuthorization()
     {
-        public string Description { get; init; } = string.Empty;
-        public string Code { get; init; } = string.Empty;
-        public string Diagnosis { get; init; } = string.Empty;
-        public int Units { get; init; }
-        public DateTime ServiceDate { get; init; }
+        Navigation.NavigateTo($"/authorizations/{Id}/edit");
     }
 
-    private sealed class AuthorizationHistory
+    private void OpenAppeal()
     {
-        public string Status { get; init; } = string.Empty;
-        public DateTime Date { get; init; }
-        public string Description { get; init; } = string.Empty;
+        Navigation.NavigateTo($"/authorizations/{Id}/appeal");
     }
+
+    private Task Submit() =>
+        ExecuteAction(
+            () => AuthorizationService.SubmitAsync(Id),
+            "Authorization submitted successfully.");
+
+    private Task Approve() =>
+        ExecuteAction(
+            () => AuthorizationService.ApproveAsync(Id),
+            "Authorization approved successfully.");
+
+    private Task Deny() =>
+        ExecuteAction(
+            () => AuthorizationService.DenyAsync(
+                Id,
+                "Authorization denied through the authorization details screen."),
+            "Authorization denied successfully.");
+
+    private Task Cancel() =>
+        ExecuteAction(
+            () => AuthorizationService.CancelAsync(Id),
+            "Authorization cancelled successfully.");
+
+    private async Task ExecuteAction(Func<Task> action, string success)
+    {
+        isSaving = true;
+        errorMessage = string.Empty;
+        actionMessage = string.Empty;
+
+        try
+        {
+            await action();
+            actionMessage = success;
+            await LoadDetails();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Action failed: {ex.Message}";
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private void GoBack()
+    {
+        Navigation.NavigateTo("/authorizations/list");
+    }
+
+    private static string FormatValue(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? "-" : value;
+
+    private static string FormatDate(DateTime? value) =>
+        value.HasValue
+            ? value.Value.ToLocalTime().ToString("MMM dd, yyyy")
+            : "-";
+
+    private static string FormatAmount(decimal? value) =>
+        value.HasValue ? value.Value.ToString("C") : "-";
+
+    private static string FormatFileSize(long? bytes)
+    {
+        if (!bytes.HasValue)
+            return "-";
+
+        if (bytes.Value < 1024)
+            return $"{bytes.Value} B";
+
+        if (bytes.Value < 1024 * 1024)
+            return $"{bytes.Value / 1024d:N1} KB";
+
+        return $"{bytes.Value / (1024d * 1024d):N1} MB";
+    }
+
+    private static string FormatStatus(string? status)
+    {
+        if (string.IsNullOrWhiteSpace(status))
+            return "Unknown";
+
+        return System.Globalization.CultureInfo.InvariantCulture.TextInfo
+            .ToTitleCase(status.Replace("_", " ").ToLowerInvariant());
+    }
+
+    private static string GetStatusClass(string? status) =>
+        status?.Trim().ToUpperInvariant() switch
+        {
+            "APPROVED" => "status-approved",
+            "DENIED" => "status-denied",
+            "DRAFT" => "status-draft",
+            "PENDING" => "status-pending",
+            "SUBMITTED" => "status-submitted",
+            "APPEALED" => "status-appealed",
+            "CANCELLED" => "status-cancelled",
+            "EXPIRED" => "status-expired",
+            _ => "status-default"
+        };
 }

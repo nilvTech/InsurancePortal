@@ -2,12 +2,10 @@
 @page "/insurance/create"
 @page "/insurance/{InsuranceId:guid}/edit"
 
-@using System.Globalization
 @using insureflow_portal.Models.Insurance
 @using insureflow_portal.Models.Patients
 @using insureflow_portal.Services.Insurance
 @using insureflow_portal.Services.Patients
-
 
 @inject IPatientInsuranceApiService InsuranceService
 @inject IPatientApiService PatientService
@@ -73,7 +71,7 @@
 
                 <div class="form-field">
                     <label>Patient *</label>
-                    <select @bind="SelectedPatientId">
+                    <select @bind="SelectedPatientId" disabled="@InsuranceId.HasValue">
                         <option value="">Select patient</option>
                         @foreach (var patient in Patients)
                         {
@@ -82,6 +80,10 @@
                             </option>
                         }
                     </select>
+                    @if (InsuranceId.HasValue)
+                    {
+                        <small>Patient cannot be changed when editing an existing insurance record.</small>
+                    }
                 </div>
 
                 <div class="form-field">
@@ -118,7 +120,7 @@
 
                 <div class="form-field">
                     <label>Plan *</label>
-                    <select @bind="SelectedPlanId">
+                    <select @bind="SelectedPlanId" @bind:after="OnPlanChanged">
                         <option value="">Select plan</option>
                         @foreach (var plan in AvailablePlans)
                         {
@@ -128,19 +130,9 @@
                 </div>
 
                 <div class="form-field">
-                    <label>Plan Type *</label>
-                    <select @bind="PlanType">
-                        <option value="PPO">PPO</option>
-                        <option value="HMO">HMO</option>
-                        <option value="EPO">EPO</option>
-                        <option value="POS">POS</option>
-                        <option value="Medicare Advantage">Medicare Advantage</option>
-                        <option value="Medicaid">Medicaid</option>
-                        <option value="Other">Other</option>
-                    </select>
-                    <small>
-                        Plan type is determined by the selected plan when available.
-                    </small>
+                    <label>Plan Type</label>
+                    <input type="text" value="@PlanType" disabled />
+                    <small>Plan type is taken from the selected insurance plan.</small>
                 </div>
 
             </div>
@@ -231,7 +223,7 @@
                 <span>04</span>
                 <div>
                     <h2>Benefits & Cost Sharing</h2>
-                    <p>Store patient responsibility and plan benefit information.</p>
+                    <p>Patient responsibility and plan benefit information.</p>
                 </div>
             </div>
 
@@ -242,7 +234,7 @@
                         <label>Copay</label>
                         <div class="currency-input">
                             <span>$</span>
-                            <input type="number" step="0.01" placeholder="30.00" />
+                            <input type="number" step="0.01" placeholder="30.00" disabled />
                         </div>
                     </div>
 
@@ -250,7 +242,7 @@
                         <label>Coinsurance</label>
                         <div class="percentage-input">
                             <input type="number" min="0" max="100"
-                                   step="0.01" placeholder="20" />
+                                   step="0.01" placeholder="20" disabled />
                             <span>%</span>
                         </div>
                     </div>
@@ -259,7 +251,7 @@
                         <label>Deductible</label>
                         <div class="currency-input">
                             <span>$</span>
-                            <input type="number" step="0.01" placeholder="1500.00" />
+                            <input type="number" step="0.01" placeholder="1500.00" disabled />
                         </div>
                     </div>
 
@@ -267,14 +259,14 @@
                         <label>Out-of-Pocket Maximum</label>
                         <div class="currency-input">
                             <span>$</span>
-                            <input type="number" step="0.01" placeholder="6500.00" />
+                            <input type="number" step="0.01" placeholder="6500.00" disabled />
                         </div>
                     </div>
 
                 </div>
                 <small>
-                    Benefit amounts are display-only until benefit fields are added
-                    to the backend contract.
+                    Benefit fields are currently unavailable because the backend
+                    contract does not yet support storing these values.
                 </small>
             </div>
 
@@ -303,8 +295,8 @@
 
                     <div class="form-field">
                         <label>Last Verified Date</label>
-                        <input type="text" value="@LastVerifiedDate" disabled />                    
-                        </div>
+                        <input type="text" value="@LastVerifiedDate" disabled />
+                    </div>
 
                     <div class="form-field">
                         <label>Verification Source</label>
@@ -315,9 +307,8 @@
 
                 </div>
                 <small>
-                    Eligibility status is updated using the existing verification
-                    endpoints. Verification date and source are not currently
-                    editable through the API.
+                    Eligibility status is updated using the existing status endpoints.
+                    Verification date and source are not currently editable through the API.
                 </small>
             </div>
 
@@ -328,13 +319,6 @@
                 <a href="/insurance" class="cancel-button">
                     Cancel
                 </a>
-
-                <button type="button"
-                        class="draft-button"
-                        disabled="@IsSaving"
-                        @onclick="SaveInsurance">
-                    Save Draft
-                </button>
 
                 <button type="button"
                         class="primary-button"
@@ -368,7 +352,7 @@
 
     private string CoveragePriority = "Primary";
     private string InsuranceType = "Commercial";
-    private string PlanType = "PPO";
+    private string PlanType = "";
 
     private string MemberId = "";
     private string SubscriberId = "";
@@ -376,17 +360,19 @@
     private string SubscriberRelationship = "Self";
 
     private string PolicyHolder = "";
-  
-    private DateTime? EffectiveDate = DateTime.Today;
 
+    private DateTime? EffectiveDate = DateTime.Today;
     private DateTime? TerminationDate = null;
+
     private string InsuranceStatus = "PendingVerification";
 
     private string EligibilityStatus = "NotVerified";
+    private string OriginalEligibilityStatus = "NotVerified";
     private string LastVerifiedDate = "";
 
     private bool IsLoading = true;
     private bool IsSaving;
+
     private string? ErrorMessage;
     private string? SuccessMessage;
 
@@ -394,6 +380,7 @@
     {
         IsLoading = true;
         ErrorMessage = null;
+        SuccessMessage = null;
 
         try
         {
@@ -448,8 +435,9 @@
 
         CoveragePriority = insurance.CoveragePriority;
         InsuranceType = insurance.InsuranceType;
-        PlanType = Plans.FirstOrDefault(x => x.Id == insurance.InsurancePlanId)?.PlanType
-                   ?? insurance.InsuranceType;
+
+        PlanType = Plans.FirstOrDefault(
+            x => x.Id == insurance.InsurancePlanId)?.PlanType ?? "";
 
         MemberId = insurance.MemberId;
         SubscriberId = insurance.SubscriberId ?? "";
@@ -464,30 +452,41 @@
         TerminationDate = insurance.TerminationDate;
 
         InsuranceStatus = insurance.InsuranceStatus;
+
         EligibilityStatus = insurance.EligibilityStatus;
+        OriginalEligibilityStatus = insurance.EligibilityStatus;
+
         LastVerifiedDate = insurance.LastVerifiedAt?.ToString("yyyy-MM-dd") ?? "";
     }
 
-private Task OnPayerChanged()
-{
-    SelectedPlanId = "";
-    PlanType = "";
-
-    var availablePlans = AvailablePlans.ToList();
-
-    // Automatically select only when there is exactly one matching plan.
-    if (availablePlans.Count == 1)
+    private Task OnPayerChanged()
     {
-        SelectedPlanId = availablePlans[0].Id.ToString();
-        PlanType = availablePlans[0].PlanType;
+        SelectedPlanId = "";
+        PlanType = "";
+
+        var availablePlans = AvailablePlans.ToList();
+
+        if (availablePlans.Count == 1)
+        {
+            SelectedPlanId = availablePlans[0].Id.ToString();
+            PlanType = availablePlans[0].PlanType;
+        }
+
+        return Task.CompletedTask;
     }
 
-    return Task.CompletedTask;
-}
-        private async Task SaveInsurance()
+    private Task OnPlanChanged()
     {
-        Console.WriteLine("INSURANCE SAVE BUTTON CLICKED");
+        var selectedPlan = Plans.FirstOrDefault(
+            x => x.Id.ToString() == SelectedPlanId);
 
+        PlanType = selectedPlan?.PlanType ?? "";
+
+        return Task.CompletedTask;
+    }
+
+    private async Task SaveInsurance()
+    {
         ErrorMessage = null;
         SuccessMessage = null;
 
@@ -535,10 +534,31 @@ private Task OnPayerChanged()
             ErrorMessage = "Termination date cannot be before the effective date.";
             return;
         }
+
+        if (!InsuranceId.HasValue &&
+            (InsuranceStatus == "Terminated" || InsuranceStatus == "Expired"))
+        {
+            ErrorMessage =
+                "A new insurance record cannot be created directly as Terminated or Expired. " +
+                "Create it as Pending Verification, Active, or Inactive.";
+            return;
+        }
+
+        if (InsuranceId.HasValue &&
+            EligibilityStatus == "NotVerified" &&
+            OriginalEligibilityStatus != "NotVerified")
+        {
+            ErrorMessage =
+                "The current API does not support resetting eligibility to Not Verified. " +
+                "Keep the existing status or select a supported verification status.";
+            return;
+        }
+
         var subscriberNames = PolicyHolder.Trim()
             .Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
         var subscriberFirstName = subscriberNames.FirstOrDefault();
+
         var subscriberLastName = subscriberNames.Length > 1
             ? string.Join(" ", subscriberNames.Skip(1))
             : null;
@@ -571,11 +591,15 @@ private Task OnPayerChanged()
 
                 if (updated is null)
                 {
-                    ErrorMessage = "Unable to update insurance. The record may no longer exist.";
+                    ErrorMessage =
+                        "Unable to update insurance. The record may no longer exist.";
                     return;
                 }
 
-                await UpdateEligibilityStatus(InsuranceId.Value);
+                if (EligibilityStatus != OriginalEligibilityStatus)
+                {
+                    await UpdateEligibilityStatus(InsuranceId.Value);
+                }
             }
             else
             {
@@ -604,6 +628,17 @@ private Task OnPayerChanged()
                 }
 
                 await UpdateEligibilityStatus(created.Id);
+
+                switch (InsuranceStatus)
+                {
+                    case "Active":
+                        await InsuranceService.ActivatePatientInsuranceAsync(created.Id);
+                        break;
+
+                    case "Inactive":
+                        await InsuranceService.DeactivatePatientInsuranceAsync(created.Id);
+                        break;
+                }
             }
 
             NavigationManager.NavigateTo("/insurance");
@@ -640,6 +675,4 @@ private Task OnPayerChanged()
     {
         return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     }
-
-    
 }

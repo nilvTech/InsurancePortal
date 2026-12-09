@@ -1,512 +1,295 @@
+
 @page "/eligibility"
 
+@using insureflow_portal.Models.Eligibility
+@using insureflow_portal.Services.Eligibility
+@inject IEligibilityApiService EligibilityService
+@inject NavigationManager NavigationManager
 
 <div class="eligibility-page">
-
-    <!-- HEADER -->
-
     <div class="page-header">
-
         <div>
-
-            <div class="eyebrow">
-                ELIGIBILITY MANAGEMENT
-            </div>
-
-            <h1>
-                Eligibility Verification
-            </h1>
-
-            <p>
-                Verify patient insurance coverage, track payer responses,
-                manage failures and monitor eligibility activity.
-            </p>
-
+            <div class="eyebrow">INSURANCE MANAGEMENT</div>
+            <h1>Insurance Eligibility</h1>
+            <p>Manage insurance eligibility requests and review verification responses.</p>
         </div>
 
-        <div class="header-actions">
-
-            <a href="/eligibility/create"
-               class="primary-button">
-                + Verify Eligibility
-            </a>
-
-            <button class="secondary-button">
-                Batch Verification
-            </button>
-
-        </div>
-
+        <button class="primary-button" @onclick="CreateRequest">
+            + New Verification
+        </button>
     </div>
-
-
-    <!-- SUMMARY -->
 
     <div class="summary-grid">
-
         <div class="summary-card">
-
-            <div class="summary-icon">
-                ✓
-            </div>
-
-            <div>
-                <span>Verified Today</span>
-                <strong>1,284</strong>
-                <small>82.4% success rate</small>
-            </div>
-
+            <span>Total Requests</span>
+            <strong>@TotalCount</strong>
         </div>
-
-
         <div class="summary-card">
-
-            <div class="summary-icon">
-                ◷
-            </div>
-
-            <div>
-                <span>Pending</span>
-                <strong>47</strong>
-                <small>Requests processing</small>
-            </div>
-
+            <span>Verified</span>
+            <strong>@VerifiedCount</strong>
         </div>
-
-
         <div class="summary-card">
-
-            <div class="summary-icon warning">
-                !
-            </div>
-
-            <div>
-                <span>Failed</span>
-                <strong>32</strong>
-                <small>Requires retry</small>
-            </div>
-
+            <span>Pending</span>
+            <strong>@PendingCount</strong>
         </div>
-
-
         <div class="summary-card">
-
-            <div class="summary-icon">
-                $
-            </div>
-
-            <div>
-                <span>Active Coverage</span>
-                <strong>14,921</strong>
-                <small>Across all payers</small>
-            </div>
-
+            <span>Failed</span>
+            <strong>@FailedCount</strong>
         </div>
-
     </div>
-
-
-    <!-- QUICK ACTIONS -->
 
     <div class="quick-actions">
-
-        <a href="/eligibility/create">
-            <span>✓</span>
-            <div>
-                <strong>Single Verification</strong>
-                <small>Verify one patient</small>
-            </div>
-        </a>
-
-        <button>
-            <span>▦</span>
-            <div>
-                <strong>Batch Verification</strong>
-                <small>Verify multiple patients</small>
-            </div>
-        </button>
-
-        <button>
-            <span>↻</span>
-            <div>
-                <strong>Retry Failed</strong>
-                <small>Retry failed requests</small>
-            </div>
-        </button>
-
-        <a href="/eligibility/history">
-            <span>◷</span>
-            <div>
-                <strong>History</strong>
-                <small>View verification history</small>
-            </div>
-        </a>
-
-        <a href="/eligibility/failures">
-            <span>!</span>
-            <div>
-                <strong>Failures</strong>
-                <small>Review failed requests</small>
-            </div>
-        </a>
-
+        <button @onclick="CreateRequest">New Verification</button>
+        <button @onclick="GoToHistory">View History</button>
+        <button @onclick="GoToFailures">View Failures</button>
+        <button @onclick="LoadRequests" disabled="@IsLoading">Refresh</button>
     </div>
-
-
-    <!-- FILTER -->
 
     <div class="toolbar">
-
         <div class="search-box">
-
-            <span>⌕</span>
-
-            <input
-                @bind="SearchText"
-                placeholder="Search patient, MRN, member ID, payer..." />
-
+            <input type="text"
+                   placeholder="Search patient, request number or trace ID..."
+                   @bind="SearchText"
+                   @bind:event="oninput" />
         </div>
 
-
-        <select @bind="StatusFilter">
-
-            <option>All Statuses</option>
-            <option>Verified</option>
-            <option>Pending</option>
-            <option>Failed</option>
-            <option>Inactive</option>
-
+        <select @bind="StatusFilter" @bind:after="ApplyFilters">
+            <option value="">All Statuses</option>
+            <option value="Verified">Verified</option>
+            <option value="Pending">Pending</option>
+            <option value="Processing">Processing</option>
+            <option value="Failed">Failed</option>
+            <option value="Inactive">Inactive</option>
+            <option value="Cancelled">Cancelled</option>
         </select>
 
-
-        <select @bind="SourceFilter">
-
-            <option>All Sources</option>
-            <option>API</option>
-            <option>X12 270/271</option>
-            <option>Manual</option>
-
-        </select>
-
-
-       
-
+        <button @onclick="ApplyFilters">Search</button>
     </div>
 
+    @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+    {
+        <div class="error-message">@ErrorMessage</div>
+    }
 
-    <!-- TABLE -->
-
-    <div class="table-card">
-
-        <div class="table-header">
-
-            <div>
-                <h2>Recent Eligibility Requests</h2>
-
-                <p>
-                    Latest eligibility verification activity
-                </p>
-            </div>
-
-            <a href="/eligibility/history">
-                View History →
-            </a>
-
+    @if (IsLoading)
+    {
+        <div class="loading-state">Loading eligibility requests...</div>
+    }
+    else if (FilteredRequests.Count == 0)
+    {
+        <div class="empty-state">
+            <h3>No eligibility requests found</h3>
+            <p>Create a new verification request to get started.</p>
+            <button class="primary-button" @onclick="CreateRequest">
+                New Verification
+            </button>
+        </div>
+    }
+    else
+    {
+        <div class="table-container">
+            <table class="eligibility-table">
+                <thead>
+                    <tr>
+                        <th>Request Number</th>
+                        <th>Patient ID</th>
+                        <th>Patient</th>
+                        <th>Insurance ID</th>
+                        <th>Request Type</th>
+                        <th>Source</th>
+                        <th>Requested At</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var request in FilteredRequests)
+                    {
+                        <tr @key="request.Id">
+                            <td>@request.RequestNumber</td>
+                            <td>@request.PatientId</td>
+                            <td>@request.PatientId</td>
+                            <td>@request.PatientInsuranceId</td>
+                            <td>@request.RequestType</td>
+                            <td>@request.Source</td>
+                            <td>@request.RequestedAt.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt")</td>
+                            <td>
+                                <span class="@GetStatusClass(request.Status)">
+                                    @request.Status
+                                </span>
+                            </td>
+                            <td>
+                                <button class="view-button"
+                                        @onclick="() => ViewDetails(request.Id)">
+                                    View
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
         </div>
 
-
-        <table>
-
-            <thead>
-
-                <tr>
-
-                    <th>Patient</th>
-                    <th>Insurance</th>
-                    <th>Member ID</th>
-                    <th>Request</th>
-                    <th>Source</th>
-                    <th>Requested</th>
-                    <th>Status</th>
-                    <th>Actions</th>
-
-                </tr>
-
-            </thead>
-
-
-            <tbody>
-
-                @foreach (var request in FilteredRequests)
-                {
-                    <tr>
-
-                        <td>
-
-                            <div class="patient-cell">
-
-                                <div class="avatar">
-                                    @request.Initials
-                                </div>
-
-                                <div>
-
-                                    <strong>
-                                        @request.PatientName
-                                    </strong>
-
-                                    <small>
-                                        @request.Mrn
-                                    </small>
-
-                                </div>
-
-                            </div>
-
-                        </td>
-
-
-                        <td>
-
-                            <strong>
-                                @request.Payer
-                            </strong>
-
-                            <small>
-                                @request.Plan
-                            </small>
-
-                        </td>
-
-
-                        <td>
-                            <strong>
-                                @request.MemberId
-                            </strong>
-                        </td>
-
-
-                        <td>
-
-                            <strong>
-                                @request.RequestNumber
-                            </strong>
-
-                            <small>
-                                @request.TransactionType
-                            </small>
-
-                        </td>
-
-
-                        <td>
-
-                            <span class="source-badge">
-                                @request.Source
-                            </span>
-
-                        </td>
-
-
-                        <td>
-
-                            <strong>
-                                @request.RequestedDate
-                            </strong>
-
-                            <small>
-                                @request.RequestedTime
-                            </small>
-
-                        </td>
-
-
-                        <td>
-
-                            <span class="status @request.StatusClass">
-                                @request.Status
-                            </span>
-
-                        </td>
-
-
-                        <td class="actions">
-
-                            <a href="/eligibility/details">
-                                View
-                            </a>
-
-                            @if (request.Status == "Failed")
-                            {
-                                <button>
-                                    Retry
-                                </button>
-                            }
-
-                            <button>
-                                ⋮
-                            </button>
-
-                        </td>
-
-                    </tr>
-                }
-
-            </tbody>
-
-        </table>
-
-
-        <div class="table-footer">
-
+        <div class="pagination">
             <span>
-                Showing @FilteredRequests.Count() eligibility requests
+                Page @PageNumber of @Math.Max(1, TotalPages)
+                · @TotalCount total requests
             </span>
 
-            <div class="pagination">
-
-                <button>‹</button>
-                <button class="active">1</button>
-                <button>2</button>
-                <button>3</button>
-                <button>›</button>
-
+            <div>
+                <button @onclick="PreviousPage"
+                        disabled="@(PageNumber <= 1 || IsLoading)">
+                    Previous
+                </button>
+                <button @onclick="NextPage"
+                        disabled="@(PageNumber >= TotalPages || IsLoading)">
+                    Next
+                </button>
             </div>
-
         </div>
-
-    </div>
-
+    }
 </div>
 
-
 @code {
+    private List<EligibilityRequestDto> Requests = [];
+    private List<EligibilityRequestDto> FilteredRequests = [];
 
     private string SearchText = string.Empty;
+    private string StatusFilter = string.Empty;
+    private string? ErrorMessage;
 
-    private string StatusFilter = "All Statuses";
+    private bool IsLoading;
+    private int PageNumber = 1;
+    private const int PageSize = 20;
 
-    private string SourceFilter = "All Sources";
+    private int TotalCount;
+    private int TotalPages = 1;
 
+    private int VerifiedCount =>
+        Requests.Count(x => string.Equals(x.Status, "Verified",
+            StringComparison.OrdinalIgnoreCase));
 
+    private int PendingCount =>
+        Requests.Count(x => string.Equals(x.Status, "Pending",
+            StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(x.Status, "Processing",
+            StringComparison.OrdinalIgnoreCase));
 
-    private readonly List<EligibilityRequestRow> Requests =
-    [
-        new(
-            "JS",
-            "John Smith",
-            "MRN-10001",
-            "ABC Health",
-            "Commercial PPO",
-            "ABC123456",
-            "ELG-20260901-0001",
-            "Eligibility",
-            "API",
-            "09/02/2026",
-            "09:12 AM",
-            "Verified",
-            "verified"
-        ),
+    private int FailedCount =>
+        Requests.Count(x => string.Equals(x.Status, "Failed",
+            StringComparison.OrdinalIgnoreCase));
 
-        new(
-            "MJ",
-            "Mary Jones",
-            "MRN-10002",
-            "XYZ Health",
-            "Commercial HMO",
-            "XYZ782345",
-            "ELG-20260902-0002",
-            "Eligibility",
-            "X12 270/271",
-            "09/02/2026",
-            "09:05 AM",
-            "Verified",
-            "verified"
-        ),
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadRequests();
+    }
 
-        new(
-            "RB",
-            "Robert Brown",
-            "MRN-10003",
-            "Demo Medicare",
-            "Medicare Advantage",
-            "MCR923481",
-            "ELG-20260902-0003",
-            "Eligibility",
-            "API",
-            "09/02/2026",
-            "08:54 AM",
-            "Pending",
-            "pending"
-        ),
+    private async Task LoadRequests()
+    {
+        IsLoading = true;
+        ErrorMessage = null;
 
-        new(
-            "LD",
-            "Linda Davis",
-            "MRN-10004",
-            "State Medicaid",
-            "Medicaid Managed Care",
-            "MED771204",
-            "ELG-20260902-0004",
-            "Eligibility",
-            "X12 270/271",
-            "09/02/2026",
-            "08:42 AM",
-            "Failed",
-            "failed"
-        ),
+        try
+        {
+            var result = await EligibilityService.GetRequestsAsync(
+                PageNumber,
+                PageSize,
+                string.IsNullOrWhiteSpace(StatusFilter) ? null : StatusFilter);
 
-        new(
-            "EW",
-            "Emily Wilson",
-            "MRN-10005",
-            "ABC Health",
-            "Commercial HMO",
-            "ABC551920",
-            "ELG-20260902-0005",
-            "Eligibility",
-            "Manual",
-            "09/02/2026",
-            "08:31 AM",
-            "Verified",
-            "verified"
-        )
-    ];
+            Requests = result?.Items?.ToList() ?? [];
+            TotalCount = result?.TotalCount ?? 0;
+            TotalPages = Math.Max(1, result?.TotalPages ?? 1);
 
+            ApplySearch();
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Unable to load eligibility requests: {ex.Message}";
+            Requests = [];
+            FilteredRequests = [];
+            TotalCount = 0;
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
 
-    private IEnumerable<EligibilityRequestRow> FilteredRequests =>
-        Requests.Where(x =>
-            (
-                string.IsNullOrWhiteSpace(SearchText) ||
-                $"{x.PatientName} {x.Mrn} {x.Payer} {x.MemberId} {x.RequestNumber}"
-                    .Contains(SearchText, StringComparison.OrdinalIgnoreCase)
-            )
-            &&
-            (
-                StatusFilter == "All Statuses" ||
-                x.Status == StatusFilter
-            )
-            &&
-            (
-                SourceFilter == "All Sources" ||
-                x.Source == SourceFilter
-            )
-        );
+    private void ApplyFilters()
+    {
+        PageNumber = 1;
+        _ = LoadRequests();
+    }
 
+    private void ApplySearch()
+    {
+        if (string.IsNullOrWhiteSpace(SearchText))
+        {
+            FilteredRequests = Requests;
+            return;
+        }
 
-    private record EligibilityRequestRow(
-        string Initials,
-        string PatientName,
-        string Mrn,
-        string Payer,
-        string Plan,
-        string MemberId,
-        string RequestNumber,
-        string TransactionType,
-        string Source,
-        string RequestedDate,
-        string RequestedTime,
-        string Status,
-        string StatusClass
-    );
+        var search = SearchText.Trim();
+
+        FilteredRequests = Requests
+            .Where(x =>
+                (x.RequestNumber?.Contains(search,
+                    StringComparison.OrdinalIgnoreCase) ?? false) ||
+                x.PatientId.ToString().Contains(search,
+                    StringComparison.OrdinalIgnoreCase) ||
+                x.TraceId?.Contains(search,
+                    StringComparison.OrdinalIgnoreCase) == true ||
+                x.PatientInsuranceId.ToString().Contains(search,
+                    StringComparison.OrdinalIgnoreCase))
+            .ToList();
+    }
+
+    private async Task PreviousPage()
+    {
+        if (PageNumber <= 1)
+            return;
+
+        PageNumber--;
+        await LoadRequests();
+    }
+
+    private async Task NextPage()
+    {
+        if (PageNumber >= TotalPages)
+            return;
+
+        PageNumber++;
+        await LoadRequests();
+    }
+
+    private void CreateRequest()
+    {
+        NavigationManager.NavigateTo("/eligibility/create");
+    }
+
+    private void ViewDetails(long id)
+    {
+        NavigationManager.NavigateTo($"/eligibility/details/{id}");
+    }
+
+    private void GoToHistory()
+    {
+        NavigationManager.NavigateTo("/eligibility/history");
+    }
+
+    private void GoToFailures()
+    {
+        NavigationManager.NavigateTo("/eligibility/failures");
+    }
+
+    private static string GetStatusClass(string? status) =>
+        status?.ToLowerInvariant() switch
+        {
+            "verified" or "active" => "status-badge verified",
+            "pending" or "processing" => "status-badge pending",
+            "failed" or "error" => "status-badge failed",
+            "inactive" => "status-badge inactive",
+            "cancelled" => "status-badge inactive",
+            _ => "status-badge pending"
+        };
 }

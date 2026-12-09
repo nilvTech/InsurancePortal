@@ -1,4 +1,3 @@
-
 using InsureFlow.Application.Organizations;
 using InsureFlow.Application.Providers;
 using InsureFlow.Application.Tenants;
@@ -10,8 +9,9 @@ using InsureFlow.Application.Eligibility;
 using InsureFlow.Application.Denials;
 using InsureFlow.Application.Claims;
 using InsureFlow.Application.Appeals;
-using Microsoft.Extensions.DependencyInjection;
 using InsureFlow.Application.Payments;
+using InsureFlow.Application.Authorizations;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace InsureFlow.Application.DependencyInjection;
 
@@ -32,6 +32,10 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IDenialService, DenialService>();
         services.AddScoped<IAppealService, AppealService>();
         services.AddScoped<IPaymentService, PaymentService>();
+
+        // Authorizations
+        services.AddScoped<IAuthorizationService, AuthorizationService>();
+
         return services;
     }
 }

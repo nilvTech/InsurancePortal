@@ -1,0 +1,245 @@
+﻿@page "/authorizations/{Id:guid}/edit"
+
+@using insureflow_portal.Models.Authorizations
+@using insureflow_portal.Services.Authorizations
+@inject IAuthorizationApiService AuthorizationService
+@inject NavigationManager Navigation
+
+<PageTitle>Edit Authorization</PageTitle>
+
+<div class="master-page">
+    <div class="page-header">
+        <div>
+            <div class="eyebrow">AUTHORIZATION MANAGEMENT</div>
+            <h1>Edit Authorization</h1>
+            <p>Update authorization request information.</p>
+        </div>
+
+        <button class="secondary-button" @onclick="GoBack">
+            Back
+        </button>
+    </div>
+
+    @if (isLoading)
+    {
+        <div class="loading-state">Loading authorization...</div>
+    }
+    else if (!string.IsNullOrWhiteSpace(errorMessage) && authorization is null)
+    {
+        <div class="error-message">@errorMessage</div>
+    }
+    else if (authorization is not null)
+    {
+        @if (authorization.Status != "DRAFT")
+        {
+            <div class="error-message">
+                Only Draft authorizations can be edited.
+                Current status: @authorization.Status
+            </div>
+        }
+        else
+        {
+            <div class="detail-card">
+                <h2>@authorization.AuthorizationNumber</h2>
+
+                <div class="detail-grid">
+                    <div>
+                        <label>Patient ID</label>
+                        <p>@authorization.PatientId</p>
+                    </div>
+                    <div>
+                        <label>Insurance ID</label>
+                        <p>@authorization.PatientInsuranceId</p>
+                    </div>
+                    <div>
+                        <label>Payer ID</label>
+                        <p>@authorization.PayerId</p>
+                    </div>
+                    <div>
+                        <label>Provider ID</label>
+                        <p>@authorization.ProviderId</p>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="requestType">Authorization Type *</label>
+                    <input id="requestType"
+                           @bind="model.RequestType"
+                           placeholder="Enter authorization type" />
+                </div>
+
+                <div class="form-group">
+                    <label for="priority">Priority *</label>
+                    <select id="priority" @bind="model.Priority">
+                        <option value="ROUTINE">Routine</option>
+                        <option value="URGENT">Urgent</option>
+                        <option value="STAT">Stat</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="placeOfService">Place of Service</label>
+                    <input id="placeOfService"
+                           @bind="model.PlaceOfService"
+                           placeholder="Enter place of service" />
+                </div>
+
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="requestedFrom">Service Start Date</label>
+                        <InputDate id="requestedFrom"
+                                   @bind-Value="model.RequestedFrom"
+                                   class="form-control" />
+                    </div>
+
+                    <div class="form-group">
+                        <label for="requestedTo">Service End Date</label>
+                        <InputDate id="requestedTo"
+                                   @bind-Value="model.RequestedTo"
+                                   class="form-control" />
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="clinicalSummary">Clinical Summary</label>
+                    <textarea id="clinicalSummary"
+                              @bind="model.ClinicalSummary"
+                              rows="6"
+                              placeholder="Enter clinical summary"></textarea>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(errorMessage))
+                {
+                    <div class="error-message">@errorMessage</div>
+                }
+
+                <div class="action-buttons">
+                    <button class="secondary-button"
+                            @onclick="GoBack"
+                            disabled="@isSaving">
+                        Cancel
+                    </button>
+
+                    <button class="primary-button"
+                            @onclick="Save"
+                            disabled="@isSaving">
+                        @(isSaving ? "Saving..." : "Save Changes")
+                    </button>
+                </div>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    private AuthorizationDto? authorization;
+
+    private EditAuthorizationModel model = new();
+
+    private bool isLoading = true;
+    private bool isSaving;
+    private string errorMessage = string.Empty;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadAuthorization();
+    }
+
+    private async Task LoadAuthorization()
+    {
+        isLoading = true;
+        errorMessage = string.Empty;
+
+        try
+        {
+            authorization =
+                await AuthorizationService.GetAuthorizationByIdAsync(Id);
+
+            if (authorization is null)
+            {
+                errorMessage = "Authorization record was not found.";
+                return;
+            }
+
+            model = new EditAuthorizationModel
+            {
+                RequestType = authorization.RequestType,
+                Priority = authorization.Priority,
+                PlaceOfService = authorization.PlaceOfService ?? string.Empty,
+                RequestedFrom = authorization.RequestedFrom?.Date,
+                RequestedTo = authorization.RequestedTo?.Date,
+                ClinicalSummary = authorization.ClinicalSummary ?? string.Empty
+            };
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Unable to load authorization: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task Save()
+    {
+        errorMessage = string.Empty;
+
+        if (string.IsNullOrWhiteSpace(model.RequestType))
+        {
+            errorMessage = "Authorization type is required.";
+            return;
+        }
+
+        if (model.RequestedFrom.HasValue &&
+            model.RequestedTo.HasValue &&
+            model.RequestedTo.Value < model.RequestedFrom.Value)
+        {
+            errorMessage = "Service end date cannot be earlier than start date.";
+            return;
+        }
+
+        isSaving = true;
+
+        try
+        {
+            await AuthorizationService.UpdateAuthorizationAsync(
+                Id,
+                new UpdateAuthorizationRequest(
+                    RequestType: model.RequestType.Trim(),
+                    Priority: model.Priority,
+                    PlaceOfService: model.PlaceOfService,
+                    RequestedFrom: model.RequestedFrom,
+                    RequestedTo: model.RequestedTo,
+                    ClinicalSummary: model.ClinicalSummary));
+
+            Navigation.NavigateTo($"/authorizations/{Id}");
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Unable to update authorization: {ex.Message}";
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private void GoBack()
+    {
+        Navigation.NavigateTo($"/authorizations/{Id}");
+    }
+
+    private sealed class EditAuthorizationModel
+    {
+        public string RequestType { get; set; } = string.Empty;
+        public string Priority { get; set; } = "ROUTINE";
+        public string PlaceOfService { get; set; } = string.Empty;
+        public DateTime? RequestedFrom { get; set; }
+        public DateTime? RequestedTo { get; set; }
+        public string ClinicalSummary { get; set; } = string.Empty;
+    }
+}

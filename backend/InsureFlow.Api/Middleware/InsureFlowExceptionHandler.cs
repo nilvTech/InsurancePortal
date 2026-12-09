@@ -1,3 +1,4 @@
+
 using InsureFlow.Api.Middleware;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
@@ -17,14 +18,17 @@ public sealed class InsureFlowExceptionHandler(
         if (exception is OperationCanceledException &&
             httpContext.RequestAborted.IsCancellationRequested)
         {
-            httpContext.Response.StatusCode = StatusCodes.Status499ClientClosedRequest;
+            httpContext.Response.StatusCode =
+                StatusCodes.Status499ClientClosedRequest;
+
             return true;
         }
 
         var traceId = httpContext.TraceIdentifier;
 
         var correlationId =
-            httpContext.Items[CorrelationIdMiddleware.HeaderName]?.ToString();
+            httpContext.Items[
+                CorrelationIdMiddleware.HeaderName]?.ToString();
 
         logger.LogError(
             exception,
@@ -50,18 +54,21 @@ public sealed class InsureFlowExceptionHandler(
 
         if (!string.IsNullOrWhiteSpace(correlationId))
         {
-            problemDetails.Extensions["correlationId"] = correlationId;
+            problemDetails.Extensions["correlationId"] =
+                correlationId;
         }
 
+        // Show complete exception details only in Development.
         if (environment.IsDevelopment())
         {
-            problemDetails.Detail = exception.Message;
+            problemDetails.Detail = exception.ToString();
         }
 
         httpContext.Response.StatusCode =
             StatusCodes.Status500InternalServerError;
 
-        httpContext.Response.ContentType = "application/problem+json";
+        httpContext.Response.ContentType =
+            "application/problem+json";
 
         await httpContext.Response.WriteAsJsonAsync(
             problemDetails,

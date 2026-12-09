@@ -1,4 +1,9 @@
+
 @page "/claims/list"
+
+@using insureflow_portal.Models.Claims
+@using insureflow_portal.Services.Claims
+@inject IClaimApiService ClaimService
 
 <div class="claims-page">
 
@@ -21,26 +26,26 @@
 
         <div class="summary-card">
             <span>Total Claims</span>
-            <strong>1,248</strong>
-            <small>All claims</small>
+            <strong>@TotalCount</strong>
+            <small>Matching claims</small>
         </div>
 
         <div class="summary-card">
             <span>Ready</span>
-            <strong>118</strong>
-            <small>Ready for submission</small>
+            <strong>@GetStatusCount("READY_TO_SUBMIT")</strong>
+            <small>On this page</small>
         </div>
 
         <div class="summary-card">
             <span>Submitted</span>
-            <strong>342</strong>
-            <small>Awaiting response</small>
+            <strong>@GetStatusCount("SUBMITTED")</strong>
+            <small>On this page</small>
         </div>
 
         <div class="summary-card warning">
             <span>Rejected</span>
-            <strong>24</strong>
-            <small>Needs attention</small>
+            <strong>@GetStatusCount("REJECTED")</strong>
+            <small>On this page</small>
         </div>
 
     </div>
@@ -49,32 +54,37 @@
 
         <div class="search-box">
             <span>⌕</span>
-            <input placeholder="Search claim, patient, member ID or payer..." />
+            <input
+            placeholder="Search claim number..."
+            @bind="SearchText"
+            @bind:event="oninput"
+            @onkeydown="HandleSearchKeyDown" />
         </div>
 
-        <select>
-            <option>All Statuses</option>
-            <option>Draft</option>
-            <option>Validated</option>
-            <option>Submitted</option>
-            <option>Accepted</option>
-            <option>Rejected</option>
-            <option>Denied</option>
+        <select @bind="SelectedStatus">
+            <option value="">All Statuses</option>
+            <option value="DRAFT">Draft</option>
+            <option value="READY_TO_SUBMIT">Ready to Submit</option>
+            <option value="VALIDATION_FAILED">Validation Failed</option>
+            <option value="SUBMITTED">Submitted</option>
+            <option value="REJECTED">Rejected</option>
+            <option value="DENIED">Denied</option>
+            <option value="PAID">Paid</option>
         </select>
 
-        <select>
-            <option>All Payers</option>
-            <option>Blue Cross Blue Shield</option>
-            <option>Aetna</option>
-            <option>UnitedHealthcare</option>
-            <option>Cigna</option>
-        </select>
+        <button type="button"
+                class="secondary-button"
+                @onclick="ApplyFilters"
+                disabled="@IsLoading">
+            Search
+        </button>
 
-        <select>
-            <option>All Providers</option>
-            <option>Dr. James Wilson</option>
-            <option>Dr. Emily Carter</option>
-        </select>
+        <button type="button"
+                class="secondary-button"
+                @onclick="ClearFilters"
+                disabled="@IsLoading">
+            Clear
+        </button>
 
     </div>
 
@@ -83,144 +93,360 @@
         <div class="table-header">
             <div>
                 <h2>Claim Records</h2>
-                <p>1,248 claims found</p>
+                <p>
+                    @if (IsLoading)
+                    {
+                        <span>Loading claims...</span>
+                    }
+                    else
+                    {
+                        <span>@TotalCount claims found</span>
+                    }
+                </p>
             </div>
 
             <a href="/claims/submission">Submission Queue →</a>
         </div>
 
-        <div class="table-wrapper">
+        @if (IsLoading)
+        {
+            <div class="empty-state">
+                Loading claims from the server...
+            </div>
+        }
+        else if (!string.IsNullOrWhiteSpace(ErrorMessage))
+        {
+            <div class="empty-state">
+                <p>@ErrorMessage</p>
 
-            <table>
+                <button type="button"
+                        class="primary-button"
+                        @onclick="LoadClaimsAsync">
+                    Retry
+                </button>
+            </div>
+        }
+        else if (Claims.Count == 0)
+        {
+            <div class="empty-state">
+                <p>No claims found.</p>
+                <small>Try changing your search or status filter.</small>
+            </div>
+        }
+        else
+        {
+            <div class="table-wrapper">
 
-                <thead>
-                    <tr>
-                        <th>Claim</th>
-                        <th>Patient</th>
-                        <th>Insurance</th>
-                        <th>Provider</th>
-                        <th>DOS</th>
-                        <th>Charge</th>
-                        <th>Status</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
+                <table>
 
-                <tbody>
+                    <thead>
+                        <tr>
+                            <th>Claim</th>
+                            <th>Patient ID</th>
+                            <th>Insurance ID</th>
+                            <th>Provider ID</th>
+                            <th>DOS</th>
+                            <th>Charge</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
 
-                    <tr>
-                        <td>
-                            <strong>CLM-2026-001248</strong>
-                            <small>Professional</small>
-                        </td>
+                    <tbody>
 
-                        <td>
-                            <strong>Robert Johnson</strong>
-                            <small>MRN-10245</small>
-                        </td>
+                        @foreach (var claim in Claims)
+                        {
+                            <tr @key="claim.Id">
 
-                        <td>
-                            <strong>BCBS</strong>
-                            <small>Member: X123456</small>
-                        </td>
+                                <td>
+                                    <strong>@claim.ClaimNumber</strong>
+                                    <small>@claim.ClaimType</small>
+                                </td>
 
-                        <td>Dr. James Wilson</td>
+                                <td>
+                                    <span title="@claim.PatientId">
+                                        @FormatId(claim.PatientId)
+                                    </span>
+                                </td>
 
-                        <td>09/03/2026</td>
+                                <td>
+                                    <span title="@claim.PatientInsuranceId">
+                                        @FormatId(claim.PatientInsuranceId)
+                                    </span>
+                                </td>
 
-                        <td>$1,250.00</td>
+                                <td>
+                                    <span title="@claim.ProviderId">
+                                        @FormatId(claim.ProviderId)
+                                    </span>
+                                </td>
 
-                        <td>
-                            <span class="status submitted">Submitted</span>
-                        </td>
+                                <td>
+                                    @claim.ServiceFrom.ToString("MM/dd/yyyy")
+                                    @if (claim.ServiceTo.Date != claim.ServiceFrom.Date)
+                                    {
+                                        <small>
+                                            to @claim.ServiceTo.ToString("MM/dd/yyyy")
+                                        </small>
+                                    }
+                                </td>
 
-                        <td class="actions">
-                            <a href="/claims/details">View</a>
-                        </td>
-                    </tr>
+                                <td>
+                                    @claim.TotalChargeAmount.ToString("C2", CultureInfo.GetCultureInfo("en-US"))
+                                </td>
 
-                    <tr>
-                        <td>
-                            <strong>CLM-2026-001247</strong>
-                            <small>Professional</small>
-                        </td>
+                                <td>
+                                    <span class="status @GetStatusCssClass(claim.Status)">
+                                        @FormatStatus(claim.Status)
+                                    </span>
+                                </td>
 
-                        <td>
-                            <strong>Sarah Williams</strong>
-                            <small>MRN-10246</small>
-                        </td>
+                                <td class="actions">
+                                    <a href="@($"/claims/details?id={claim.Id}")">
+                                        View
+                                    </a>
 
-                        <td>
-                            <strong>Aetna</strong>
-                            <small>Member: A998821</small>
-                        </td>
+                                    @if (string.Equals(claim.Status, "REJECTED", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        <a href="@($"/claims/rejection?id={claim.Id}")">
+                                            Review
+                                        </a>
+                                    }
+                                </td>
 
-                        <td>Dr. Emily Carter</td>
+                            </tr>
+                        }
 
-                        <td>09/02/2026</td>
+                    </tbody>
 
-                        <td>$860.00</td>
+                </table>
 
-                        <td>
-                            <span class="status pending">Pending</span>
-                        </td>
-
-                        <td class="actions">
-                            <a href="/claims/details">View</a>
-                        </td>
-                    </tr>
-
-                    <tr>
-                        <td>
-                            <strong>CLM-2026-001246</strong>
-                            <small>Professional</small>
-                        </td>
-
-                        <td>
-                            <strong>Michael Brown</strong>
-                            <small>MRN-10247</small>
-                        </td>
-
-                        <td>
-                            <strong>UHC</strong>
-                            <small>Member: U882192</small>
-                        </td>
-
-                        <td>Dr. James Wilson</td>
-
-                        <td>09/01/2026</td>
-
-                        <td>$2,450.00</td>
-
-                        <td>
-                            <span class="status rejected">Rejected</span>
-                        </td>
-
-                        <td class="actions">
-                            <a href="/claims/rejection">Review</a>
-                        </td>
-                    </tr>
-
-                </tbody>
-
-            </table>
-
-        </div>
-
-        <div class="table-footer">
-
-            <span>Showing 1–25 of 1,248 claims</span>
-
-            <div class="pagination">
-                <button>‹</button>
-                <button class="active">1</button>
-                <button>2</button>
-                <button>3</button>
-                <button>›</button>
             </div>
 
-        </div>
+            <div class="table-footer">
+
+                <span>
+                    Showing @FirstRecord–@LastRecord of @TotalCount claims
+                </span>
+
+                <div class="pagination">
+
+                    <button type="button"
+                            disabled="@(CurrentPage <= 1)"
+                            @onclick="PreviousPage">
+                        ‹
+                    </button>
+
+                    @foreach (var pageNumber in VisiblePages)
+                    {
+                        <button type="button"
+                                class="@(pageNumber == CurrentPage ? "active" : "")"
+                                @onclick="() => GoToPage(pageNumber)">
+                            @pageNumber
+                        </button>
+                    }
+
+                    <button type="button"
+                            disabled="@(CurrentPage >= TotalPages)"
+                            @onclick="NextPage">
+                        ›
+                    </button>
+
+                </div>
+
+            </div>
+        }
 
     </div>
 
 </div>
+
+@code {
+    private List<ClaimDto> Claims { get; set; } = [];
+
+    private string SearchText { get; set; } = string.Empty;
+
+    private string SelectedStatus { get; set; } = string.Empty;
+
+    private bool IsLoading { get; set; }
+
+    private string? ErrorMessage { get; set; }
+
+    private int CurrentPage { get; set; } = 1;
+
+    private const int PageSize = 25;
+
+    private int TotalCount { get; set; }
+
+    private int TotalPages =>
+        Math.Max(1, (int)Math.Ceiling(TotalCount / (double)PageSize));
+
+    private int FirstRecord =>
+        TotalCount == 0 ? 0 : ((CurrentPage - 1) * PageSize) + 1;
+
+    private int LastRecord =>
+        Math.Min(CurrentPage * PageSize, TotalCount);
+
+    private IEnumerable<int> VisiblePages =>
+        Enumerable.Range(
+            Math.Max(1, CurrentPage - 2),
+            Math.Min(5, TotalPages - Math.Max(1, CurrentPage - 2)));
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadClaimsAsync();
+    }
+
+
+    private async Task LoadClaimsAsync()
+    {
+        if (IsLoading)
+        {
+            return;
+        }
+
+        IsLoading = true;
+        ErrorMessage = null;
+
+        try
+        {
+            var response = await ClaimService.GetClaimsAsync(
+                search: string.IsNullOrWhiteSpace(SearchText)
+                    ? null
+                    : SearchText.Trim(),
+                status: string.IsNullOrWhiteSpace(SelectedStatus)
+                    ? null
+                    : SelectedStatus,
+                page: CurrentPage,
+                pageSize: PageSize);
+
+            Claims = response?.Value ?? [];
+            TotalCount = response?.Count ?? 0;
+
+            if (CurrentPage > TotalPages)
+            {
+                CurrentPage = TotalPages;
+                await LoadClaimsAsync();
+                return;
+            }
+        }
+        catch (Exception ex)
+        {
+            Claims = [];
+            TotalCount = 0;
+            ErrorMessage = $"Unable to load claims. {ex.Message}";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+
+    private async Task ApplyFilters()
+    {
+        CurrentPage = 1;
+        await LoadClaimsAsync();
+    }
+
+
+    private async Task ClearFilters()
+    {
+        SearchText = string.Empty;
+        SelectedStatus = string.Empty;
+        CurrentPage = 1;
+
+        await LoadClaimsAsync();
+    }
+
+
+    private async Task HandleSearchKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter")
+        {
+            await ApplyFilters();
+        }
+    }
+
+
+    private async Task PreviousPage()
+    {
+        if (CurrentPage <= 1)
+        {
+            return;
+        }
+
+        CurrentPage--;
+        await LoadClaimsAsync();
+    }
+
+
+    private async Task NextPage()
+    {
+        if (CurrentPage >= TotalPages)
+        {
+            return;
+        }
+
+        CurrentPage++;
+        await LoadClaimsAsync();
+    }
+
+
+    private async Task GoToPage(int page)
+    {
+        if (page < 1 || page > TotalPages || page == CurrentPage)
+        {
+            return;
+        }
+
+        CurrentPage = page;
+        await LoadClaimsAsync();
+    }
+
+
+    private int GetStatusCount(string status)
+    {
+        return Claims.Count(claim =>
+            string.Equals(
+                claim.Status,
+                status,
+                StringComparison.OrdinalIgnoreCase));
+    }
+
+
+    private static string FormatId(Guid id)
+    {
+        return id == Guid.Empty
+            ? "—"
+            : id.ToString()[..8];
+    }
+
+
+    private static string FormatStatus(string? status)
+    {
+        if (string.IsNullOrWhiteSpace(status))
+        {
+            return "Unknown";
+        }
+
+        return status.Replace('_', ' ');
+    }
+
+
+    private static string GetStatusCssClass(string? status)
+    {
+        return status?.ToUpperInvariant() switch
+        {
+            "SUBMITTED" => "submitted",
+            "READY_TO_SUBMIT" => "pending",
+            "DRAFT" => "pending",
+            "VALIDATION_FAILED" => "rejected",
+            "REJECTED" => "rejected",
+            "DENIED" => "rejected",
+            "PAID" => "paid",
+            _ => "pending"
+        };
+    }
+}

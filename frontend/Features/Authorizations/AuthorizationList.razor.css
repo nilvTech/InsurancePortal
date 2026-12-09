@@ -386,3 +386,257 @@ padding: 20px;
 }
 
 }
+
+/* =========================================================
+   AUTHORIZATION LIST - RAZOR MARKUP COMPATIBILITY
+   Preserves the existing visual design
+   ========================================================= */
+
+.master-page {
+    min-height: 100vh;
+    padding: 28px 32px;
+    background: #f5f7fa;
+    color: #172b4d;
+}
+
+/* FILTER PANEL */
+
+.filter-panel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 14px;
+    padding: 16px;
+    margin-bottom: 16px;
+    background: #fff;
+    border: 1px solid #e6eaf0;
+    border-radius: 9px;
+}
+
+.filter-field {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 180px;
+}
+
+.filter-field label {
+    color: #52647d;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.filter-field input,
+.filter-field select {
+    width: 100%;
+    min-height: 38px;
+    padding: 8px 10px;
+    color: #344563;
+    background: #fff;
+    border: 1px solid #dfe4ea;
+    border-radius: 6px;
+    font-size: 12px;
+}
+
+.filter-field input:focus,
+.filter-field select:focus {
+    outline: none;
+    border-color: #18978f;
+    box-shadow: 0 0 0 2px rgba(24, 151, 143, 0.10);
+}
+
+.filter-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* TABLE CONTAINER */
+
+.table-container {
+    width: 100%;
+    overflow-x: auto;
+    background: #fff;
+    border: 1px solid #e6eaf0;
+    border-radius: 10px;
+}
+
+.data-table {
+    width: 100%;
+    min-width: 1050px;
+    border-collapse: collapse;
+}
+
+.data-table th {
+    padding: 13px 14px;
+    color: #718096;
+    background: #f8fafb;
+    border-bottom: 1px solid #e6eaf0;
+    font-size: 10px;
+    font-weight: 800;
+    text-align: left;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.data-table td {
+    padding: 13px 14px;
+    color: #344563;
+    border-bottom: 1px solid #edf0f3;
+    font-size: 12px;
+    vertical-align: middle;
+}
+
+.data-table tbody tr:hover {
+    background: #f8fbfb;
+}
+
+.data-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+/* STATUS BADGES */
+
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 9px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.status-approved {
+    color: #167b70;
+    background: #e8f7f2;
+}
+
+.status-denied {
+    color: #c53030;
+    background: #fff0f0;
+}
+
+.status-pending {
+    color: #4a5da8;
+    background: #edf1ff;
+}
+
+.status-appealed {
+    color: #805ad5;
+    background: #f3edff;
+}
+
+.status-cancelled {
+    color: #718096;
+    background: #f1f3f5;
+}
+
+.status-draft {
+    color: #52647d;
+    background: #edf0f4;
+}
+
+/* TABLE ACTIONS */
+
+.text-button {
+    padding: 4px 7px;
+    color: #18978f;
+    background: transparent;
+    border: 0;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.text-button:hover {
+    color: #11766f;
+    text-decoration: underline;
+}
+
+/* LOADING, ERROR AND EMPTY STATES */
+
+.loading-state,
+.empty-state {
+    padding: 32px 20px;
+    color: #718096;
+    text-align: center;
+    font-size: 13px;
+}
+
+.error-message {
+    padding: 12px 15px;
+    margin-bottom: 14px;
+    color: #c53030;
+    background: #fff0f0;
+    border: 1px solid #fed7d7;
+    border-radius: 7px;
+    font-size: 12px;
+}
+
+/* PAGINATION FOOTER */
+
+.table-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 13px 15px;
+    color: #718096;
+    background: #fff;
+    border-top: 1px solid #edf0f3;
+    font-size: 11px;
+}
+
+.table-footer .secondary-button {
+    min-height: 32px;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 768px) {
+    .master-page {
+        padding: 20px 16px;
+    }
+
+    .filter-panel {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .filter-field {
+        min-width: 100%;
+    }
+
+    .filter-actions {
+        width: 100%;
+    }
+
+    .filter-actions button {
+        flex: 1;
+    }
+
+    .table-footer {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+
+@media (max-width: 480px) {
+    .master-page {
+        padding: 16px 12px;
+    }
+
+    .page-header h1 {
+        font-size: 23px;
+    }
+
+    .filter-actions {
+        flex-direction: column;
+    }
+
+    .filter-actions button {
+        width: 100%;
+    }
+}

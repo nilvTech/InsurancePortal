@@ -1,277 +1,275 @@
+
 @page "/eligibility/failures"
 
+@using insureflow_portal.Models.Eligibility
+@using insureflow_portal.Services.Eligibility
+
+@inject IEligibilityApiService EligibilityService
+@inject NavigationManager NavigationManager
 
 <div class="failures-page">
 
     <div class="page-header">
-
         <div>
-
             <a href="/eligibility" class="back-link">
                 ← Eligibility
             </a>
 
-            <div class="eyebrow">
-                ELIGIBILITY OPERATIONS
-            </div>
+            <div class="eyebrow">ELIGIBILITY OPERATIONS</div>
 
-            <h1>
-                Eligibility Failures
-            </h1>
+            <h1>Eligibility Failures</h1>
 
-            <p>
-                Review failed eligibility requests, payer errors and retry processing.
-            </p>
-
+            <p>Review failed eligibility requests, recorded errors and retry processing.</p>
         </div>
 
-        <button class="primary-button">
-            Retry All Eligible
+        <button class="primary-button" @onclick="LoadFailuresAsync">
+            Refresh Failures
         </button>
-
     </div>
-
 
     <!-- SUMMARY -->
-
     <div class="failure-summary">
-
         <div>
             <span>Failed Requests</span>
-            <strong>32</strong>
+            <strong>@Failures.Count</strong>
         </div>
 
         <div>
-            <span>Retry Eligible</span>
-            <strong>26</strong>
+            <span>Retry Available</span>
+            <strong>@Failures.Count</strong>
         </div>
 
         <div>
-            <span>Payer Errors</span>
-            <strong>18</strong>
+            <span>With Error Codes</span>
+            <strong>@Failures.Count(x => !string.IsNullOrWhiteSpace(x.ErrorCode))</strong>
         </div>
 
         <div>
-            <span>Data Errors</span>
-            <strong>14</strong>
+            <span>With Error Messages</span>
+            <strong>@Failures.Count(x => !string.IsNullOrWhiteSpace(x.ErrorMessage))</strong>
         </div>
-
     </div>
-
 
     <!-- FILTER -->
-
     <div class="toolbar">
-
         <div class="search">
-            ⌕
-            <input placeholder="Search patient, payer, error code..." />
+            <span>⌕</span>
+            <input placeholder="Search patient ID, payer ID, error code..."
+                   @bind="SearchText"
+                   @bind:event="oninput" />
+        </div>
+    </div>
+
+    @if (IsLoading)
+    {
+        <div class="failure-card">
+            <p>Loading failed eligibility requests...</p>
+        </div>
+    }
+    else if (!string.IsNullOrWhiteSpace(ErrorMessage))
+    {
+        <div class="failure-card">
+            <p class="error-message">@ErrorMessage</p>
+            <button class="primary-button" @onclick="LoadFailuresAsync">
+                Try Again
+            </button>
+        </div>
+    }
+    else
+    {
+        <div class="failure-card">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Patient ID</th>
+                        <th>Payer ID</th>
+                        <th>Request ID</th>
+                        <th>Error</th>
+                        <th>Failed At</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    @if (FilteredFailures.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="7">
+                                No failed eligibility requests found.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var item in FilteredFailures)
+                        {
+                            <tr @key="item.Id">
+                                <td>
+                                    <strong>@item.PatientId</strong>
+                                </td>
+
+                                <td>@item.PayerId</td>
+
+                                <td>
+                                    @item.RequestNumber
+                                    <small>ID: @item.Id</small>
+                                </td>
+
+                                <td>
+                                    <span class="error-code">
+                                        @(item.ErrorCode ?? "—")
+                                    </span>
+
+                                    <small>@(item.ErrorMessage ?? "No error message recorded")</small>
+                                </td>
+
+                                <td>
+                                    @item.RequestedAt.ToString("dd/MM/yyyy")
+                                    <small>@item.RequestedAt.ToString("hh:mm tt")</small>
+                                </td>
+
+                                <td>
+                                    <span class="failed">
+                                        @item.Status
+                                    </span>
+                                </td>
+
+                                <td>
+                                    <button class="retry-button"
+                                            disabled="@IsRetrying(item.Id)"
+                                            @onclick="() => RetryAsync(item.Id)">
+                                        @(IsRetrying(item.Id) ? "Retrying..." : "Retry")
+                                    </button>
+
+                                    <a href="@($"/eligibility/details/{item.Id}")">
+                                        View
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
         </div>
 
-        <select>
-            <option>All Error Types</option>
-            <option>Payer Error</option>
-            <option>Validation Error</option>
-            <option>Timeout</option>
-            <option>Connectivity</option>
-        </select>
+        <div class="failure-footer">
+            <span>@FilteredFailures.Count failed request(s) displayed</span>
+        </div>
+    }
 
-        <select>
-            <option>All Retry Status</option>
-            <option>Retry Eligible</option>
-            <option>Max Retries Reached</option>
-        </select>
+    @if (!string.IsNullOrWhiteSpace(ActionMessage))
+    {
+        <div class="success-message">@ActionMessage</div>
+    }
 
-    </div>
-
-
-    <!-- FAILURES -->
-
-    <div class="failure-card">
-
-        <table>
-
-            <thead>
-
-                <tr>
-                    <th>Patient</th>
-                    <th>Payer</th>
-                    <th>Request ID</th>
-                    <th>Error</th>
-                    <th>Attempts</th>
-                    <th>Failed At</th>
-                    <th>Retry</th>
-                    <th>Actions</th>
-                </tr>
-
-            </thead>
-
-            <tbody>
-
-                <tr>
-
-                    <td>
-                        <strong>Linda Davis</strong>
-                        <small>MRN-10004</small>
-                    </td>
-
-                    <td>
-                        State Medicaid
-                    </td>
-
-                    <td>
-                        ELG-20260902-0004
-                    </td>
-
-                    <td>
-                        <span class="error-code">
-                            AAA-42
-                        </span>
-
-                        <small>
-                            Unable to respond at current time
-                        </small>
-                    </td>
-
-                    <td>
-                        2 / 3
-                    </td>
-
-                    <td>
-                        09/02/2026
-                        <small>08:42 AM</small>
-                    </td>
-
-                    <td>
-                        <span class="retry">
-                            Eligible
-                        </span>
-                    </td>
-
-                    <td>
-
-                        <button class="retry-button">
-                            Retry
-                        </button>
-
-                        <button class="more-button">
-                            ⋮
-                        </button>
-
-                    </td>
-
-                </tr>
-
-
-                <tr>
-
-                    <td>
-                        <strong>David Miller</strong>
-                        <small>MRN-10006</small>
-                    </td>
-
-                    <td>
-                        Illinois Workers Comp
-                    </td>
-
-                    <td>
-                        ELG-20260902-0007
-                    </td>
-
-                    <td>
-                        <span class="error-code">
-                            VAL-001
-                        </span>
-
-                        <small>
-                            Invalid member information
-                        </small>
-                    </td>
-
-                    <td>
-                        1 / 3
-                    </td>
-
-                    <td>
-                        09/02/2026
-                        <small>08:12 AM</small>
-                    </td>
-
-                    <td>
-                        <span class="retry">
-                            Eligible
-                        </span>
-                    </td>
-
-                    <td>
-
-                        <button class="retry-button">
-                            Retry
-                        </button>
-
-                        <button class="more-button">
-                            ⋮
-                        </button>
-
-                    </td>
-
-                </tr>
-
-
-                <tr>
-
-                    <td>
-                        <strong>Thomas Williams</strong>
-                        <small>MRN-10008</small>
-                    </td>
-
-                    <td>
-                        ABC Auto Insurance
-                    </td>
-
-                    <td>
-                        ELG-20260902-0010
-                    </td>
-
-                    <td>
-                        <span class="error-code">
-                            NET-504
-                        </span>
-
-                        <small>
-                            Payer gateway timeout
-                        </small>
-                    </td>
-
-                    <td>
-                        3 / 3
-                    </td>
-
-                    <td>
-                        09/02/2026
-                        <small>07:51 AM</small>
-                    </td>
-
-                    <td>
-                        <span class="max-retry">
-                            Max Retries
-                        </span>
-                    </td>
-
-                    <td>
-
-                        <button class="more-button">
-                            ⋮
-                        </button>
-
-                    </td>
-
-                </tr>
-
-            </tbody>
-
-        </table>
-
-    </div>
+    @if (!string.IsNullOrWhiteSpace(ActionError))
+    {
+        <div class="error-message">@ActionError</div>
+    }
 
 </div>
+
+@code {
+    private IReadOnlyList<EligibilityRequestDto> Failures { get; set; }
+        = Array.Empty<EligibilityRequestDto>();
+
+    private HashSet<long> RetryingIds { get; set; } = new();
+
+    private bool IsLoading { get; set; } = true;
+
+    private string SearchText { get; set; } = string.Empty;
+
+    private string? ErrorMessage { get; set; }
+    private string? ActionMessage { get; set; }
+    private string? ActionError { get; set; }
+
+    private List<EligibilityRequestDto> FilteredFailures =>
+        Failures
+            .Where(x =>
+                string.IsNullOrWhiteSpace(SearchText)
+                || x.PatientId.ToString().Contains(
+                    SearchText,
+                    StringComparison.OrdinalIgnoreCase)
+                || x.PayerId.ToString().Contains(
+                    SearchText,
+                    StringComparison.OrdinalIgnoreCase)
+                || x.Id.ToString().Contains(
+                    SearchText,
+                    StringComparison.OrdinalIgnoreCase)
+                || x.RequestNumber.Contains(
+                    SearchText,
+                    StringComparison.OrdinalIgnoreCase)
+                || (x.ErrorCode?.Contains(
+                    SearchText,
+                    StringComparison.OrdinalIgnoreCase) ?? false)
+                || (x.ErrorMessage?.Contains(
+                    SearchText,
+                    StringComparison.OrdinalIgnoreCase) ?? false))
+            .OrderByDescending(x => x.RequestedAt)
+            .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadFailuresAsync();
+    }
+
+    private async Task LoadFailuresAsync()
+    {
+        IsLoading = true;
+        ErrorMessage = null;
+
+        try
+        {
+            var result = await EligibilityService.GetFailuresAsync(1, 100);
+
+            Failures = result?.Items ?? Array.Empty<EligibilityRequestDto>();
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private async Task RetryAsync(long requestId)
+    {
+        if (RetryingIds.Contains(requestId))
+            return;
+
+        RetryingIds.Add(requestId);
+        ActionMessage = null;
+        ActionError = null;
+
+        try
+        {
+            var result = await EligibilityService.RetryAsync(requestId);
+
+            if (result is null)
+            {
+                ActionError = $"Unable to retry eligibility request {requestId}.";
+                return;
+            }
+
+            ActionMessage = $"Request {requestId} successfully moved back to Pending.";
+
+            await LoadFailuresAsync();
+        }
+        catch (Exception ex)
+        {
+            ActionError = ex.Message;
+        }
+        finally
+        {
+            RetryingIds.Remove(requestId);
+        }
+    }
+
+    private bool IsRetrying(long requestId)
+    {
+        return RetryingIds.Contains(requestId);
+    }
+}

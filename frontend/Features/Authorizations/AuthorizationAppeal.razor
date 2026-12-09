@@ -1,282 +1,173 @@
-@page "/authorizations/{Id:guid}/appeal"
+﻿@page "/authorizations/{Id:guid}/appeal"
 
-<PageTitle>InsureFlow | Authorization Appeal</PageTitle>
+@using insureflow_portal.Models.Authorizations
+@using insureflow_portal.Services.Authorizations
+@inject IAuthorizationApiService AuthorizationService
+@inject NavigationManager Navigation
 
-<div class="appeal-page">
+<PageTitle>Submit Authorization Appeal</PageTitle>
 
+<div class="master-page">
     <div class="page-header">
-
         <div>
+            <div class="eyebrow">AUTHORIZATION MANAGEMENT</div>
+            <h1>Submit Appeal</h1>
+            <p>Submit an appeal for a denied authorization.</p>
+        </div>
+        <button class="secondary-button" @onclick="GoBack">Back to Authorization</button>
+    </div>
 
-            <div class="breadcrumb">
-                <a href="/dashboard">Dashboard</a>
-                <span>/</span>
-                <a href="/authorizations">Authorizations</a>
-                <span>/</span>
-                <span>Appeal</span>
+    @if (isLoading)
+    {
+        <div class="loading-state">Loading authorization...</div>
+    }
+    else if (authorization is null)
+    {
+        <div class="error-message">@errorMessage</div>
+    }
+    else
+    {
+        <div class="detail-card">
+            <h2>Authorization Information</h2>
+            <div class="detail-grid">
+                <div>
+                    <label>Authorization Number</label>
+                    <p>@authorization.AuthorizationNumber</p>
+                </div>
+                <div>
+                    <label>Current Status</label>
+                    <p>@authorization.Status</p>
+                </div>
+                <div>
+                    <label>Request Type</label>
+                    <p>@authorization.RequestType</p>
+                </div>
+                <div>
+                    <label>Patient ID</label>
+                    <p>@authorization.PatientId</p>
+                </div>
             </div>
-
-            <h1>Submit Authorization Appeal</h1>
-
-            <p>
-                Submit supporting information for the denied authorization.
-            </p>
-
         </div>
 
-        <a href="@($"/authorizations/{Id}")"
-           class="secondary-button">
-            Cancel
-        </a>
+        @if (authorization.Status != "DENIED")
+        {
+            <div class="error-message">
+                An appeal can only be submitted for a denied authorization.
+            </div>
+        }
+        else
+        {
+            <div class="detail-card">
+                <h2>Appeal Information</h2>
 
-    </div>
-
-    <div class="appeal-layout">
-
-        <main>
-
-            <section class="form-card">
-
-                <div class="card-header">
-
-                    <h2>Appeal Information</h2>
-
-                    <p>
-                        Provide the reason and supporting clinical information.
-                    </p>
-
+                <div class="form-group">
+                    <label for="appealReason">Appeal Reason *</label>
+                    <textarea id="appealReason"
+                              @bind="reason"
+                              rows="5"
+                              placeholder="Explain why this authorization decision should be reconsidered.">
+                    </textarea>
                 </div>
 
-                <EditForm Model="@model"
-                          OnValidSubmit="SubmitAppeal">
-
-                    <DataAnnotationsValidator />
-
-                    <div class="field">
-
-                        <label for="appeal-type">
-                            Appeal Level
-                        </label>
-
-                        <select id="appeal-type"
-                                class="form-control"
-                                @bind="model.AppealType">
-
-                            <option value="First Level Appeal">
-                                First Level Appeal
-                            </option>
-
-                            <option value="Second Level Appeal">
-                                Second Level Appeal
-                            </option>
-
-                            <option value="External Review">
-                                External Review
-                            </option>
-
-                        </select>
-
-                    </div>
-
-                    <div class="field">
-
-                        <label for="reason">
-                            Appeal Reason
-                        </label>
-
-                        <textarea id="reason"
-                                  class="form-control textarea"
-                                  rows="8"
-                                  @bind="model.Reason"
-                                  placeholder="Explain why the authorization denial should be reconsidered."></textarea>
-
-                        <ValidationMessage For="@(() => model.Reason)" />
-
-                    </div>
-
-                    <div class="field">
-
-                        <label for="clinical-information">
-                            Clinical Information
-                        </label>
-
-                        <textarea id="clinical-information"
-                                  class="form-control textarea"
-                                  rows="8"
-                                  @bind="model.ClinicalInformation"
-                                  placeholder="Provide relevant clinical findings, medical necessity information, treatment history, or supporting context."></textarea>
-
-                    </div>
-
-                    <div class="form-actions">
-
-                        <a href="@($"/authorizations/{Id}")"
-                           class="secondary-button">
-                            Cancel
-                        </a>
-
-                        <button type="submit"
-                                class="primary-button"
-                                disabled="@submitting">
-
-                            @(submitting ? "Submitting..." : "Submit Appeal")
-
-                        </button>
-
-                    </div>
-
-                </EditForm>
-
-            </section>
-
-            @if (!string.IsNullOrWhiteSpace(errorMessage))
-            {
-                <div class="error-message">
-                    @errorMessage
-                </div>
-            }
-
-        </main>
-
-        <aside>
-
-            <section class="summary-card">
-
-                <div class="card-header">
-                    <h2>Authorization</h2>
+                <div class="form-group">
+                    <label for="appealNotes">Additional Notes</label>
+                    <textarea id="appealNotes"
+                              @bind="notes"
+                              rows="4"
+                              placeholder="Enter supporting notes, if applicable.">
+                    </textarea>
                 </div>
 
-                <div class="summary-list">
+                @if (!string.IsNullOrWhiteSpace(errorMessage))
+                {
+                    <div class="error-message">@errorMessage</div>
+                }
 
-                    <div>
-                        <span>Authorization</span>
-                        <strong>@authorization.AuthorizationNumber</strong>
-                    </div>
+                <div class="action-buttons">
+                    <button class="secondary-button"
+                            @onclick="GoBack"
+                            disabled="@isSaving">
+                        Cancel
+                    </button>
 
-                    <div>
-                        <span>Patient</span>
-                        <strong>@authorization.PatientName</strong>
-                    </div>
-
-                    <div>
-                        <span>MRN</span>
-                        <strong>@authorization.PatientMrn</strong>
-                    </div>
-
-                    <div>
-                        <span>Payer</span>
-                        <strong>@authorization.PayerName</strong>
-                    </div>
-
-                    <div>
-                        <span>Status</span>
-
-                        <strong>
-                            <span class="status denied">
-                                @authorization.Status
-                            </span>
-                        </strong>
-
-                    </div>
-
+                    <button class="primary-button"
+                            @onclick="SubmitAppeal"
+                            disabled="@isSaving">
+                        @(isSaving ? "Submitting..." : "Submit Appeal")
+                    </button>
                 </div>
-
-            </section>
-
-            <section class="info-card">
-
-                <h3>Appeal Guidance</h3>
-
-                <ul>
-                    <li>Clearly explain why the denial should be reconsidered.</li>
-                    <li>Include relevant clinical information.</li>
-                    <li>Reference medical necessity when applicable.</li>
-                    <li>Attach supporting documentation through the appropriate workflow.</li>
-                </ul>
-
-            </section>
-
-        </aside>
-
-    </div>
-
+            </div>
+        }
+    }
 </div>
 
 @code {
-
     [Parameter]
     public Guid Id { get; set; }
 
-    private bool submitting;
-
+    private AuthorizationDto? authorization;
+    private string reason = string.Empty;
+    private string notes = string.Empty;
     private string errorMessage = string.Empty;
+    private bool isLoading = true;
+    private bool isSaving;
 
-    private AppealModel model = new();
-
-    private readonly AuthorizationSummary authorization = new()
+    protected override async Task OnParametersSetAsync()
     {
-        AuthorizationNumber = "AUTH-2026-0003",
-        PatientName = "Robert Davis",
-        PatientMrn = "MRN-10003",
-        PayerName = "Cigna",
-        Status = "Denied"
-    };
-
-    private async Task SubmitAppeal()
-    {
-        if (submitting)
-        {
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(model.Reason))
-        {
-            errorMessage = "Please provide an appeal reason.";
-            return;
-        }
-
-        submitting = true;
+        isLoading = true;
         errorMessage = string.Empty;
 
         try
         {
-            await Task.Delay(500);
+            authorization = await AuthorizationService.GetAuthorizationByIdAsync(Id);
 
-            Navigation.NavigateTo($"/authorizations/{Id}");
+            if (authorization is null)
+                errorMessage = "Authorization record was not found.";
         }
-        catch
+        catch (Exception ex)
         {
-            errorMessage =
-                "The appeal could not be submitted. Please try again.";
+            errorMessage = $"Unable to load authorization: {ex.Message}";
         }
         finally
         {
-            submitting = false;
+            isLoading = false;
         }
     }
 
-    [Inject]
-    private NavigationManager Navigation { get; set; } = default!;
-
-    private sealed class AppealModel
+    private async Task SubmitAppeal()
     {
-        public string AppealType { get; set; } = "First Level Appeal";
+        errorMessage = string.Empty;
 
-        public string Reason { get; set; } = string.Empty;
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            errorMessage = "Please enter the appeal reason.";
+            return;
+        }
 
-        public string ClinicalInformation { get; set; } = string.Empty;
+        isSaving = true;
+
+        try
+        {
+            await AuthorizationService.CreateAppealAsync(
+                Id,
+                new CreateAuthorizationAppealRequest(
+                    reason.Trim(),
+                    string.IsNullOrWhiteSpace(notes) ? null : notes.Trim()));
+
+            Navigation.NavigateTo($"/authorizations/{Id}");
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Unable to submit appeal: {ex.Message}";
+        }
+        finally
+        {
+            isSaving = false;
+        }
     }
 
-    private sealed class AuthorizationSummary
+    private void GoBack()
     {
-        public string AuthorizationNumber { get; init; } = string.Empty;
-
-        public string PatientName { get; init; } = string.Empty;
-
-        public string PatientMrn { get; init; } = string.Empty;
-
-        public string PayerName { get; init; } = string.Empty;
-
-        public string Status { get; init; } = string.Empty;
+        Navigation.NavigateTo($"/authorizations/{Id}");
     }
 }

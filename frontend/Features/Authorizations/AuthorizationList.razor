@@ -1,419 +1,299 @@
+﻿
 @page "/authorizations/list"
 
+@using insureflow_portal.Models.Authorizations
+@using insureflow_portal.Services.Authorizations
+@inject IAuthorizationApiService AuthorizationService
+@inject NavigationManager Navigation
 
-<div class="authorization-list-page">
+<PageTitle>Authorizations</PageTitle>
 
+<div class="master-page">
     <div class="page-header">
-
         <div>
-            <div class="breadcrumb">
-                <a href="/dashboard">Dashboard</a>
-                <span>/</span>
-                <a href="/authorizations">Authorizations</a>
-                <span>/</span>
-                <span>List</span>
-            </div>
-
+            <div class="eyebrow">AUTHORIZATION MANAGEMENT</div>
             <h1>Authorizations</h1>
-
-            <p>
-                Search and manage prior authorization requests.
-            </p>
+            <p>Search and manage patient authorization requests.</p>
         </div>
 
-        <a href="/authorizations/create" class="primary-button">
-            ＋ Create Authorization
-        </a>
-
+        <button class="primary-button"
+                @onclick="CreateAuthorization">
+            + Create Authorization
+        </button>
     </div>
 
-    <section class="filter-card">
-
-        <div class="search-field">
-            <label for="authorization-search">Search</label>
-
-            <input id="authorization-search"
-                   type="search"
-                   @bind="SearchText"
-                   placeholder="Authorization number, patient, MRN, payer..." />
+    <div class="filter-panel">
+        <div class="filter-field">
+            <label>Search</label>
+            <input @bind="searchText"
+                   @bind:event="oninput"
+                   placeholder="Authorization number..." />
         </div>
 
         <div class="filter-field">
-            <label for="status-filter">Status</label>
-
-            <select id="status-filter" @bind="StatusFilter">
-
+            <label>Status</label>
+            <select @bind="statusFilter">
                 <option value="">All Statuses</option>
-                <option value="Draft">Draft</option>
-                <option value="Submitted">Submitted</option>
-                <option value="Pending">Pending</option>
-                <option value="Approved">Approved</option>
-                <option value="Partially Approved">Partially Approved</option>
-                <option value="Denied">Denied</option>
-                <option value="Expired">Expired</option>
-                <option value="Cancelled">Cancelled</option>
-
+                <option value="DRAFT">Draft</option>
+                <option value="PENDING">Pending</option>
+                <option value="APPROVED">Approved</option>
+                <option value="DENIED">Denied</option>
+                <option value="APPEALED">Appealed</option>
+                <option value="CANCELLED">Cancelled</option>
             </select>
         </div>
 
         <div class="filter-field">
-            <label for="priority-filter">Priority</label>
-
-            <select id="priority-filter" @bind="PriorityFilter">
-
+            <label>Priority</label>
+            <select @bind="priorityFilter">
                 <option value="">All Priorities</option>
-                <option value="Routine">Routine</option>
-                <option value="Urgent">Urgent</option>
-                <option value="Stat">Stat</option>
-
+                <option value="ROUTINE">Routine</option>
+                <option value="URGENT">Urgent</option>
+                <option value="STAT">Stat</option>
             </select>
         </div>
 
-        <div class="filter-field">
-            <label for="payer-filter">Payer</label>
+        <div class="filter-actions">
+            <button class="primary-button"
+                    @onclick="ApplyFilters"
+                    disabled="@isLoading">
+                Search
+            </button>
 
-            <select id="payer-filter" @bind="PayerFilter">
-
-                <option value="">All Payers</option>
-                <option value="Aetna">Aetna</option>
-                <option value="Cigna">Cigna</option>
-                <option value="Humana">Humana</option>
-                <option value="UnitedHealthcare">UnitedHealthcare</option>
-
-            </select>
+            <button class="secondary-button"
+                    @onclick="ClearFilters"
+                    disabled="@isLoading">
+                Clear
+            </button>
         </div>
+    </div>
 
-    </section>
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="error-message">@errorMessage</div>
+    }
 
-    <section class="results-card">
-
-        <div class="results-header">
-
-            <div>
-                <strong>@FilteredAuthorizations.Count()</strong>
-                <span> authorization(s)</span>
+    <div class="table-container">
+        @if (isLoading && authorizations.Count == 0)
+        {
+            <div class="loading-state">
+                Loading authorizations...
             </div>
-
-            <span class="results-summary">
-                Showing filtered results
-            </span>
-
-        </div>
-
-        @if (!FilteredAuthorizations.Any())
+        }
+        else if (authorizations.Count == 0)
         {
             <div class="empty-state">
-
-                <div class="empty-icon">
-                    A
-                </div>
-
-                <h3>No records found</h3>
-
-                <p>
-                    No authorizations match the current search and filters.
-                </p>
-
-                <button type="button"
-                        class="secondary-button"
-                        @onclick="ClearFilters">
-                    Clear Filters
-                </button>
-
+                No authorization records found.
             </div>
         }
         else
         {
-            <div class="table-wrapper">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Authorization Number</th>
+                        <th>Patient ID</th>
+                        <th>Payer ID</th>
+                        <th>Request Type</th>
+                        <th>Service Period</th>
+                        <th>Priority</th>
+                        <th>Status</th>
+                        <th>Created</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
 
-                <table class="authorization-table">
+                <tbody>
+                    @foreach (var item in authorizations)
+                    {
+                        <tr @key="item.Id">
+                            <td>
+                                <strong>@item.AuthorizationNumber</strong>
+                            </td>
 
-                    <thead>
-                        <tr>
-                            <th>Authorization Number</th>
-                            <th>Patient</th>
-                            <th>Provider</th>
-                            <th>Payer</th>
-                            <th>Service</th>
-                            <th>Units</th>
-                            <th>Service Date</th>
-                            <th>Priority</th>
-                            <th>Status</th>
-                            <th>Actions</th>
+                            <td>@item.PatientId</td>
+
+                            <td>@item.PayerId</td>
+
+                            <td>@item.RequestType</td>
+
+                            <td>
+                                @if (item.RequestedFrom.HasValue)
+                                {
+                                    @item.RequestedFrom.Value.ToString("MMM dd, yyyy")
+                                }
+
+                                <span> - </span>
+
+                                @if (item.RequestedTo.HasValue)
+                                {
+                                    @item.RequestedTo.Value.ToString("MMM dd, yyyy")
+                                }
+                            </td>
+
+                            <td>@item.Priority</td>
+
+                            <td>
+                                <span class="status-badge @GetStatusClass(item.Status)">
+                                    @FormatStatus(item.Status)
+                                </span>
+                            </td>
+
+                            <td>
+                                @item.CreatedAtUtc.ToLocalTime().ToString("MMM dd, yyyy")
+                            </td>
+
+                            <td>
+                                <button class="text-button"
+                                        @onclick="() => ViewDetails(item.Id)">
+                                    View
+                                </button>
+                            </td>
                         </tr>
-                    </thead>
-
-                    <tbody>
-
-                        @foreach (var item in FilteredAuthorizations)
-                        {
-                            <tr>
-
-                                <td>
-                                    <strong>@item.AuthorizationNumber</strong>
-
-                                    <small>
-                                        @item.AuthorizationType
-                                    </small>
-                                </td>
-
-                                <td>
-                                    <strong>@item.PatientName</strong>
-
-                                    <small>
-                                        @item.PatientMrn
-                                    </small>
-                                </td>
-
-                                <td>
-                                    @item.ProviderName
-                                </td>
-
-                                <td>
-                                    @item.PayerName
-                                </td>
-
-                                <td>
-                                    @item.Service
-                                </td>
-
-                                <td>
-                                    @item.RequestedUnits
-                                </td>
-
-                                <td>
-                                    @item.ServiceDate.ToString("MM/dd/yyyy")
-                                </td>
-
-                                <td>
-                                    <span class="priority @GetPriorityClass(item.Priority)">
-                                        @item.Priority
-                                    </span>
-                                </td>
-
-                                <td>
-                                    <span class="status @GetStatusClass(item.Status)">
-                                        @item.Status
-                                    </span>
-                                </td>
-
-                                <td class="actions">
-
-                                    <a href="@($"/authorizations/{item.Id}")"
-                                       aria-label="@($"View {item.AuthorizationNumber}")">
-                                        View
-                                    </a>
-
-                                    <a href="@($"/authorizations/{item.Id}/edit")"
-                                       aria-label="@($"Edit {item.AuthorizationNumber}")">
-                                        Edit
-                                    </a>
-
-                                </td>
-
-                            </tr>
-                        }
-
-                    </tbody>
-
-                </table>
-
-            </div>
-
-            <div class="table-footer">
-
-                <span>
-                    Showing @FilteredAuthorizations.Count()
-                    of @authorizations.Count records
-                </span>
-
-                <div class="pagination">
-
-                    <button type="button"
-                            disabled>
-                        ‹
-                    </button>
-
-                    <button type="button"
-                            class="active">
-                        1
-                    </button>
-
-                    <button type="button"
-                            disabled>
-                        ›
-                    </button>
-
-                </div>
-
-            </div>
+                    }
+                </tbody>
+            </table>
         }
+    </div>
 
-    </section>
+    <div class="table-footer">
+        <span>
+            Showing @authorizations.Count authorization records
+        </span>
 
+        <button class="secondary-button"
+                @onclick="LoadNextPage"
+                disabled="@(isLoading || !hasMore)">
+            @(isLoading && authorizations.Count > 0
+                ? "Loading..."
+                : "Load More")
+        </button>
+    </div>
 </div>
 
 @code {
+    private List<AuthorizationDto> authorizations = [];
 
-    private string SearchText = string.Empty;
+    private string searchText = string.Empty;
+    private string statusFilter = string.Empty;
+    private string priorityFilter = string.Empty;
+    private string errorMessage = string.Empty;
 
-    private string StatusFilter = string.Empty;
+    private bool isLoading;
+    private bool hasMore = true;
 
-    private string PriorityFilter = string.Empty;
+    private int page = 1;
+    private const int pageSize = 25;
 
-    private string PayerFilter = string.Empty;
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAuthorizations();
+    }
 
-    private IEnumerable<AuthorizationRow> FilteredAuthorizations =>
-        authorizations.Where(x =>
-            (
-                string.IsNullOrWhiteSpace(SearchText) ||
-                x.AuthorizationNumber.Contains(
-                    SearchText,
-                    StringComparison.OrdinalIgnoreCase) ||
-                x.PatientName.Contains(
-                    SearchText,
-                    StringComparison.OrdinalIgnoreCase) ||
-                x.PatientMrn.Contains(
-                    SearchText,
-                    StringComparison.OrdinalIgnoreCase) ||
-                x.PayerName.Contains(
-                    SearchText,
-                    StringComparison.OrdinalIgnoreCase)
-            )
-            &&
-            (
-                string.IsNullOrWhiteSpace(StatusFilter) ||
-                x.Status.Equals(
-                    StatusFilter,
-                    StringComparison.OrdinalIgnoreCase)
-            )
-            &&
-            (
-                string.IsNullOrWhiteSpace(PriorityFilter) ||
-                x.Priority.Equals(
-                    PriorityFilter,
-                    StringComparison.OrdinalIgnoreCase)
-            )
-            &&
-            (
-                string.IsNullOrWhiteSpace(PayerFilter) ||
-                x.PayerName.Equals(
-                    PayerFilter,
-                    StringComparison.OrdinalIgnoreCase)
-            ));
+    private async Task LoadAuthorizations()
+    {
+        if (isLoading)
+            return;
 
-    private readonly List<AuthorizationRow> authorizations =
-    [
-        new AuthorizationRow
+        isLoading = true;
+        errorMessage = string.Empty;
+
+        try
         {
-            Id = Guid.Parse("30000000-0000-0000-0000-000000000001"),
-            AuthorizationNumber = "AUTH-2026-0001",
-            PatientName = "John Smith",
-            PatientMrn = "MRN-10001",
-            ProviderName = "Dr. Sarah Wilson",
-            PayerName = "Aetna",
-            AuthorizationType = "Diagnostic Imaging",
-            Service = "MRI Brain",
-            RequestedUnits = 1,
-            ServiceDate = DateTime.Today.AddDays(7),
-            Priority = "Routine",
-            Status = "Pending"
-        },
+            var result = await AuthorizationService.GetAuthorizationsAsync(
+                searchText,
+                statusFilter,
+                priorityFilter,
+                page,
+                pageSize);
 
-        new AuthorizationRow
-        {
-            Id = Guid.Parse("30000000-0000-0000-0000-000000000002"),
-            AuthorizationNumber = "AUTH-2026-0002",
-            PatientName = "Mary Johnson",
-            PatientMrn = "MRN-10002",
-            ProviderName = "Dr. Robert Anderson",
-            PayerName = "UnitedHealthcare",
-            AuthorizationType = "Therapy",
-            Service = "Physical Therapy",
-            RequestedUnits = 12,
-            ServiceDate = DateTime.Today.AddDays(14),
-            Priority = "Routine",
-            Status = "Approved"
-        },
+            var records = result ?? [];
 
-        new AuthorizationRow
-        {
-            Id = Guid.Parse("30000000-0000-0000-0000-000000000003"),
-            AuthorizationNumber = "AUTH-2026-0003",
-            PatientName = "Robert Davis",
-            PatientMrn = "MRN-10003",
-            ProviderName = "Dr. Emily Johnson",
-            PayerName = "Cigna",
-            AuthorizationType = "Diagnostic Imaging",
-            Service = "CT Abdomen",
-            RequestedUnits = 1,
-            ServiceDate = DateTime.Today.AddDays(3),
-            Priority = "Urgent",
-            Status = "Denied"
-        },
+            if (page == 1)
+            {
+                authorizations = records;
+            }
+            else
+            {
+                authorizations.AddRange(records);
+            }
 
-        new AuthorizationRow
-        {
-            Id = Guid.Parse("30000000-0000-0000-0000-000000000004"),
-            AuthorizationNumber = "AUTH-2026-0004",
-            PatientName = "Patricia Taylor",
-            PatientMrn = "MRN-10006",
-            ProviderName = "Dr. Michael Brown",
-            PayerName = "Humana",
-            AuthorizationType = "Home Health",
-            Service = "Skilled Nursing",
-            RequestedUnits = 20,
-            ServiceDate = DateTime.Today.AddDays(20),
-            Priority = "Urgent",
-            Status = "Approved"
+            hasMore = records.Count == pageSize;
         }
-    ];
-
-    private void ClearFilters()
-    {
-        SearchText = string.Empty;
-        StatusFilter = string.Empty;
-        PriorityFilter = string.Empty;
-        PayerFilter = string.Empty;
+        catch (Exception ex)
+        {
+            errorMessage = $"Unable to load authorizations: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
     }
 
-    private static string GetStatusClass(string status)
+    private async Task ApplyFilters()
     {
-        return status
-            .ToLowerInvariant()
-            .Replace(" ", "-");
+        page = 1;
+        hasMore = true;
+
+        await LoadAuthorizations();
     }
 
-    private static string GetPriorityClass(string priority)
+    private async Task ClearFilters()
     {
-        return priority
-            .ToLowerInvariant();
+        searchText = string.Empty;
+        statusFilter = string.Empty;
+        priorityFilter = string.Empty;
+
+        page = 1;
+        hasMore = true;
+
+        await LoadAuthorizations();
     }
 
-    private sealed class AuthorizationRow
+    private async Task LoadNextPage()
     {
-        public Guid Id { get; init; }
+        if (isLoading || !hasMore)
+            return;
 
-        public string AuthorizationNumber { get; init; } = string.Empty;
+        page++;
 
-        public string PatientName { get; init; } = string.Empty;
+        await LoadAuthorizations();
 
-        public string PatientMrn { get; init; } = string.Empty;
+        if (!string.IsNullOrWhiteSpace(errorMessage))
+        {
+            page--;
+        }
+    }
 
-        public string ProviderName { get; init; } = string.Empty;
+    private void CreateAuthorization()
+    {
+        Navigation.NavigateTo("/authorizations/create");
+    }
 
-        public string PayerName { get; init; } = string.Empty;
+    private void ViewDetails(Guid id)
+    {
+        Navigation.NavigateTo($"/authorizations/{id}");
+    }
 
-        public string AuthorizationType { get; init; } = string.Empty;
+    private static string FormatStatus(string? status)
+    {
+        return string.IsNullOrWhiteSpace(status)
+            ? "Unknown"
+            : System.Globalization.CultureInfo.InvariantCulture
+                .TextInfo.ToTitleCase(
+                    status.Replace("_", " ").ToLowerInvariant());
+    }
 
-        public string Service { get; init; } = string.Empty;
-
-        public int RequestedUnits { get; init; }
-
-        public DateTime ServiceDate { get; init; }
-
-        public string Priority { get; init; } = string.Empty;
-
-        public string Status { get; init; } = string.Empty;
+    private static string GetStatusClass(string? status)
+    {
+        return status?.ToUpperInvariant() switch
+        {
+            "APPROVED" => "status-approved",
+            "DENIED" => "status-denied",
+            "PENDING" => "status-pending",
+            "APPEALED" => "status-appealed",
+            "CANCELLED" => "status-cancelled",
+            _ => "status-draft"
+        };
     }
 }

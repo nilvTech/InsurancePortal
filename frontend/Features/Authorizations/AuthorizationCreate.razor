@@ -1,1273 +1,824 @@
+﻿
 @page "/authorizations/create"
 
-@using System.ComponentModel.DataAnnotations
 @using Microsoft.AspNetCore.Components
+@using insureflow_portal.Models.Authorizations
+@using insureflow_portal.Services.Authorizations
+@using insureflow_portal.Models.Patients
+@using insureflow_portal.Models.Insurance
+@using insureflow_portal.Models.Providers
+@using insureflow_portal.Services.Patients
+@using insureflow_portal.Services.Insurance
+@using insureflow_portal.Services.Providers
 
+@inject IPatientApiService PatientService
+@inject IPatientInsuranceApiService PatientInsuranceService
+@inject IPayerApiService PayerService
+@inject IProviderApiService ProviderService
+@inject IAuthorizationApiService AuthorizationService
 @inject NavigationManager Navigation
 
 <PageTitle>New Authorization | InsureFlow</PageTitle>
 
+@if (isLoadingLookups)
+{
+    <div class="alert alert-success" role="status">
+        Loading patients, insurance coverage, payers and providers...
+    </div>
+}
+
 <div class="authorization-create-page">
 
-    <!-- PAGE HEADER -->
     <header class="page-header">
-
         <div class="header-content">
-
             <a href="/authorizations" class="back-link">
-                <span aria-hidden="true">←</span>
+                <span aria-hidden="true">â†</span>
                 Authorizations
             </a>
 
             <div class="title-row">
-                <div class="title-icon" aria-hidden="true">
-                    PA
-                </div>
+                <div class="title-icon" aria-hidden="true">PA</div>
 
                 <div>
-                    <div class="eyebrow">
-                        AUTHORIZATION MANAGEMENT
-                    </div>
-
-                    <h1>
-                        New Authorization Request
-                    </h1>
-
-                    <p>
-                        Create and submit a prior authorization request
-                        for payer review.
-                    </p>
+                    <div class="eyebrow">AUTHORIZATION MANAGEMENT</div>
+                    <h1>New Authorization Request</h1>
+                    <p>Create and submit a prior authorization request for payer review.</p>
                 </div>
             </div>
-
         </div>
 
         <div class="header-actions">
-
             <button type="button"
                     class="secondary-button"
                     @onclick="SaveDraft"
                     disabled="@isSaving">
-
-                <span aria-hidden="true">▣</span>
-
-                Save Draft
+                <span aria-hidden="true">â–£</span>
+                @(isSaving ? "Saving..." : "Save Draft")
             </button>
 
             <button type="button"
                     class="primary-button"
                     @onclick="Submit"
                     disabled="@isSaving">
-
                 @if (isSaving)
                 {
-                    <span class="button-spinner"
-                          aria-hidden="true"></span>
-
+                    <span class="button-spinner" aria-hidden="true"></span>
                     <span>Saving...</span>
                 }
                 else
                 {
-                    <span aria-hidden="true">✓</span>
-
+                    <span aria-hidden="true">âœ“</span>
                     <span>Submit Authorization</span>
                 }
-
             </button>
-
         </div>
-
     </header>
 
-
-    <!-- PROGRESS STEPPER -->
-    <nav class="stepper"
-         aria-label="Authorization creation progress">
-
+    <nav class="stepper" aria-label="Authorization creation progress">
         <div class="step active">
             <span class="step-number">1</span>
-
             <div class="step-content">
                 <strong>Request</strong>
                 <small>Patient & payer</small>
             </div>
         </div>
-
         <div class="step-line"></div>
-
         <div class="step">
             <span class="step-number">2</span>
-
             <div class="step-content">
                 <strong>Services</strong>
                 <small>Requested procedures</small>
             </div>
         </div>
-
         <div class="step-line"></div>
-
         <div class="step">
             <span class="step-number">3</span>
-
             <div class="step-content">
                 <strong>Clinical</strong>
                 <small>Medical necessity</small>
             </div>
         </div>
-
         <div class="step-line"></div>
-
         <div class="step">
             <span class="step-number">4</span>
-
             <div class="step-content">
                 <strong>Documents</strong>
                 <small>Supporting records</small>
             </div>
         </div>
-
         <div class="step-line"></div>
-
         <div class="step">
             <span class="step-number">5</span>
-
             <div class="step-content">
                 <strong>Review</strong>
                 <small>Submit request</small>
             </div>
         </div>
-
     </nav>
 
-
-    <!-- VALIDATION / STATUS MESSAGE -->
     @if (!string.IsNullOrWhiteSpace(validationMessage))
     {
-        <div class="alert alert-error"
-             role="alert">
-
+        <div class="alert alert-error" role="alert">
             <span class="alert-icon" aria-hidden="true">!</span>
-
             <div>
                 <strong>Review required</strong>
                 <p>@validationMessage</p>
             </div>
-
         </div>
     }
 
     @if (!string.IsNullOrWhiteSpace(successMessage))
     {
-        <div class="alert alert-success"
-             role="status">
-
-            <span class="alert-icon" aria-hidden="true">✓</span>
-
+        <div class="alert alert-success" role="status">
+            <span class="alert-icon" aria-hidden="true">âœ“</span>
             <div>
-                <strong>Authorization saved</strong>
+                <strong>Authorization status</strong>
                 <p>@successMessage</p>
             </div>
-
         </div>
     }
 
-
     <!-- PATIENT & INSURANCE -->
     <section class="form-card">
-
         <div class="form-card-header">
-
             <div class="section-title">
-
-                <div class="section-icon">
-                    01
-                </div>
-
+                <div class="section-icon">01</div>
                 <div>
                     <h2>Patient & Insurance</h2>
-
-                    <p>
-                        Select the patient, insurance coverage and
-                        authorization type.
-                    </p>
+                    <p>Select the patient, insurance coverage and authorization type.</p>
                 </div>
-
             </div>
-
-            <span class="required-note">
-                * Required
-            </span>
-
+            <span class="required-note">* Required</span>
         </div>
 
         <div class="form-card-body">
-
             <div class="form-grid">
 
-                <!-- PATIENT -->
                 <div class="form-group">
-
-                    <label for="patient">
-                        Patient <span>*</span>
-                    </label>
-
+                    <label for="patient">Patient <span>*</span></label>
                     <select id="patient"
                             @bind="model.PatientId"
+                            @bind:after="OnPatientChanged"
                             class="@GetFieldClass(model.PatientId)">
-
-                        <option value="">
-                            Select patient
-                        </option>
-
-                        <option value="PAT001">
-                            John Smith — MRN-10001
-                        </option>
-
-                        <option value="PAT002">
-                            Robert Johnson — MRN-10002
-                        </option>
-
-                        <option value="PAT003">
-                            Sarah Williams — MRN-10003
-                        </option>
-
-                        <option value="PAT004">
-                            Emily Wilson — MRN-10004
-                        </option>
-
-                        <option value="PAT005">
-                            Michael Brown — MRN-10005
-                        </option>
-
+                        <option value="">Select patient</option>
+                        @foreach (var patient in patients)
+                        {
+                            <option value="@patient.Id">
+                                @patient.FirstName @patient.LastName â€” MRN: @patient.Mrn
+                            </option>
+                        }
                     </select>
-
                     <small class="form-help">
                         Select the patient associated with this request.
                     </small>
-
                 </div>
 
-
-                <!-- INSURANCE -->
                 <div class="form-group">
-
-                    <label for="insurance">
-                        Insurance <span>*</span>
-                    </label>
-
+                    <label for="insurance">Insurance <span>*</span></label>
                     <select id="insurance"
-                            @bind="model.InsuranceId">
-
-                        <option value="">
-                            Select insurance
-                        </option>
-
-                        <option value="INS001">
-                            Aetna Commercial PPO
-                        </option>
-
-                        <option value="INS002">
-                            UnitedHealthcare Choice Plus
-                        </option>
-
-                        <option value="INS003">
-                            Medicare Advantage
-                        </option>
-
-                        <option value="INS004">
-                            Medicaid Managed Care
-                        </option>
-
-                        <option value="INS005">
-                            Blue Cross Blue Shield PPO
-                        </option>
-
+                            @bind="model.InsuranceId"
+                            @bind:after="OnInsuranceChanged"
+                            class="@GetFieldClass(model.InsuranceId)"
+                            disabled="@string.IsNullOrWhiteSpace(model.PatientId)">
+                        <option value="">Select insurance</option>
+                        @foreach (var insurance in availableInsurances)
+                        {
+                            <option value="@insurance.Id">
+                                @insurance.PayerName â€” @insurance.InsuranceType â€” Member: @insurance.MemberId
+                            </option>
+                        }
                     </select>
-
                     <small class="form-help">
-                        Active coverage associated with the patient.
+                        Only active coverage records belonging to the selected patient are shown.
                     </small>
-
                 </div>
 
-
-                <!-- PAYER -->
                 <div class="form-group">
-
-                    <label for="payer">
-                        Payer <span>*</span>
-                    </label>
-
+                    <label for="payer">Payer <span>*</span></label>
                     <select id="payer"
-                            @bind="model.PayerId">
-
-                        <option value="">
-                            Select payer
-                        </option>
-
-                        <option value="PAY001">
-                            Aetna
-                        </option>
-
-                        <option value="PAY002">
-                            UnitedHealthcare
-                        </option>
-
-                        <option value="PAY003">
-                            Medicare
-                        </option>
-
-                        <option value="PAY004">
-                            Medicaid
-                        </option>
-
-                        <option value="PAY005">
-                            Blue Cross Blue Shield
-                        </option>
-
+                            @bind="model.PayerId"
+                            class="@GetFieldClass(model.PayerId)"
+                            disabled="@string.IsNullOrWhiteSpace(model.InsuranceId)">
+                        <option value="">Select payer</option>
+                        @foreach (var payer in payers)
+                        {
+                            <option value="@payer.Id">@payer.Name</option>
+                        }
                     </select>
-
+                    <small class="form-help">
+                        Payer is selected automatically from the patient's insurance coverage.
+                    </small>
                 </div>
 
-
-                <!-- AUTHORIZATION TYPE -->
                 <div class="form-group">
-
-                    <label for="authorizationType">
-                        Authorization Type <span>*</span>
-                    </label>
-
-                    <select id="authorizationType"
-                            @bind="model.AuthorizationType">
-
-                        <option value="">
-                            Select authorization type
-                        </option>
-
-                        <option value="Prior Authorization">
-                            Prior Authorization
-                        </option>
-
-                        <option value="Concurrent Review">
-                            Concurrent Review
-                        </option>
-
-                        <option value="Retrospective Review">
-                            Retrospective Review
-                        </option>
-
-                        <option value="Referral Authorization">
-                            Referral Authorization
-                        </option>
-
-                        <option value="Inpatient Authorization">
-                            Inpatient Authorization
-                        </option>
-
-                        <option value="Outpatient Authorization">
-                            Outpatient Authorization
-                        </option>
-
-                        <option value="Medication Authorization">
-                            Medication Authorization
-                        </option>
-
+                    <label for="authorizationType">Authorization Type <span>*</span></label>
+                    <select id="authorizationType" @bind="model.AuthorizationType">
+                        <option value="">Select authorization type</option>
+                        <option value="Prior Authorization">Prior Authorization</option>
+                        <option value="Concurrent Review">Concurrent Review</option>
+                        <option value="Retrospective Review">Retrospective Review</option>
+                        <option value="Referral Authorization">Referral Authorization</option>
+                        <option value="Inpatient Authorization">Inpatient Authorization</option>
+                        <option value="Outpatient Authorization">Outpatient Authorization</option>
+                        <option value="Medication Authorization">Medication Authorization</option>
                     </select>
-
                 </div>
 
-
-                <!-- PRIORITY -->
                 <div class="form-group">
-
-                    <label for="priority">
-                        Priority
-                    </label>
-
-                    <select id="priority"
-                            @bind="model.Priority">
-
-                        <option value="Routine">
-                            Routine
-                        </option>
-
-                        <option value="Urgent">
-                            Urgent
-                        </option>
-
-                        <option value="Emergent">
-                            Emergent
-                        </option>
-
+                    <label for="priority">Priority</label>
+                    <select id="priority" @bind="model.Priority">
+                        <option value="Routine">Routine</option>
+                        <option value="Urgent">Urgent</option>
+                        <option value="Emergent">Emergent</option>
                     </select>
-
                 </div>
 
-
-                <!-- PLACE OF SERVICE -->
                 <div class="form-group">
-
-                    <label for="placeOfService">
-                        Place of Service
-                    </label>
-
-                    <select id="placeOfService"
-                            @bind="model.PlaceOfService">
-
-                        <option value="">
-                            Select POS
-                        </option>
-
-                        <option value="11">
-                            11 — Office
-                        </option>
-
-                        <option value="12">
-                            12 — Home
-                        </option>
-
-                        <option value="21">
-                            21 — Inpatient Hospital
-                        </option>
-
-                        <option value="22">
-                            22 — Outpatient Hospital
-                        </option>
-
-                        <option value="23">
-                            23 — Emergency Room
-                        </option>
-
-                        <option value="31">
-                            31 — Skilled Nursing Facility
-                        </option>
-
+                    <label for="placeOfService">Place of Service</label>
+                    <select id="placeOfService" @bind="model.PlaceOfService">
+                        <option value="">Select POS</option>
+                        <option value="11">11 â€” Office</option>
+                        <option value="12">12 â€” Home</option>
+                        <option value="21">21 â€” Inpatient Hospital</option>
+                        <option value="22">22 â€” Outpatient Hospital</option>
+                        <option value="23">23 â€” Emergency Room</option>
+                        <option value="31">31 â€” Skilled Nursing Facility</option>
                     </select>
-
                 </div>
 
             </div>
-
         </div>
-
     </section>
-
 
     <!-- PROVIDERS & FACILITY -->
     <section class="form-card">
-
         <div class="form-card-header">
-
             <div class="section-title">
-
-                <div class="section-icon">
-                    02
-                </div>
-
+                <div class="section-icon">02</div>
                 <div>
                     <h2>Providers & Facility</h2>
-
-                    <p>
-                        Identify the providers and facility responsible
-                        for the requested service.
-                    </p>
+                    <p>Identify the providers and facility responsible for the requested service.</p>
                 </div>
-
             </div>
-
         </div>
 
         <div class="form-card-body">
-
             <div class="form-grid">
 
                 <div class="form-group">
-
-                    <label for="requestingProvider">
-                        Requesting Provider <span>*</span>
-                    </label>
-
+                    <label for="requestingProvider">Requesting Provider <span>*</span></label>
                     <select id="requestingProvider"
-                            @bind="model.RequestingProviderId">
-
-                        <option value="">
-                            Select provider
-                        </option>
-
-                        <option value="PROV001">
-                            Dr. Michael Anderson — Internal Medicine
-                        </option>
-
-                        <option value="PROV002">
-                            Dr. Emily Davis — Cardiology
-                        </option>
-
-                        <option value="PROV003">
-                            Dr. Sarah Wilson — Orthopedics
-                        </option>
-
-                        <option value="PROV004">
-                            Dr. Robert Anderson — Neurology
-                        </option>
-
+                            @bind="model.RequestingProviderId"
+                            class="@GetFieldClass(model.RequestingProviderId)">
+                        <option value="">Select provider</option>
+                        @foreach (var provider in providers)
+                        {
+                            <option value="@provider.Id">
+                                @GetProviderDisplayName(provider)
+                            </option>
+                        }
                     </select>
-
+                    <small class="form-help">
+                        Select an active provider. Provider records are loaded from the API.
+                    </small>
                 </div>
 
-
                 <div class="form-group">
-
-                    <label for="renderingProvider">
-                        Rendering Provider
-                    </label>
-
-                    <select id="renderingProvider"
-                            @bind="model.RenderingProviderId">
-
-                        <option value="">
-                            Select provider
-                        </option>
-
-                        <option value="PROV001">
-                            Dr. Michael Anderson
-                        </option>
-
-                        <option value="PROV002">
-                            Dr. Emily Davis
-                        </option>
-
-                        <option value="PROV003">
-                            Dr. Sarah Wilson
-                        </option>
-
-                        <option value="PROV004">
-                            Dr. Robert Anderson
-                        </option>
-
+                    <label for="renderingProvider">Rendering Provider</label>
+                    <select id="renderingProvider" @bind="model.RenderingProviderId">
+                        <option value="">Select provider</option>
+                        @foreach (var provider in providers)
+                        {
+                            <option value="@provider.Id">
+                                @GetProviderDisplayName(provider)
+                            </option>
+                        }
                     </select>
-
                 </div>
 
-
                 <div class="form-group">
-
-                    <label for="facility">
-                        Facility
-                    </label>
-
-                    <select id="facility"
-                            @bind="model.FacilityId">
-
-                        <option value="">
-                            Select facility
-                        </option>
-
-                        <option value="FAC001">
-                            Main Medical Center
-                        </option>
-
-                        <option value="FAC002">
-                            Downtown Specialty Clinic
-                        </option>
-
-                        <option value="FAC003">
-                            Lakeside Health Center
-                        </option>
-
-                        <option value="FAC004">
-                            Northwestern Medical Center
-                        </option>
-
+                    <label for="facility">Facility</label>
+                    <select id="facility" @bind="model.FacilityId">
+                        <option value="">Select facility</option>
+                        <option value="FAC001">Main Medical Center</option>
+                        <option value="FAC002">Downtown Specialty Clinic</option>
+                        <option value="FAC003">Lakeside Health Center</option>
+                        <option value="FAC004">Northwestern Medical Center</option>
                     </select>
-
                 </div>
 
             </div>
-
         </div>
-
     </section>
-
 
     <!-- SERVICE DATES -->
     <section class="form-card">
-
         <div class="form-card-header">
-
             <div class="section-title">
-
-                <div class="section-icon">
-                    03
-                </div>
-
+                <div class="section-icon">03</div>
                 <div>
                     <h2>Requested Service Dates</h2>
-
-                    <p>
-                        Specify the date range for the requested services.
-                    </p>
+                    <p>Specify the date range for the requested services.</p>
                 </div>
-
             </div>
-
         </div>
 
         <div class="form-card-body">
-
             <div class="form-grid">
-
                 <div class="form-group">
-
-                    <label for="serviceStart">
-                        Service Start Date <span>*</span>
-                    </label>
-
-                    <input id="serviceStart"
-                           type="date"
-                           @bind="model.ServiceStartDate" />
-
-                    <small class="form-help">
-                        First date the requested service is expected.
-                    </small>
-
+                    <label for="serviceStart">Service Start Date <span>*</span></label>
+                    <input id="serviceStart" type="date" @bind="model.ServiceStartDate" />
+                    <small class="form-help">First date the requested service is expected.</small>
                 </div>
 
-
                 <div class="form-group">
-
-                    <label for="serviceEnd">
-                        Service End Date <span>*</span>
-                    </label>
-
-                    <input id="serviceEnd"
-                           type="date"
-                           @bind="model.ServiceEndDate" />
-
-                    <small class="form-help">
-                        Last expected date of service.
-                    </small>
-
+                    <label for="serviceEnd">Service End Date <span>*</span></label>
+                    <input id="serviceEnd" type="date" @bind="model.ServiceEndDate" />
+                    <small class="form-help">Last expected date of service.</small>
                 </div>
-
             </div>
-
         </div>
-
     </section>
-
 
     <!-- REQUESTED SERVICES -->
     <section class="form-card">
-
         <div class="form-card-header service-header">
-
             <div class="section-title">
-
-                <div class="section-icon">
-                    04
-                </div>
-
+                <div class="section-icon">04</div>
                 <div>
                     <h2>Requested Services</h2>
-
-                    <p>
-                        Add CPT/HCPCS procedure codes, ICD-10 diagnosis
-                        codes and requested units.
-                    </p>
+                    <p>Add CPT/HCPCS procedure codes, ICD-10 diagnosis codes and requested units.</p>
                 </div>
-
             </div>
 
-            <button type="button"
-                    class="secondary-button"
-                    @onclick="AddService">
-
+            <button type="button" class="secondary-button" @onclick="AddService">
                 <span aria-hidden="true">+</span>
                 Add Service
-
             </button>
-
         </div>
 
-
         <div class="form-card-body services-body">
-
             @if (model.ServiceLines.Count == 0)
             {
                 <div class="empty-services">
-
-                    <div class="empty-icon">
-                        +
-                    </div>
-
+                    <div class="empty-icon">+</div>
                     <h3>No services added</h3>
-
-                    <p>
-                        Add at least one requested service before
-                        submitting the authorization.
-                    </p>
-
-                    <button type="button"
-                            class="secondary-button"
-                            @onclick="AddService">
-
+                    <p>Add at least one requested service before submitting the authorization.</p>
+                    <button type="button" class="secondary-button" @onclick="AddService">
                         Add First Service
-
                     </button>
-
                 </div>
             }
             else
             {
                 <div class="service-table-wrapper">
-
                     <table class="service-table">
-
                         <thead>
-
                             <tr>
                                 <th>CPT/HCPCS <span>*</span></th>
                                 <th>Procedure Description</th>
                                 <th>ICD-10 <span>*</span></th>
                                 <th class="units-column">Units</th>
                                 <th class="action-column">
-                                    <span class="sr-only">
-                                        Actions
-                                    </span>
+                                    <span class="sr-only">Actions</span>
                                 </th>
                             </tr>
-
                         </thead>
-
                         <tbody>
-
                             @foreach (var service in model.ServiceLines)
                             {
                                 <tr @key="service.Id">
-
                                     <td>
-
                                         <input type="text"
                                                class="table-input"
                                                @bind="service.CptHcpcsCode"
                                                placeholder="99214"
                                                maxlength="20"
                                                aria-label="CPT or HCPCS code" />
-
                                     </td>
-
                                     <td>
-
                                         <input type="text"
                                                class="table-input"
                                                @bind="service.ProcedureDescription"
                                                placeholder="Procedure description"
                                                maxlength="200"
                                                aria-label="Procedure description" />
-
                                     </td>
-
                                     <td>
-
                                         <input type="text"
                                                class="table-input"
                                                @bind="service.Icd10Code"
                                                placeholder="M54.50"
                                                maxlength="20"
                                                aria-label="ICD-10 diagnosis code" />
-
                                     </td>
-
                                     <td>
-
                                         <input type="number"
                                                class="table-input units-input"
                                                @bind="service.RequestedUnits"
                                                min="1"
                                                max="9999"
                                                aria-label="Requested units" />
-
                                     </td>
-
                                     <td>
-
                                         <button type="button"
                                                 class="remove-button"
                                                 @onclick="() => RemoveService(service)"
                                                 aria-label="Remove service">
-
-                                            ×
-
+                                            Ã—
                                         </button>
-
                                     </td>
-
                                 </tr>
                             }
-
                         </tbody>
-
                     </table>
-
                 </div>
 
                 <div class="service-summary">
-
                     <span>
                         @model.ServiceLines.Count
-                        @(model.ServiceLines.Count == 1
-                            ? "service"
-                            : "services")
+                        @(model.ServiceLines.Count == 1 ? "service" : "services")
                     </span>
-
                     <span>
                         Total requested units:
-                        <strong>
-                            @model.ServiceLines.Sum(x => x.RequestedUnits)
-                        </strong>
+                        <strong>@model.ServiceLines.Sum(x => x.RequestedUnits)</strong>
                     </span>
-
                 </div>
             }
-
         </div>
-
     </section>
-
 
     <!-- CLINICAL INFORMATION -->
     <section class="form-card">
-
         <div class="form-card-header">
-
             <div class="section-title">
-
-                <div class="section-icon">
-                    05
-                </div>
-
+                <div class="section-icon">05</div>
                 <div>
                     <h2>Clinical Information</h2>
-
-                    <p>
-                        Provide medical necessity and clinical justification
-                        for the requested services.
-                    </p>
+                    <p>Provide medical necessity and clinical justification for the requested services.</p>
                 </div>
-
             </div>
-
         </div>
 
         <div class="form-card-body">
-
             <div class="form-group full-width">
-
-                <label for="clinicalSummary">
-                    Clinical Summary <span>*</span>
-                </label>
-
+                <label for="clinicalSummary">Clinical Summary <span>*</span></label>
                 <textarea id="clinicalSummary"
                           rows="6"
                           @bind="model.ClinicalSummary"
                           maxlength="4000"
-                          placeholder="Describe the patient's clinical condition, symptoms, diagnosis, relevant findings and treatment history...">
-                </textarea>
-
+                          placeholder="Describe the patient's clinical condition, symptoms, diagnosis, relevant findings and treatment history..."></textarea>
                 <div class="field-footer">
-
                     <small class="form-help">
-                        Include information relevant to the medical
-                        necessity determination.
+                        Include information relevant to the medical necessity determination.
                     </small>
-
-                    <small class="character-count">
-                        @model.ClinicalSummary.Length / 4000
-                    </small>
-
+                    <small class="character-count">@model.ClinicalSummary.Length / 4000</small>
                 </div>
-
             </div>
 
-
             <div class="form-group full-width">
-
-                <label for="medicalNecessity">
-                    Medical Necessity
-                </label>
-
+                <label for="medicalNecessity">Medical Necessity</label>
                 <textarea id="medicalNecessity"
                           rows="6"
                           @bind="model.MedicalNecessity"
                           maxlength="4000"
-                          placeholder="Explain why the requested service is medically necessary and why alternative treatment options are not appropriate...">
-                </textarea>
-
+                          placeholder="Explain why the requested service is medically necessary and why alternative treatment options are not appropriate..."></textarea>
                 <div class="field-footer">
-
                     <small class="form-help">
-                        Provide clinical justification supporting
-                        the authorization request.
+                        Provide clinical justification supporting the authorization request.
                     </small>
-
-                    <small class="character-count">
-                        @model.MedicalNecessity.Length / 4000
-                    </small>
-
+                    <small class="character-count">@model.MedicalNecessity.Length / 4000</small>
                 </div>
-
             </div>
 
-
             <div class="form-group full-width">
-
-                <label for="notes">
-                    Internal Notes
-                </label>
-
+                <label for="notes">Internal Notes</label>
                 <textarea id="notes"
                           rows="4"
                           @bind="model.Notes"
                           maxlength="2000"
-                          placeholder="Add internal notes for the authorization team...">
-                </textarea>
-
+                          placeholder="Add internal notes for the authorization team..."></textarea>
             </div>
-
         </div>
-
     </section>
-
 
     <!-- DOCUMENTATION -->
     <section class="form-card">
-
         <div class="form-card-header">
-
             <div class="section-title">
-
-                <div class="section-icon">
-                    06
-                </div>
-
+                <div class="section-icon">06</div>
                 <div>
                     <h2>Clinical Documentation</h2>
-
-                    <p>
-                        Attach supporting documentation for payer review.
-                    </p>
+                    <p>Attach supporting documentation for payer review.</p>
                 </div>
-
             </div>
-
         </div>
 
         <div class="form-card-body">
-
             <div class="upload-area">
-
-                <div class="upload-icon"
-                     aria-hidden="true">
-                    ↑
-                </div>
-
-                <h3>
-                    Upload Supporting Documents
-                </h3>
-
+                <div class="upload-icon" aria-hidden="true">â†‘</div>
+                <h3>Upload Supporting Documents</h3>
                 <p>
-                    Upload clinical notes, diagnostic reports,
-                    medical records, imaging reports and other
-                    supporting documentation.
+                    Upload clinical notes, diagnostic reports, medical records,
+                    imaging reports and other supporting documentation.
                 </p>
-
-                <button type="button"
-                        class="secondary-button"
-                        @onclick="SelectDocuments">
-
+                <button type="button" class="secondary-button" @onclick="SelectDocuments">
                     Select Files
-
                 </button>
-
                 <small>
                     PDF, DOC, DOCX, JPG or PNG
                     <br />
                     Maximum 25 MB per file
                 </small>
-
             </div>
-
 
             @if (documents.Count > 0)
             {
                 <div class="document-list">
-
                     @foreach (var document in documents)
                     {
-                        <div class="document-item"
-                             @key="document.Id">
-
-                            <div class="document-icon">
-                                PDF
-                            </div>
-
+                        <div class="document-item" @key="document.Id">
+                            <div class="document-icon">PDF</div>
                             <div class="document-info">
-
-                                <strong>
-                                    @document.FileName
-                                </strong>
-
-                                <small>
-                                    @document.FileSize
-                                </small>
-
+                                <strong>@document.FileName</strong>
+                                <small>@document.FileSize</small>
                             </div>
-
-                            <span class="document-status">
-                                Ready
-                            </span>
-
+                            <span class="document-status">Ready</span>
                         </div>
                     }
-
                 </div>
             }
-
         </div>
-
     </section>
-
 
     <!-- SUBMISSION CHECKLIST -->
     <section class="form-card checklist-card">
-
         <div class="form-card-header">
-
             <div class="section-title">
-
-                <div class="section-icon">
-                    07
-                </div>
-
+                <div class="section-icon">07</div>
                 <div>
                     <h2>Submission Checklist</h2>
-
-                    <p>
-                        Confirm that the authorization request is ready
-                        for payer submission.
-                    </p>
+                    <p>Confirm that the authorization request is ready for payer submission.</p>
                 </div>
-
             </div>
-
         </div>
 
         <div class="form-card-body">
-
             <label class="check-row">
-
-                <input type="checkbox"
-                       @bind="checkPatientInsurance" />
-
-                <span class="check-box"
-                      aria-hidden="true">
-                </span>
-
+                <input type="checkbox" @bind="checkPatientInsurance" />
+                <span class="check-box" aria-hidden="true"></span>
                 <span class="check-content">
-
-                    <strong>
-                        Patient and insurance information verified
-                    </strong>
-
-                    <small>
-                        Patient identity, coverage and payer details
-                        have been reviewed.
-                    </small>
-
+                    <strong>Patient and insurance information verified</strong>
+                    <small>Patient identity, coverage and payer details have been reviewed.</small>
                 </span>
-
             </label>
 
-
             <label class="check-row">
-
-                <input type="checkbox"
-                       @bind="checkCodes" />
-
-                <span class="check-box"
-                      aria-hidden="true">
-                </span>
-
+                <input type="checkbox" @bind="checkCodes" />
+                <span class="check-box" aria-hidden="true"></span>
                 <span class="check-content">
-
-                    <strong>
-                        CPT/HCPCS and ICD-10 codes verified
-                    </strong>
-
-                    <small>
-                        Requested procedure and diagnosis codes have
-                        been validated.
-                    </small>
-
+                    <strong>CPT/HCPCS and ICD-10 codes verified</strong>
+                    <small>Requested procedure and diagnosis codes have been validated.</small>
                 </span>
-
             </label>
 
-
             <label class="check-row">
-
-                <input type="checkbox"
-                       @bind="checkDocumentation" />
-
-                <span class="check-box"
-                      aria-hidden="true">
-                </span>
-
+                <input type="checkbox" @bind="checkDocumentation" />
+                <span class="check-box" aria-hidden="true"></span>
                 <span class="check-content">
-
-                    <strong>
-                        Clinical documentation attached
-                    </strong>
-
-                    <small>
-                        Required supporting records are available
-                        for payer review.
-                    </small>
-
+                    <strong>Clinical documentation attached</strong>
+                    <small>Required supporting records are available for payer review.</small>
                 </span>
-
             </label>
 
-
             <label class="check-row">
-
-                <input type="checkbox"
-                       @bind="checkMedicalNecessity" />
-
-                <span class="check-box"
-                      aria-hidden="true">
-                </span>
-
+                <input type="checkbox" @bind="checkMedicalNecessity" />
+                <span class="check-box" aria-hidden="true"></span>
                 <span class="check-content">
-
-                    <strong>
-                        Medical necessity documented
-                    </strong>
-
-                    <small>
-                        The clinical justification supports the
-                        requested services.
-                    </small>
-
+                    <strong>Medical necessity documented</strong>
+                    <small>The clinical justification supports the requested services.</small>
                 </span>
-
             </label>
-
         </div>
-
     </section>
-
 
     <!-- BOTTOM ACTION BAR -->
     <footer class="form-actions">
-
         <div class="action-info">
-
             <span class="required-dot">*</span>
-
             Required fields must be completed before submission.
-
         </div>
 
         <div class="action-buttons">
-
-            <button type="button"
-                    class="secondary-button"
-                    @onclick="Cancel">
-
+            <button type="button" class="secondary-button" @onclick="Cancel">
                 Cancel
-
             </button>
 
             <button type="button"
                     class="secondary-button"
                     @onclick="SaveDraft"
                     disabled="@isSaving">
-
-                Save Draft
-
+                @(isSaving ? "Saving..." : "Save Draft")
             </button>
 
             <button type="button"
                     class="primary-button"
                     @onclick="Submit"
                     disabled="@isSaving">
-
                 @if (isSaving)
                 {
-                    <span class="button-spinner"
-                          aria-hidden="true"></span>
-
+                    <span class="button-spinner" aria-hidden="true"></span>
                     <span>Submitting...</span>
                 }
                 else
                 {
-                    <span aria-hidden="true">✓</span>
-
+                    <span aria-hidden="true">âœ“</span>
                     <span>Submit Authorization</span>
                 }
-
             </button>
-
         </div>
-
     </footer>
 
 </div>
 
-
 @code {
-
     private AuthorizationRequestModel model = new();
 
     private bool isSaving;
+    private bool isLoadingLookups;
 
     private string validationMessage = string.Empty;
-
     private string successMessage = string.Empty;
 
     private bool checkPatientInsurance;
-
     private bool checkCodes;
-
     private bool checkDocumentation;
-
     private bool checkMedicalNecessity;
+
+    private List<PatientDto> patients = [];
+    private List<PatientInsuranceDto> allPatientInsurances = [];
+    private List<PatientInsuranceDto> availableInsurances = [];
+    private List<PayerDto> payers = [];
+    private List<ProviderDto> providers = [];
 
     private readonly List<AuthorizationDocumentModel> documents = [];
 
-
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
         AddService();
+        await LoadLookupDataAsync();
     }
 
+    private async Task LoadLookupDataAsync()
+    {
+        isLoadingLookups = true;
+        validationMessage = string.Empty;
+
+        try
+        {
+            var patientsTask = PatientService.GetPatientsAsync(
+                page: 1,
+                pageSize: 500);
+
+            var insuranceTask = PatientInsuranceService.GetPatientInsurancesAsync(
+                page: 1,
+                pageSize: 500);
+
+            var payersTask = PayerService.GetPayersAsync(
+                page: 1,
+                pageSize: 500);
+
+            var providersTask = ProviderService.GetProvidersAsync(
+                page: 1,
+                pageSize: 500);
+
+            await Task.WhenAll(
+                patientsTask,
+                insuranceTask,
+                payersTask,
+                providersTask);
+
+            patients = (await patientsTask ?? [])
+                .Where(x => string.Equals(
+                    x.Status,
+                    "Active",
+                    StringComparison.OrdinalIgnoreCase))
+                .OrderBy(x => x.FirstName)
+                .ThenBy(x => x.LastName)
+                .ToList();
+
+            allPatientInsurances = await insuranceTask ?? [];
+
+            payers = (await payersTask ?? [])
+                .Where(x => string.Equals(
+                    x.Status,
+                    "Active",
+                    StringComparison.OrdinalIgnoreCase))
+                .OrderBy(x => x.Name)
+                .ToList();
+
+            providers = (await providersTask ?? [])
+                .Where(x => string.Equals(
+                    x.Status,
+                    "Active",
+                    StringComparison.OrdinalIgnoreCase))
+                .OrderBy(x => x.LastName)
+                .ThenBy(x => x.FirstName)
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            validationMessage =
+                $"Unable to load patient, insurance, payer, and provider records: {ex.Message}";
+        }
+        finally
+        {
+            isLoadingLookups = false;
+        }
+    }
+
+    private Task OnPatientChanged()
+    {
+        validationMessage = string.Empty;
+        availableInsurances = [];
+        model.InsuranceId = string.Empty;
+        model.PayerId = string.Empty;
+
+        if (!Guid.TryParse(model.PatientId, out var patientId))
+        {
+            return Task.CompletedTask;
+        }
+
+        availableInsurances = allPatientInsurances
+            .Where(x =>
+                x.PatientId == patientId &&
+                x.IsActive &&
+                string.Equals(
+                    x.InsuranceStatus,
+                    "Active",
+                    StringComparison.OrdinalIgnoreCase))
+            .OrderBy(x => x.CoveragePriority)
+            .ToList();
+
+        if (availableInsurances.Count == 1)
+        {
+            model.InsuranceId = availableInsurances[0].Id.ToString();
+            OnInsuranceChanged();
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private void OnInsuranceChanged()
+    {
+        validationMessage = string.Empty;
+        model.PayerId = string.Empty;
+
+        if (!Guid.TryParse(model.InsuranceId, out var insuranceId))
+        {
+            return;
+        }
+
+        var selectedInsurance = availableInsurances
+            .FirstOrDefault(x => x.Id == insuranceId);
+
+        if (selectedInsurance is null)
+        {
+            return;
+        }
+
+        model.PayerId = selectedInsurance.PayerId.ToString();
+    }
+
+    private static string GetProviderDisplayName(ProviderDto provider)
+    {
+        var name = $"{provider.FirstName} {provider.LastName}";
+
+        if (!string.IsNullOrWhiteSpace(provider.Credential))
+        {
+            name += $", {provider.Credential}";
+        }
+
+        if (!string.IsNullOrWhiteSpace(provider.Specialty))
+        {
+            name += $" â€” {provider.Specialty}";
+        }
+
+        return name;
+    }
 
     private void AddService()
     {
-        model.ServiceLines.Add(
-            new AuthorizationServiceLineModel
-            {
-                Id = Guid.NewGuid(),
-                ServiceStartDate = model.ServiceStartDate,
-                ServiceEndDate = model.ServiceEndDate,
-                RequestedUnits = 1
-            });
+        model.ServiceLines.Add(new AuthorizationServiceLineModel
+        {
+            Id = Guid.NewGuid(),
+            ServiceStartDate = model.ServiceStartDate,
+            ServiceEndDate = model.ServiceEndDate,
+            RequestedUnits = 1
+        });
     }
 
-
-    private void RemoveService(
-        AuthorizationServiceLineModel service)
+    private void RemoveService(AuthorizationServiceLineModel service)
     {
         if (model.ServiceLines.Count <= 1)
         {
@@ -1277,110 +828,267 @@
         model.ServiceLines.Remove(service);
     }
 
-
     private async Task SaveDraft()
     {
+        if (isSaving)
+        {
+            return;
+        }
+
         validationMessage = string.Empty;
         successMessage = string.Empty;
 
+        if (!TryBuildRequest(out var request))
+        {
+            await InvokeAsync(StateHasChanged);
+            return;
+        }
+
         isSaving = true;
+        successMessage = "Saving authorization draft...";
+        await InvokeAsync(StateHasChanged);
 
-        await Task.Delay(250);
+        try
+        {
+            var created =
+                await AuthorizationService.CreateAuthorizationAsync(request);
 
-        isSaving = false;
+            if (created is null)
+            {
+                successMessage = string.Empty;
+                validationMessage =
+                    "The authorization could not be saved. Please try again.";
+                return;
+            }
 
-        successMessage =
-            "The authorization draft has been saved successfully.";
+            await SaveServiceLinesAsync(created.Id);
+            await SaveInternalNoteAsync(created.Id);
 
-        StateHasChanged();
+            Navigation.NavigateTo($"/authorizations/{created.Id}");
+        }
+        catch (Exception ex)
+        {
+            successMessage = string.Empty;
+            validationMessage = $"Unable to save authorization: {ex.Message}";
+        }
+        finally
+        {
+            isSaving = false;
+        }
     }
-
 
     private async Task Submit()
     {
+        if (isSaving)
+        {
+            return;
+        }
+
         validationMessage = string.Empty;
         successMessage = string.Empty;
 
         if (!ValidateRequest())
         {
+            await InvokeAsync(StateHasChanged);
+            return;
+        }
+
+        if (!TryBuildRequest(out var request))
+        {
+            await InvokeAsync(StateHasChanged);
             return;
         }
 
         isSaving = true;
+        await InvokeAsync(StateHasChanged);
 
-        await Task.Delay(400);
+        try
+        {
+            var created =
+                await AuthorizationService.CreateAuthorizationAsync(request);
 
-        isSaving = false;
+            if (created is null)
+            {
+                validationMessage =
+                    "The authorization could not be created.";
+                return;
+            }
 
-        /*
-         * UI-only implementation.
-         *
-         * The real AuthorizationApiService should replace this
-         * section when backend integration is enabled.
-         */
+            await SaveServiceLinesAsync(created.Id);
+            await SaveInternalNoteAsync(created.Id);
+            await AuthorizationService.SubmitAsync(created.Id);
 
-        var authorizationId = Guid.NewGuid();
-
-        Navigation.NavigateTo(
-            $"/authorizations/{authorizationId}");
+            Navigation.NavigateTo($"/authorizations/{created.Id}");
+        }
+        catch (Exception ex)
+        {
+            validationMessage = $"Unable to submit authorization: {ex.Message}";
+        }
+        finally
+        {
+            isSaving = false;
+        }
     }
 
+    private async Task SaveServiceLinesAsync(Guid authorizationId)
+    {
+        foreach (var service in model.ServiceLines)
+        {
+            if (string.IsNullOrWhiteSpace(service.CptHcpcsCode))
+            {
+                continue;
+            }
+
+            await AuthorizationService.AddServiceLineAsync(
+                authorizationId,
+                new AddAuthorizationServiceLineRequest(
+                    CptHcpcsCode: service.CptHcpcsCode.Trim(),
+                    UnitsRequested: service.RequestedUnits,
+                    DiagnosisCode: string.IsNullOrWhiteSpace(service.Icd10Code)
+                        ? null
+                        : service.Icd10Code.Trim()));
+        }
+    }
+
+    private async Task SaveInternalNoteAsync(Guid authorizationId)
+    {
+        if (string.IsNullOrWhiteSpace(model.Notes))
+        {
+            return;
+        }
+
+        await AuthorizationService.AddNoteAsync(
+            authorizationId,
+            new AddAuthorizationNoteRequest(
+                NoteType: "INTERNAL",
+                NoteText: model.Notes.Trim()));
+    }
+
+    private bool TryBuildRequest(out CreateAuthorizationRequest request)
+    {
+        request = default!;
+        if (string.IsNullOrWhiteSpace(model.AuthorizationType))
+        {
+            validationMessage =
+                "Please select an authorization type before saving the draft.";
+
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(model.Priority))
+        {
+            model.Priority = "Routine";
+        }
+        if (!Guid.TryParse(model.PatientId, out var patientId))
+        {
+            validationMessage = "Please select a valid patient.";
+            return false;
+        }
+
+        if (!Guid.TryParse(model.InsuranceId, out var insuranceId))
+        {
+            validationMessage = "Please select valid patient insurance coverage.";
+            return false;
+        }
+
+        if (!Guid.TryParse(model.PayerId, out var payerId))
+        {
+            validationMessage = "Please select a valid payer.";
+            return false;
+        }
+
+        if (!Guid.TryParse(model.RequestingProviderId, out var providerId))
+        {
+            validationMessage = "Please select a valid requesting provider.";
+            return false;
+        }
+
+        var selectedInsurance = availableInsurances
+            .FirstOrDefault(x =>
+                x.Id == insuranceId &&
+                x.PatientId == patientId &&
+                x.PayerId == payerId &&
+                x.IsActive);
+
+        if (selectedInsurance is null)
+        {
+            validationMessage =
+                "The selected insurance coverage does not belong to this patient or is inactive.";
+            return false;
+        }
+
+        if (!providers.Any(x =>
+                x.Id == providerId &&
+                string.Equals(
+                    x.Status,
+                    "Active",
+                    StringComparison.OrdinalIgnoreCase)))
+        {
+            validationMessage = "Select an active requesting provider.";
+            return false;
+        }
+
+        request = new CreateAuthorizationRequest(
+            PatientId: patientId,
+            PatientInsuranceId: insuranceId,
+            PayerId: payerId,
+            ProviderId: providerId,
+            AuthorizationNumber:
+                $"AUTH-{DateTime.UtcNow:yyyyMMddHHmmss}-{Guid.NewGuid():N}"[..30],
+            RequestedFrom: model.ServiceStartDate,
+            RequestedTo: model.ServiceEndDate,
+            RequestType: model.AuthorizationType,
+            Priority: model.Priority.ToUpperInvariant(),
+            PlaceOfService: model.PlaceOfService,
+            ClinicalSummary:
+                string.IsNullOrWhiteSpace(model.ClinicalSummary)
+                    ? model.MedicalNecessity
+                    : model.ClinicalSummary);
+
+        return true;
+    }
 
     private bool ValidateRequest()
     {
         if (string.IsNullOrWhiteSpace(model.PatientId))
         {
-            validationMessage =
-                "Please select a patient.";
-
+            validationMessage = "Please select a patient.";
             return false;
         }
 
         if (string.IsNullOrWhiteSpace(model.InsuranceId))
         {
-            validationMessage =
-                "Please select an insurance plan.";
-
+            validationMessage = "Please select patient insurance coverage.";
             return false;
         }
 
         if (string.IsNullOrWhiteSpace(model.PayerId))
         {
-            validationMessage =
-                "Please select a payer.";
-
+            validationMessage = "Please select a payer.";
             return false;
         }
 
         if (string.IsNullOrWhiteSpace(model.AuthorizationType))
         {
-            validationMessage =
-                "Please select an authorization type.";
-
+            validationMessage = "Please select an authorization type.";
             return false;
         }
 
         if (string.IsNullOrWhiteSpace(model.RequestingProviderId))
         {
-            validationMessage =
-                "Please select the requesting provider.";
-
+            validationMessage = "Please select the requesting provider.";
             return false;
         }
 
         if (model.ServiceStartDate == default)
         {
-            validationMessage =
-                "Please select the service start date.";
-
+            validationMessage = "Please select the service start date.";
             return false;
         }
 
         if (model.ServiceEndDate == default)
         {
-            validationMessage =
-                "Please select the service end date.";
-
+            validationMessage = "Please select the service end date.";
             return false;
         }
 
@@ -1388,50 +1096,40 @@
         {
             validationMessage =
                 "The service end date cannot be earlier than the service start date.";
-
             return false;
         }
 
         if (model.ServiceLines.Count == 0)
         {
-            validationMessage =
-                "Please add at least one requested service.";
-
+            validationMessage = "Please add at least one requested service.";
             return false;
         }
 
-        if (model.ServiceLines.Any(
-                x => string.IsNullOrWhiteSpace(x.CptHcpcsCode)))
+        if (model.ServiceLines.Any(x =>
+                string.IsNullOrWhiteSpace(x.CptHcpcsCode)))
         {
             validationMessage =
                 "Each requested service must have a CPT/HCPCS code.";
-
             return false;
         }
 
-        if (model.ServiceLines.Any(
-                x => string.IsNullOrWhiteSpace(x.Icd10Code)))
+        if (model.ServiceLines.Any(x =>
+                string.IsNullOrWhiteSpace(x.Icd10Code)))
         {
             validationMessage =
                 "Each requested service must have an ICD-10 code.";
-
             return false;
         }
 
-        if (model.ServiceLines.Any(
-                x => x.RequestedUnits <= 0))
+        if (model.ServiceLines.Any(x => x.RequestedUnits <= 0))
         {
-            validationMessage =
-                "Requested units must be greater than zero.";
-
+            validationMessage = "Requested units must be greater than zero.";
             return false;
         }
 
         if (string.IsNullOrWhiteSpace(model.ClinicalSummary))
         {
-            validationMessage =
-                "Please provide a clinical summary.";
-
+            validationMessage = "Please provide a clinical summary.";
             return false;
         }
 
@@ -1442,39 +1140,22 @@
         {
             validationMessage =
                 "Please complete all submission checklist items before submitting the authorization.";
-
             return false;
         }
 
         return true;
     }
 
-
     private void SelectDocuments()
     {
-        /*
-         * File upload integration will be connected to the
-         * document/storage service later.
-         *
-         * This sample keeps the UI functional without requiring
-         * a JavaScript or backend dependency.
-         */
-
-        documents.Add(
-            new AuthorizationDocumentModel
-            {
-                Id = Guid.NewGuid(),
-                FileName = "Clinical_Supporting_Document.pdf",
-                FileSize = "1.8 MB"
-            });
+        validationMessage =
+            "Document upload is not connected yet. No document has been uploaded or attached.";
     }
-
 
     private void Cancel()
     {
         Navigation.NavigateTo("/authorizations");
     }
-
 
     private string GetFieldClass(string value)
     {
@@ -1483,68 +1164,44 @@
             : string.Empty;
     }
 
-
     private sealed class AuthorizationRequestModel
     {
         public string PatientId { get; set; } = string.Empty;
-
         public string InsuranceId { get; set; } = string.Empty;
-
         public string PayerId { get; set; } = string.Empty;
-
         public string AuthorizationType { get; set; } = string.Empty;
-
         public string Priority { get; set; } = "Routine";
-
         public string PlaceOfService { get; set; } = string.Empty;
-
         public string RequestingProviderId { get; set; } = string.Empty;
-
         public string RenderingProviderId { get; set; } = string.Empty;
-
         public string FacilityId { get; set; } = string.Empty;
 
-        public DateTime ServiceStartDate { get; set; }
-            = DateTime.Today;
-
-        public DateTime ServiceEndDate { get; set; }
-            = DateTime.Today.AddDays(7);
+        public DateTime ServiceStartDate { get; set; } = DateTime.Today;
+        public DateTime ServiceEndDate { get; set; } = DateTime.Today.AddDays(7);
 
         public string ClinicalSummary { get; set; } = string.Empty;
-
         public string MedicalNecessity { get; set; } = string.Empty;
-
         public string Notes { get; set; } = string.Empty;
 
-        public List<AuthorizationServiceLineModel> ServiceLines { get; set; }
-            = [];
+        public List<AuthorizationServiceLineModel> ServiceLines { get; set; } = [];
     }
-
 
     private sealed class AuthorizationServiceLineModel
     {
         public Guid Id { get; set; }
-
         public string CptHcpcsCode { get; set; } = string.Empty;
-
         public string ProcedureDescription { get; set; } = string.Empty;
-
         public string Icd10Code { get; set; } = string.Empty;
-
         public int RequestedUnits { get; set; } = 1;
-
         public DateTime ServiceStartDate { get; set; }
-
         public DateTime ServiceEndDate { get; set; }
     }
-
 
     private sealed class AuthorizationDocumentModel
     {
         public Guid Id { get; set; }
-
         public string FileName { get; set; } = string.Empty;
-
         public string FileSize { get; set; } = string.Empty;
     }
 }
+

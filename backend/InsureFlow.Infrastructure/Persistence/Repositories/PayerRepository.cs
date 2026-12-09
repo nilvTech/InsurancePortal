@@ -6,7 +6,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace InsureFlow.Infrastructure.Persistence.Repositories;
 
-public sealed class PayerRepository : IPayerRepository
+public sealed class PayerRepository :
+    IPayerRepository,
+    IPayerLookupRepository
 {
     private readonly InsureFlowDbContext _dbContext;
 

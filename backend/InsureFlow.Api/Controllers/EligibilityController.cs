@@ -233,6 +233,63 @@ public sealed class EligibilityController(
 
         return Ok(result);
     }
+
+
+    [HttpPost("requests/{id:long}/retry")]
+    [ProducesResponseType(
+    typeof(EligibilityRequestDto),
+    StatusCodes.Status200OK)]
+    public async Task<ActionResult<EligibilityRequestDto>> Retry(
+    long id,
+    CancellationToken cancellationToken)
+    {
+        var result = await _eligibilityService.RetryAsync(
+            id,
+            cancellationToken);
+
+        return Ok(result);
+    }
+
+    [HttpGet("failures")]
+    [ProducesResponseType(
+        typeof(EligibilityListResponse),
+        StatusCodes.Status200OK)]
+    public async Task<ActionResult<EligibilityListResponse>> GetFailures(
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        if (pageNumber < 1 || pageSize < 1 || pageSize > 100)
+            return BadRequest("Invalid pagination values.");
+
+        var result = await _eligibilityService.GetFailuresAsync(
+            pageNumber,
+            pageSize,
+            cancellationToken);
+
+        return Ok(result);
+    }
+
+    [HttpGet("history")]
+    [ProducesResponseType(
+        typeof(IReadOnlyList<EligibilityHistoryDto>),
+        StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<EligibilityHistoryDto>>>
+        GetAllHistory(
+            [FromQuery] int pageNumber = 1,
+            [FromQuery] int pageSize = 20,
+            CancellationToken cancellationToken = default)
+    {
+        if (pageNumber < 1 || pageSize < 1 || pageSize > 100)
+            return BadRequest("Invalid pagination values.");
+
+        var result = await _eligibilityService.GetAllHistoryAsync(
+            pageNumber,
+            pageSize,
+            cancellationToken);
+
+        return Ok(result);
+    }
 }
 
 /// <summary>
