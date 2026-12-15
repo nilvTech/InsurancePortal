@@ -136,6 +136,24 @@ public sealed class ClaimsController : ControllerBase
         return Ok(claim);
     }
 
+    // POST /api/v1/claims/{id}/reject
+    [HttpPost("{id:guid}/reject")]
+    [ProducesResponseType(typeof(ClaimDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ClaimDto>> RejectClaim(
+        Guid id,
+        [FromBody] RejectClaimRequest request,
+        CancellationToken cancellationToken)
+    {
+        var claim = await _claimService.RejectAsync(
+            id,
+            request,
+            cancellationToken);
+
+        return Ok(claim);
+    }
+
     // GET /api/v1/claims/{id}/rejections
     [HttpGet("{id:guid}/rejections")]
     [ProducesResponseType(typeof(IReadOnlyList<ClaimRejectionDto>), StatusCodes.Status200OK)]

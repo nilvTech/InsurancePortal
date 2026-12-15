@@ -48,6 +48,11 @@ public interface IClaimService
         Guid id,
         CancellationToken cancellationToken = default);
 
+    Task<ClaimDto> RejectAsync(
+        Guid id,
+        RejectClaimRequest request,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<ClaimRejectionDto>?> GetRejectionsAsync(
         Guid id,
         CancellationToken cancellationToken = default);

@@ -1,4 +1,14 @@
+
 @page "/claims"
+
+@using System.Globalization
+@using insureflow_portal.Models.Claims
+@using insureflow_portal.Models.Dashboard
+@using insureflow_portal.Services.Claims
+@using insureflow_portal.Services.Dashboard
+
+@inject IClaimApiService ClaimService
+@inject IDashboardApiService DashboardService
 
 <div class="claims-page">
 
@@ -15,269 +25,317 @@
         </div>
     </div>
 
-    <div class="summary-grid">
-
-        <div class="summary-card">
-            <div class="summary-icon">CL</div>
-            <div>
-                <span>Total Claims</span>
-                <strong>1,248</strong>
-                <small>Current billing period</small>
-            </div>
+    @if (_isLoading)
+    {
+        <div class="dashboard-message">Loading claims dashboard...</div>
+    }
+    else if (!string.IsNullOrWhiteSpace(_errorMessage))
+    {
+        <div class="dashboard-error">
+            <span>@_errorMessage</span>
+            <button type="button" @onclick="LoadDashboardAsync">Retry</button>
         </div>
+    }
+    else
+    {
+        <div class="summary-grid">
 
-        <div class="summary-card">
-            <div class="summary-icon">DR</div>
-            <div>
-                <span>Draft Claims</span>
-                <strong>86</strong>
-                <small>Require completion</small>
-            </div>
-        </div>
-
-        <div class="summary-card">
-            <div class="summary-icon">SB</div>
-            <div>
-                <span>Submitted</span>
-                <strong>342</strong>
-                <small>Awaiting payer response</small>
-            </div>
-        </div>
-
-        <div class="summary-card warning">
-            <div class="summary-icon warning">RJ</div>
-            <div>
-                <span>Rejected</span>
-                <strong>24</strong>
-                <small>Require attention</small>
-            </div>
-        </div>
-
-    </div>
-
-    <div class="quick-actions">
-
-        <a href="/claims/create">
-            <span>+</span>
-            <div>
-                <strong>Create Claim</strong>
-                <small>Create a new claim</small>
-            </div>
-        </a>
-
-        <a href="/claims/validation">
-            <span>✓</span>
-            <div>
-                <strong>Validate Claims</strong>
-                <small>Review claim errors</small>
-            </div>
-        </a>
-
-        <a href="/claims/submission">
-            <span>↑</span>
-            <div>
-                <strong>Submit Claims</strong>
-                <small>Submission queue</small>
-            </div>
-        </a>
-
-        <a href="/claims/rejections">
-            <span>!</span>
-            <div>
-                <strong>Rejections</strong>
-                <small>Resolve rejected claims</small>
-            </div>
-        </a>
-
-        <a href="/claims/history">
-            <span>↔</span>
-            <div>
-                <strong>Claim History</strong>
-                <small>View claim activity</small>
-            </div>
-        </a>
-
-    </div>
-
-    <div class="content-grid">
-
-        <section class="table-card">
-
-            <div class="table-header">
+            <div class="summary-card">
+                <div class="summary-icon">CL</div>
                 <div>
-                    <h2>Recent Claims</h2>
-                    <p>Latest claims requiring attention</p>
+                    <span>Total Claims</span>
+                    <strong>@_totalClaims.ToString("N0")</strong>
+                    <small>Current tenant claim records</small>
                 </div>
-
-                <a href="/claims/list">View All</a>
             </div>
 
-            <div class="table-wrapper">
-
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Claim</th>
-                            <th>Patient</th>
-                            <th>Payer</th>
-                            <th>DOS</th>
-                            <th>Amount</th>
-                            <th>Status</th>
-                            <th>Action</th>
-                        </tr>
-                    </thead>
-
-                    <tbody>
-
-                        <tr>
-                            <td>
-                                <strong>CLM-2026-001248</strong>
-                                <small>Professional</small>
-                            </td>
-
-                            <td>
-                                <strong>Robert Johnson</strong>
-                                <small>MRN-10245</small>
-                            </td>
-
-                            <td>
-                                <strong>Blue Cross Blue Shield</strong>
-                                <small>BCBS</small>
-                            </td>
-
-                            <td>09/03/2026</td>
-
-                            <td>$1,250.00</td>
-
-                            <td>
-                                <span class="status submitted">Submitted</span>
-                            </td>
-
-                            <td>
-                                <a href="/claims/details">View</a>
-                            </td>
-                        </tr>
-
-                        <tr>
-                            <td>
-                                <strong>CLM-2026-001247</strong>
-                                <small>Professional</small>
-                            </td>
-
-                            <td>
-                                <strong>Sarah Williams</strong>
-                                <small>MRN-10246</small>
-                            </td>
-
-                            <td>
-                                <strong>Aetna</strong>
-                                <small>AETNA</small>
-                            </td>
-
-                            <td>09/02/2026</td>
-
-                            <td>$860.00</td>
-
-                            <td>
-                                <span class="status pending">Pending</span>
-                            </td>
-
-                            <td>
-                                <a href="/claims/details">View</a>
-                            </td>
-                        </tr>
-
-                        <tr>
-                            <td>
-                                <strong>CLM-2026-001246</strong>
-                                <small>Professional</small>
-                            </td>
-
-                            <td>
-                                <strong>Michael Brown</strong>
-                                <small>MRN-10247</small>
-                            </td>
-
-                            <td>
-                                <strong>UnitedHealthcare</strong>
-                                <small>UHC</small>
-                            </td>
-
-                            <td>09/01/2026</td>
-
-                            <td>$2,450.00</td>
-
-                            <td>
-                                <span class="status rejected">Rejected</span>
-                            </td>
-
-                            <td>
-                                <a href="/claims/rejection">Review</a>
-                            </td>
-                        </tr>
-
-                    </tbody>
-                </table>
-
-            </div>
-
-        </section>
-
-        <section class="side-card">
-
-            <div class="card-header">
+            <div class="summary-card">
+                <div class="summary-icon">DR</div>
                 <div>
-                    <h2>Claim Pipeline</h2>
-                    <p>Current claim workflow</p>
+                    <span>Draft Claims</span>
+                    <strong>@GetStatusCount("DRAFT").ToString("N0")</strong>
+                    <small>Require completion</small>
                 </div>
             </div>
 
-            <div class="pipeline">
-
-                <div class="pipeline-item">
-                    <span>1</span>
-                    <div>
-                        <strong>Draft</strong>
-                        <small>86 claims</small>
-                    </div>
+            <div class="summary-card">
+                <div class="summary-icon">SB</div>
+                <div>
+                    <span>Submitted</span>
+                    <strong>@GetStatusCount("SUBMITTED").ToString("N0")</strong>
+                    <small>Awaiting payer response</small>
                 </div>
-
-                <div class="pipeline-item">
-                    <span>2</span>
-                    <div>
-                        <strong>Validated</strong>
-                        <small>118 claims</small>
-                    </div>
-                </div>
-
-                <div class="pipeline-item">
-                    <span>3</span>
-                    <div>
-                        <strong>Submitted</strong>
-                        <small>342 claims</small>
-                    </div>
-                </div>
-
-                <div class="pipeline-item">
-                    <span>4</span>
-                    <div>
-                        <strong>Accepted</strong>
-                        <small>521 claims</small>
-                    </div>
-                </div>
-
-                <div class="pipeline-item">
-                    <span>5</span>
-                    <div>
-                        <strong>Rejected</strong>
-                        <small>24 claims</small>
-                    </div>
-                </div>
-
             </div>
 
-        </section>
+            <div class="summary-card warning">
+                <div class="summary-icon warning">RJ</div>
+                <div>
+                    <span>Rejected</span>
+                    <strong>@GetStatusCount("REJECTED").ToString("N0")</strong>
+                    <small>Require attention</small>
+                </div>
+            </div>
 
+        </div>
+
+        <div class="quick-actions">
+
+            <a href="/claims/create">
+                <span>+</span>
+                <div>
+                    <strong>Create Claim</strong>
+                    <small>Create a new claim</small>
+                </div>
+            </a>
+
+            <a href="/claims/validation">
+                <span>✓</span>
+                <div>
+                    <strong>Validate Claims</strong>
+                    <small>Review claim errors</small>
+                </div>
+            </a>
+
+            <a href="/claims/submission">
+                <span>↑</span>
+                <div>
+                    <strong>Submit Claims</strong>
+                    <small>Submission queue</small>
+                </div>
+            </a>
+
+            <a href="/claims/rejection">
+                <span>!</span>
+                <div>
+                    <strong>Rejections</strong>
+                    <small>Resolve rejected claims</small>
+                </div>
+            </a>
+
+            <a href="/claims/history">
+                <span>↔</span>
+                <div>
+                    <strong>Claim History</strong>
+                    <small>View claim activity</small>
+                </div>
+            </a>
+
+        </div>
+
+        <div class="content-grid">
+
+            <section class="table-card">
+
+                <div class="table-header">
+                    <div>
+                        <h2>Recent Claims</h2>
+                        <p>Latest claims requiring attention</p>
+                    </div>
+
+                    <a href="/claims/list">View All</a>
+                </div>
+
+                <div class="table-wrapper">
+
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Claim</th>
+                                <th>Patient ID</th>
+                                <th>Payer ID</th>
+                                <th>DOS</th>
+                                <th>Amount</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            @if (_recentClaims.Count == 0)
+                            {
+                                <tr>
+                                    <td colspan="7" class="empty-state">
+                                        No claims found.
+                                    </td>
+                                </tr>
+                            }
+                            else
+                            {
+                                @foreach (var claim in _recentClaims)
+                                {
+                                    <tr @key="claim.Id">
+                                        <td>
+                                            <strong>@claim.ClaimNumber</strong>
+                                            <small>@claim.ClaimType</small>
+                                        </td>
+
+                                        <td>
+                                            <strong>@claim.PatientId.ToString("D")[..8]</strong>
+                                        </td>
+
+                                        <td>
+                                            <strong>@claim.PayerId.ToString("D")[..8]</strong>
+                                        </td>
+
+                                        <td>@claim.ServiceFrom.ToString("MM/dd/yyyy")</td>
+
+                                        <td>@FormatUsd(claim.TotalChargeAmount)</td>
+
+                                        <td>
+                                            <span class="@GetStatusClass(claim.Status)">
+                                                @FormatStatus(claim.Status)
+                                            </span>
+                                        </td>
+
+                                        <td>
+                                            <a href="@($"/claims/details?id={claim.Id}")">View</a>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+
+                </div>
+
+            </section>
+
+            <section class="side-card">
+
+                <div class="card-header">
+                    <div>
+                        <h2>Claim Pipeline</h2>
+                        <p>Current claim workflow</p>
+                    </div>
+                </div>
+
+                <div class="pipeline">
+
+                    @foreach (var status in _statusBreakdown.OrderBy(x => GetPipelineOrder(x.Status)))
+                    {
+                        <div class="pipeline-item" @key="status.Status">
+    <span>@status.Count</span>
+    <div>
+        <strong>@FormatStatus(status.Status)</strong>
+        <small>@status.Count claims</small>
     </div>
+</div>
+                    }
+
+                    @if (_statusBreakdown.Count == 0)
+                    {
+                        <div class="empty-state">No claim status data available.</div>
+                    }
+
+                </div>
+
+            </section>
+
+        </div>
+    }
 
 </div>
+
+@code {
+    private bool _isLoading = true;
+    private string? _errorMessage;
+
+    private int _totalClaims;
+    private List<DashboardStatusCountDto> _statusBreakdown = [];
+    private List<ClaimDto> _recentClaims = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDashboardAsync();
+    }
+
+    private async Task LoadDashboardAsync()
+    {
+        _isLoading = true;
+        _errorMessage = null;
+
+        try
+        {
+            var dashboardTask = DashboardService.GetClaimsAsync();
+            var claimsTask = ClaimService.GetClaimsAsync(
+                page: 1,
+                pageSize: 5);
+
+            await Task.WhenAll(dashboardTask, claimsTask);
+
+            var dashboard = await dashboardTask;
+            var claims = await claimsTask;
+
+            _totalClaims = dashboard?.Total ?? claims?.Count ?? 0;
+
+            _statusBreakdown = dashboard?.StatusBreakdown?
+                .Where(x => x is not null)
+                .ToList() ?? [];
+
+            _recentClaims = claims?.Value?
+                .OrderByDescending(x => x.CreatedAtUtc)
+                .Take(5)
+                .ToList() ?? [];
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Unable to load the Claims Dashboard: {ex.Message}";
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private int GetStatusCount(string status)
+    {
+        return _statusBreakdown
+            .FirstOrDefault(x =>
+                string.Equals(x.Status, status, StringComparison.OrdinalIgnoreCase))
+            ?.Count ?? 0;
+    }
+
+    private static string FormatUsd(decimal amount)
+    {
+        return amount.ToString("C2", CultureInfo.GetCultureInfo("en-US"));
+    }
+
+    private static string FormatStatus(string? status)
+    {
+        if (string.IsNullOrWhiteSpace(status))
+            return "Unknown";
+
+        return CultureInfo.GetCultureInfo("en-US").TextInfo.ToTitleCase(
+            status.Replace('_', ' ').ToLowerInvariant());
+    }
+
+    private static string GetStatusClass(string? status)
+    {
+        var normalized = status?.ToUpperInvariant();
+
+        return normalized switch
+        {
+            "SUBMITTED" => "status submitted",
+            "PENDING" => "status pending",
+            "REJECTED" or "DENIED" => "status rejected",
+            "PAID" => "status paid",
+            "DRAFT" => "status draft",
+            _ => "status pending"
+        };
+    }
+
+    private static int GetPipelineOrder(string? status)
+    {
+        return status?.ToUpperInvariant() switch
+        {
+            "DRAFT" => 1,
+            "READY_TO_SUBMIT" or "VALIDATED" => 2,
+            "SUBMITTED" => 3,
+            "ACCEPTED" => 4,
+            "REJECTED" => 5,
+            "DENIED" => 6,
+            "PAID" => 7,
+            _ => 99
+        };
+    }
+}

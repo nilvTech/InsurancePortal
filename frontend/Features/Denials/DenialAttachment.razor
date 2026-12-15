@@ -1,4 +1,8 @@
 @page "/denials/attachments"
+@using insureflow_portal.Models.Denials
+@using insureflow_portal.Services.Denials
+@using System.Globalization
+@inject IDenialApiService DenialService
 
 <div class="denial-page">
 
@@ -6,14 +10,99 @@
         <div>
             <div class="eyebrow">DENIAL DOCUMENTATION</div>
             <h1>Denial Attachments</h1>
-            <p>Manage clinical records, payer correspondence, and supporting documents.</p>
+            <p>Manage document metadata associated with denial cases.</p>
         </div>
 
         <div class="header-actions">
             <a href="/denials" class="secondary-button">← Denials</a>
-            <button class="primary-button">+ Upload Document</button>
+            <button type="button" class="primary-button"
+                    @onclick="ToggleAddForm">
+                @(ShowAddForm ? "Close Form" : "+ Add Document Record")
+            </button>
         </div>
     </div>
+
+    @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+    {
+        <div class="attachment-alert error">@ErrorMessage</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(SuccessMessage))
+    {
+        <div class="attachment-alert success">@SuccessMessage</div>
+    }
+
+    <div class="metadata-notice">
+        <strong>Metadata only:</strong>
+        This API records a filename, content type, file size and storage reference.
+        It does not upload, store, preview or download the actual file.
+    </div>
+
+    @if (ShowAddForm)
+    {
+        <div class="attachment-form-card">
+            <div class="table-header">
+                <div>
+                    <h2>Add Attachment Record</h2>
+                    <p>Register metadata for a document already stored in your storage system.</p>
+                </div>
+            </div>
+
+            <div class="attachment-form-grid">
+
+                <div class="attachment-form-group">
+                    <label>Denial <span>*</span></label>
+                    <select @bind="SelectedDenialIdText">
+                        <option value="">Select denial</option>
+                        @foreach (var denial in Denials)
+                        {
+                            <option value="@denial.ExternalId">
+                                @denial.DenialNumber — @denial.DenialCode
+                            </option>
+                        }
+                    </select>
+                </div>
+
+                <div class="attachment-form-group">
+                    <label>File Name <span>*</span></label>
+                    <input @bind="FileName"
+                           placeholder="Example: clinical-record.pdf" />
+                </div>
+
+                <div class="attachment-form-group">
+                    <label>Content Type <span>*</span></label>
+                    <input @bind="ContentType"
+                           placeholder="Example: application/pdf" />
+                </div>
+
+                <div class="attachment-form-group">
+                    <label>File Size (Bytes) <span>*</span></label>
+                    <input type="number" min="1"
+                           @bind="FileSizeBytes" />
+                </div>
+
+                <div class="attachment-form-group full-width">
+                    <label>Storage Reference <span>*</span></label>
+                    <input @bind="StorageReference"
+                           placeholder="Enter the existing storage key or reference" />
+                </div>
+
+            </div>
+
+            <div class="attachment-form-actions">
+                <button type="button" class="secondary-button"
+                        @onclick="ResetForm">
+                    Cancel
+                </button>
+
+                <button type="button" class="primary-button"
+                        disabled="@IsSaving"
+                        @onclick="AddAttachmentAsync">
+                    @(IsSaving ? "Saving..." : "Save Attachment Record")
+                </button>
+            </div>
+        </div>
+    }
 
     <div class="summary-grid">
 
@@ -21,56 +110,55 @@
             <div class="summary-icon">DC</div>
             <div>
                 <span>Total Documents</span>
-                <strong>184</strong>
-                <small>Linked denial documents</small>
+                <strong>@Rows.Count</strong>
+                <small>Attachment records loaded</small>
             </div>
         </div>
 
         <div class="summary-card">
-            <div class="summary-icon">CD</div>
+            <div class="summary-icon">DN</div>
             <div>
-                <span>Clinical</span>
-                <strong>92</strong>
-                <small>Clinical documentation</small>
+                <span>Denials With Documents</span>
+                <strong>@DenialsWithAttachments</strong>
+                <small>Distinct denial cases</small>
             </div>
         </div>
 
         <div class="summary-card">
-            <div class="summary-icon">PC</div>
+            <div class="summary-icon">SZ</div>
             <div>
-                <span>Payer Correspondence</span>
-                <strong>51</strong>
-                <small>Payer documents</small>
+                <span>Total Recorded Size</span>
+                <strong>@FormatSize(TotalFileSize)</strong>
+                <small>Based on attachment metadata</small>
             </div>
         </div>
 
         <div class="summary-card">
-            <div class="summary-icon warning">MI</div>
+            <div class="summary-icon">CT</div>
             <div>
-                <span>Missing</span>
-                <strong>11</strong>
-                <small>Required documents</small>
+                <span>Content Types</span>
+                <strong>@ContentTypeCount</strong>
+                <small>Distinct recorded formats</small>
             </div>
         </div>
 
     </div>
 
     <div class="toolbar">
-
         <div class="search-box">
             <span>⌕</span>
-            <input placeholder="Search document or denial..." />
+            <input @bind="SearchText"
+                   @bind:event="oninput"
+                   placeholder="Search filename, denial or claim ID..." />
         </div>
 
-        <select>
-            <option>All Document Types</option>
-            <option>Clinical Note</option>
-            <option>Medical Record</option>
-            <option>Payer Letter</option>
-            <option>Remittance</option>
-            <option>Appeal Letter</option>
+        <select @bind="SelectedContentType">
+            <option value="">All Content Types</option>
+            @foreach (var contentType in AvailableContentTypes)
+            {
+                <option value="@contentType">@contentType</option>
+            }
         </select>
-
     </div>
 
     <div class="table-card">
@@ -78,72 +166,331 @@
         <div class="table-header">
             <div>
                 <h2>Document Repository</h2>
-                <p>Files associated with denial cases.</p>
+                <p>
+                    @FilteredRows.Count attachment records
+                    @if (Denials.Count > 0)
+                    {
+                        <span> · First @Denials.Count denial records checked</span>
+                    }
+                </p>
             </div>
         </div>
 
-        <div class="table-wrapper">
+        @if (IsLoading)
+        {
+            <div class="attachment-empty-state">
+                Loading denial attachments...
+            </div>
+        }
+        else if (FilteredRows.Count == 0)
+        {
+            <div class="attachment-empty-state">
+                <strong>No attachment records found.</strong>
+                <p>
+                    There are no matching records for the selected search
+                    and content type filters.
+                </p>
+            </div>
+        }
+        else
+        {
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Document</th>
+                            <th>Denial Number</th>
+                            <th>Claim ID</th>
+                            <th>Content Type</th>
+                            <th>Uploaded By</th>
+                            <th>Date Recorded</th>
+                            <th>Size</th>
+                            <th>Storage Reference</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
 
-            <table>
+                    <tbody>
+                        @foreach (var row in FilteredRows)
+                        {
+                            <tr @key="row.Attachment.ExternalId">
+                                <td>
+                                    <strong>@row.Attachment.FileName</strong>
+                                </td>
+                                <td>@row.Denial.DenialNumber</td>
+                                <td class="id-cell">@row.Denial.ClaimExternalId</td>
+                                <td>
+                                    <span class="content-type">
+                                        @row.Attachment.ContentType
+                                    </span>
+                                </td>
+                                <td>
+                                    @(row.Attachment.UploadedByUserId?.ToString()
+                                        ?? "Not recorded")
+                                </td>
+                                <td>
+                                    @row.Attachment.UploadedAtUtc.ToLocalTime().ToString("dd MMM yyyy")
+                                </td>
+                                <td>@FormatSize(row.Attachment.FileSizeBytes)</td>
+                                <td class="storage-cell">
+                                    @row.Attachment.StorageReference
+                                </td>
+                                <td class="actions">
+                                    <button type="button"
+                                            disabled="@IsSaving"
+                                            @onclick="() => DeleteAttachmentAsync(row)">
+                                        Delete
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
 
-                <thead>
-                    <tr>
-                        <th>Document</th>
-                        <th>Denial</th>
-                        <th>Patient</th>
-                        <th>Type</th>
-                        <th>Uploaded By</th>
-                        <th>Date</th>
-                        <th>Size</th>
-                        <th>Status</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-
-                    <tr>
-                        <td><strong>Clinical_Notes_09062026.pdf</strong></td>
-                        <td>DEN-10045</td>
-                        <td>Robert Wilson</td>
-                        <td>Clinical Note</td>
-                        <td>Dr. Michael Brown</td>
-                        <td>09/06/2026</td>
-                        <td>2.4 MB</td>
-                        <td><span class="status available">Available</span></td>
-                        <td class="actions"><button>View</button><button>Download</button></td>
-                    </tr>
-
-                    <tr>
-                        <td><strong>UHC_Denial_Letter.pdf</strong></td>
-                        <td>DEN-10045</td>
-                        <td>Robert Wilson</td>
-                        <td>Payer Letter</td>
-                        <td>System</td>
-                        <td>09/05/2026</td>
-                        <td>840 KB</td>
-                        <td><span class="status available">Available</span></td>
-                        <td class="actions"><button>View</button><button>Download</button></td>
-                    </tr>
-
-                    <tr>
-                        <td><strong>Medical_Record.pdf</strong></td>
-                        <td>DEN-10047</td>
-                        <td>John Smith</td>
-                        <td>Medical Record</td>
-                        <td>Jane Adams</td>
-                        <td>09/04/2026</td>
-                        <td>4.1 MB</td>
-                        <td><span class="status missing">Missing Signature</span></td>
-                        <td class="actions"><button>Review</button></td>
-                    </tr>
-
-                </tbody>
-
-            </table>
-
-        </div>
-
+    <div class="attachment-footer-note">
+        Attachment records are retrieved through the denial-specific API.
+        File preview and download will require a separate secure storage integration.
     </div>
 
 </div>
+
+@code {
+    private List<DenialDto> Denials = [];
+    private List<AttachmentRow> Rows = [];
+
+    private bool IsLoading;
+    private bool IsSaving;
+    private bool ShowAddForm;
+
+    private string SearchText = string.Empty;
+    private string SelectedContentType = string.Empty;
+    private string SelectedDenialIdText = string.Empty;
+
+    private string FileName = string.Empty;
+    private string ContentType = "application/pdf";
+    private long FileSizeBytes;
+    private string StorageReference = string.Empty;
+
+    private string? ErrorMessage;
+    private string? SuccessMessage;
+
+    private int DenialsWithAttachments =>
+        Rows.Select(x => x.Denial.ExternalId).Distinct().Count();
+
+    private long TotalFileSize =>
+        Rows.Sum(x => x.Attachment.FileSizeBytes);
+
+    private int ContentTypeCount =>
+        Rows.Select(x => x.Attachment.ContentType)
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Count();
+
+    private List<string> AvailableContentTypes =>
+        Rows.Select(x => x.Attachment.ContentType)
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(x => x)
+            .ToList();
+
+    private List<AttachmentRow> FilteredRows =>
+        Rows.Where(row =>
+        {
+            var search = SearchText.Trim();
+
+            var matchesSearch =
+                string.IsNullOrWhiteSpace(search)
+                || row.Attachment.FileName.Contains(
+                    search, StringComparison.OrdinalIgnoreCase)
+                || row.Denial.DenialNumber.Contains(
+                    search, StringComparison.OrdinalIgnoreCase)
+                || row.Denial.ClaimExternalId.ToString().Contains(
+                    search, StringComparison.OrdinalIgnoreCase);
+
+            var matchesContentType =
+                string.IsNullOrWhiteSpace(SelectedContentType)
+                || string.Equals(
+                    row.Attachment.ContentType,
+                    SelectedContentType,
+                    StringComparison.OrdinalIgnoreCase);
+
+            return matchesSearch && matchesContentType;
+        }).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAttachmentsAsync();
+    }
+
+    private async Task LoadAttachmentsAsync()
+    {
+        IsLoading = true;
+        ErrorMessage = null;
+
+        try
+        {
+            Denials = await DenialService.GetDenialsAsync(
+                page: 1,
+                pageSize: 100) ?? [];
+
+            Rows.Clear();
+
+            foreach (var denial in Denials)
+            {
+                var attachments =
+                    await DenialService.GetAttachmentsAsync(denial.ExternalId);
+
+                if (attachments is null)
+                    continue;
+
+                Rows.AddRange(
+                    attachments.Select(attachment =>
+                        new AttachmentRow(denial, attachment)));
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Unable to load denial attachments: {ex.Message}";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private void ToggleAddForm()
+    {
+        ShowAddForm = !ShowAddForm;
+        ErrorMessage = null;
+        SuccessMessage = null;
+    }
+
+    private void ResetForm()
+    {
+        SelectedDenialIdText = string.Empty;
+        FileName = string.Empty;
+        ContentType = "application/pdf";
+        FileSizeBytes = 0;
+        StorageReference = string.Empty;
+        ShowAddForm = false;
+        ErrorMessage = null;
+    }
+
+    private async Task AddAttachmentAsync()
+    {
+        ErrorMessage = null;
+        SuccessMessage = null;
+
+        if (!Guid.TryParse(SelectedDenialIdText, out var denialId))
+        {
+            ErrorMessage = "Please select a valid denial.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(FileName))
+        {
+            ErrorMessage = "File name is required.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(ContentType))
+        {
+            ErrorMessage = "Content type is required.";
+            return;
+        }
+
+        if (FileSizeBytes <= 0)
+        {
+            ErrorMessage = "File size must be greater than zero.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(StorageReference))
+        {
+            ErrorMessage = "Storage reference is required.";
+            return;
+        }
+
+        IsSaving = true;
+
+        try
+        {
+            var request = new CreateDenialAttachmentRequest(
+                FileName.Trim(),
+                ContentType.Trim(),
+                FileSizeBytes,
+                StorageReference.Trim());
+
+            var created = await DenialService.AddAttachmentAsync(
+                denialId,
+                request);
+
+            if (created is null)
+            {
+                ErrorMessage = "The attachment record could not be created. Check that the selected denial exists.";
+                return;
+            }
+
+            SuccessMessage = "Attachment metadata record created successfully.";
+
+            ResetForm();
+            await LoadAttachmentsAsync();
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Unable to create attachment record: {ex.Message}";
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
+
+    private async Task DeleteAttachmentAsync(AttachmentRow row)
+    {
+        ErrorMessage = null;
+        SuccessMessage = null;
+        IsSaving = true;
+
+        try
+        {
+            await DenialService.DeleteAttachmentAsync(
+                row.Denial.ExternalId,
+                row.Attachment.ExternalId);
+
+            Rows.RemoveAll(x =>
+                x.Attachment.ExternalId == row.Attachment.ExternalId);
+
+            SuccessMessage = "Attachment metadata record deleted.";
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Unable to delete attachment record: {ex.Message}";
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
+
+    private static string FormatSize(long bytes)
+    {
+        if (bytes < 1024)
+            return $"{bytes} B";
+
+        if (bytes < 1024 * 1024)
+            return $"{bytes / 1024d:0.##} KB";
+
+        if (bytes < 1024L * 1024 * 1024)
+            return $"{bytes / (1024d * 1024):0.##} MB";
+
+        return $"{bytes / (1024d * 1024 * 1024):0.##} GB";
+    }
+
+    private sealed record AttachmentRow(
+        DenialDto Denial,
+        DenialAttachmentDto Attachment);
+}

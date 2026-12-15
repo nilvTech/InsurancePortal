@@ -334,3 +334,73 @@ td a {
         text-align: center;
     }
 }
+
+.dashboard-message,
+.empty-state {
+    padding: 24px;
+    text-align: center;
+    color: #718096;
+    font-size: 12px;
+}
+
+.dashboard-error {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    margin-bottom: 16px;
+    border: 1px solid #fed7d7;
+    border-radius: 8px;
+    background: #fff5f5;
+    color: #c53030;
+    font-size: 12px;
+}
+
+.dashboard-error button {
+    padding: 7px 12px;
+    border: 1px solid #c53030;
+    border-radius: 6px;
+    background: white;
+    color: #c53030;
+    cursor: pointer;
+    font-weight: 700;
+}
+
+.status.paid {
+    background: #e6f7ed;
+    color: #237a45;
+}
+
+.status.draft {
+    background: #edf2f7;
+    color: #4a5568;
+}
+
+.quick-actions a,
+.primary-button,
+.secondary-button,
+.table-header a,
+td a {
+    transition: all 0.18s ease;
+}
+
+.quick-actions a:hover {
+    border-color: #18978f;
+    background: #f4fbfa;
+    transform: translateY(-2px);
+}
+
+.primary-button:hover {
+    background: #137d77;
+}
+
+.secondary-button:hover {
+    border-color: #18978f;
+    color: #18978f;
+}
+
+td a:hover,
+.table-header a:hover {
+    text-decoration: underline;
+}

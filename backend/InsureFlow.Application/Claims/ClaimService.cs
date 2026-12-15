@@ -1,4 +1,5 @@
-
+﻿
+using System.Globalization;
 using InsureFlow.Application.Abstractions;
 using InsureFlow.Application.Persistence;
 using InsureFlow.Application.Tenants;
@@ -183,9 +184,9 @@ public sealed class ClaimService : IClaimService
             request.ServiceFrom,
             request.ServiceTo);
 
-        // Persist the parent first so the database claim ID is available.
         await _claimRepository.AddAsync(claim, cancellationToken);
         await _claimRepository.SaveChangesAsync(cancellationToken);
+
         await _claimRepository.AddHistoryAsync(
             new ClaimHistory(
                 tenantId,
@@ -195,6 +196,7 @@ public sealed class ClaimService : IClaimService
                 "Claim created.",
                 DateTime.UtcNow),
             cancellationToken);
+
         var lines = BuildLines(tenantId, claim.Id, request.Lines);
         claim.UpdateTotalChargeAmount(lines.Sum(x => x.ChargeAmount));
 
@@ -324,8 +326,8 @@ public sealed class ClaimService : IClaimService
         var validation = BuildValidation(claim, lines);
 
         if (claim.Status == "DRAFT" ||
-     claim.Status == "VALIDATION_FAILED" ||
-     claim.Status == "READY_TO_SUBMIT")
+            claim.Status == "VALIDATION_FAILED" ||
+            claim.Status == "READY_TO_SUBMIT")
         {
             var previousStatus = claim.Status;
 
@@ -385,56 +387,219 @@ public sealed class ClaimService : IClaimService
         var lines = await _claimRepository.GetLinesByClaimIdAsync(
             claim.Id, cancellationToken);
 
-        // Validation is recalculated from current data. No validation-history
-        // table or persisted validation snapshot exists in the supplied model.
         return BuildValidation(claim, lines);
     }
 
+    // Local database submission.
+    // This does not transmit the claim externally.
     public async Task<ClaimDto> SubmitAsync(
         Guid id,
         CancellationToken cancellationToken = default)
     {
-        RequireTenant();
+        var tenantId = RequireTenant();
 
         var claim = await FindClaimAsync(id, cancellationToken)
             ?? throw new KeyNotFoundException("Claim was not found.");
 
-        if (claim.Status != "READY_TO_SUBMIT")
+        if (!string.Equals(
+            claim.Status,
+            "READY_TO_SUBMIT",
+            StringComparison.OrdinalIgnoreCase))
+        {
             throw new InvalidOperationException(
-                "Validate the claim successfully before submitting it.");
+                "Validate the claim successfully before recording submission.");
+        }
 
-        // Never mark the claim as submitted without a real clearinghouse or
-        // payer integration and a confirmed submission result.
-        throw new NotSupportedException(
-            "Claim submission is not configured. Connect a payer or " +
-            "clearinghouse integration before submitting claims.");
+        var submittedAtUtc = DateTime.UtcNow;
+
+        var submissionReference =
+            $"IF-SUB-{submittedAtUtc:yyyyMMdd}-" +
+            $"{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
+
+        var previousStatus = claim.Status;
+
+        claim.RecordSubmission(
+            submissionReference,
+            submittedAtUtc);
+
+        var history = new ClaimHistory(
+            tenantId,
+            claim.Id,
+            previousStatus,
+            claim.Status,
+            $"Local submission record created. Reference: {submissionReference}. " +
+            "No external payer transmission performed.",
+            submittedAtUtc);
+
+        await _claimRepository.UpdateAsync(
+            claim,
+            cancellationToken);
+
+        await _claimRepository.AddHistoryAsync(
+            history,
+            cancellationToken);
+
+        await _claimRepository.SaveChangesAsync(
+            cancellationToken);
+
+        await AuditAsync(
+            tenantId,
+            "CLAIM_SUBMISSION_RECORDED",
+            claim.ExternalId,
+            cancellationToken,
+            "Local database submission record created. No external transmission performed.");
+
+        return await GetByIdAsync(id, cancellationToken)
+            ?? throw new InvalidOperationException(
+                "Submission was saved, but the claim could not be reloaded.");
     }
 
     public async Task<ClaimDto> ResubmitAsync(
         Guid id,
         CancellationToken cancellationToken = default)
     {
-        RequireTenant();
+        var tenantId = RequireTenant();
 
         var claim = await FindClaimAsync(id, cancellationToken)
             ?? throw new KeyNotFoundException("Claim was not found.");
 
-        if (claim.Status != "REJECTED")
+        if (!string.Equals(
+            claim.Status,
+            "REJECTED",
+            StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException(
                 "Only rejected claims can be resubmitted.");
         }
 
-        // Do not mark the claim as resubmitted or submitted until a real
-        // payer/clearinghouse integration confirms the submission.
-        throw new NotSupportedException(
-            "Claim resubmission is not configured. Connect a payer or " +
-            "clearinghouse integration before resubmitting claims.");
+        var resubmittedAtUtc = DateTime.UtcNow;
+
+        var submissionReference =
+            $"IF-RESUB-{resubmittedAtUtc:yyyyMMdd}-" +
+            $"{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
+
+        var previousStatus = claim.Status;
+
+        // Records the new submission attempt locally.
+        // No external payer transmission is performed.
+        claim.RecordSubmission(
+            submissionReference,
+            resubmittedAtUtc);
+
+        var history = new ClaimHistory(
+            tenantId,
+            claim.Id,
+            previousStatus,
+            claim.Status,
+            $"Local resubmission record created. Reference: {submissionReference}. " +
+            "No external payer transmission performed.",
+            resubmittedAtUtc);
+
+        await _claimRepository.UpdateAsync(
+            claim,
+            cancellationToken);
+
+        await _claimRepository.AddHistoryAsync(
+            history,
+            cancellationToken);
+
+        await _claimRepository.SaveChangesAsync(
+            cancellationToken);
+
+        await AuditAsync(
+            tenantId,
+            "CLAIM_RESUBMISSION_RECORDED",
+            claim.ExternalId,
+            cancellationToken,
+            "Local claim resubmission record created. No external transmission performed.");
+
+        return await GetByIdAsync(id, cancellationToken)
+            ?? throw new InvalidOperationException(
+                "Resubmission was saved, but the claim could not be reloaded.");
+    }
+
+    // Records a local claim rejection.
+    // This does not represent an actual payer response.
+    public async Task<ClaimDto> RejectAsync(
+        Guid id,
+        RejectClaimRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var tenantId = RequireTenant();
+
+        if (string.IsNullOrWhiteSpace(request.RejectionCode))
+            throw new ArgumentException(
+                "Rejection code is required.",
+                nameof(request.RejectionCode));
+
+        if (string.IsNullOrWhiteSpace(request.RejectionMessage))
+            throw new ArgumentException(
+                "Rejection message is required.",
+                nameof(request.RejectionMessage));
+
+        var claim = await FindClaimAsync(id, cancellationToken)
+            ?? throw new KeyNotFoundException("Claim was not found.");
+
+        if (claim.Status is not ("SUBMITTED" or "ACCEPTED" or "PENDING"))
+        {
+            throw new InvalidOperationException(
+                $"A claim with status {claim.Status} cannot be rejected.");
+        }
+
+        var rejectedAtUtc = DateTime.UtcNow;
+        var previousStatus = claim.Status;
+
+        var rejection = new ClaimRejection(
+            tenantId,
+            claim.Id,
+            request.RejectionCode,
+            request.RejectionMessage,
+            rejectedAtUtc,
+            request.Source);
+
+        claim.ChangeStatus("REJECTED");
+
+        var history = new ClaimHistory(
+            tenantId,
+            claim.Id,
+            previousStatus,
+            "REJECTED",
+            $"Claim rejected. Code: {request.RejectionCode}. " +
+            $"Reason: {request.RejectionMessage}",
+            rejectedAtUtc);
+
+        await _claimRepository.AddRejectionAsync(
+            rejection,
+            cancellationToken);
+
+        await _claimRepository.UpdateAsync(
+            claim,
+            cancellationToken);
+
+        await _claimRepository.AddHistoryAsync(
+            history,
+            cancellationToken);
+
+        await _claimRepository.SaveChangesAsync(cancellationToken);
+
+        await AuditAsync(
+            tenantId,
+            "CLAIM_REJECTED",
+            claim.ExternalId,
+            cancellationToken,
+            $"Rejection code: {request.RejectionCode}. " +
+            $"Reason: {request.RejectionMessage}");
+
+        return await GetByIdAsync(id, cancellationToken)
+            ?? throw new InvalidOperationException(
+                "Rejection was saved, but the claim could not be reloaded.");
     }
 
     public async Task<IReadOnlyList<ClaimRejectionDto>?> GetRejectionsAsync(
-     Guid id,
-     CancellationToken cancellationToken = default)
+        Guid id,
+        CancellationToken cancellationToken = default)
     {
         RequireTenant();
 
@@ -460,24 +625,20 @@ public sealed class ClaimService : IClaimService
             })
             .ToList();
     }
+
     public async Task<IReadOnlyList<ClaimHistoryDto>?> GetHistoryAsync(
         Guid claimId,
         CancellationToken cancellationToken = default)
     {
         RequireTenant();
 
-        var claim = await FindClaimAsync(
-            claimId,
-            cancellationToken);
+        var claim = await FindClaimAsync(claimId, cancellationToken);
 
         if (claim is null)
-        {
             return null;
-        }
 
         var history = await _claimRepository.GetHistoryAsync(
-            claim.Id,
-            cancellationToken);
+            claim.Id, cancellationToken);
 
         return history
             .Select(x => new ClaimHistoryDto(
@@ -489,6 +650,7 @@ public sealed class ClaimService : IClaimService
                 x.ChangedByUserId))
             .ToList();
     }
+
     public async Task<ClaimSubmissionResponseDto?> GetSubmissionResponseAsync(
         Guid id,
         CancellationToken cancellationToken = default)
@@ -547,7 +709,6 @@ public sealed class ClaimService : IClaimService
             return null;
 
         EnsureDraft(claim);
-
         ValidateLine(request, claim.ServiceFrom, claim.ServiceTo);
 
         var existing = await _claimRepository.GetLinesByClaimIdAsync(
@@ -565,6 +726,13 @@ public sealed class ClaimService : IClaimService
             existing.Sum(x => x.ChargeAmount) + line.ChargeAmount);
 
         await _claimRepository.UpdateAsync(claim, cancellationToken);
+
+        await RecordHistoryAsync(
+            tenantId,
+            claim,
+            $"Claim line {line.LineNumber} ({line.ProcedureCode}) added. Charge: {line.ChargeAmount.ToString("C2", CultureInfo.GetCultureInfo("en-US"))}.",
+            cancellationToken);
+
         await _claimRepository.SaveChangesAsync(cancellationToken);
 
         await AuditAsync(
@@ -609,7 +777,6 @@ public sealed class ClaimService : IClaimService
                 "A claim line with this line number already exists.");
         }
 
-        // Check the immutable line number before changing any entity properties.
         if (line.LineNumber != request.LineNumber)
         {
             throw new InvalidOperationException(
@@ -628,8 +795,6 @@ public sealed class ClaimService : IClaimService
             request.PlaceOfService,
             request.DiagnosisPointers);
 
-        // LineNumber is immutable in the supplied domain entity. Reject a
-        // request to change it rather than silently ignoring the requested value.
         if (line.LineNumber != request.LineNumber)
             throw new InvalidOperationException(
                 "Changing a claim line number is not supported by the current domain entity.");
@@ -643,6 +808,13 @@ public sealed class ClaimService : IClaimService
         claim.UpdateTotalChargeAmount(total);
 
         await _claimRepository.UpdateAsync(claim, cancellationToken);
+
+        await RecordHistoryAsync(
+            tenantId,
+            claim,
+            $"Claim line {line.LineNumber} ({line.ProcedureCode}) updated. New charge: {line.ChargeAmount.ToString("C2", CultureInfo.GetCultureInfo("en-US"))}.",
+            cancellationToken);
+
         await _claimRepository.SaveChangesAsync(cancellationToken);
 
         await AuditAsync(
@@ -684,6 +856,13 @@ public sealed class ClaimService : IClaimService
                 .Sum(x => x.ChargeAmount));
 
         await _claimRepository.UpdateAsync(claim, cancellationToken);
+
+        await RecordHistoryAsync(
+            tenantId,
+            claim,
+            $"Claim line {line.LineNumber} ({line.ProcedureCode}) deleted.",
+            cancellationToken);
+
         await _claimRepository.SaveChangesAsync(cancellationToken);
 
         await AuditAsync(
@@ -729,7 +908,6 @@ public sealed class ClaimService : IClaimService
         ArgumentNullException.ThrowIfNull(request);
 
         var tenantId = RequireTenant();
-
         var claim = await FindClaimAsync(claimId, cancellationToken);
 
         if (claim is null)
@@ -744,8 +922,7 @@ public sealed class ClaimService : IClaimService
             throw new ArgumentOutOfRangeException(nameof(request.Sequence));
 
         var diagnoses = await _claimRepository.GetDiagnosesByClaimIdAsync(
-            claim.Id,
-            cancellationToken);
+            claim.Id, cancellationToken);
 
         if (diagnoses.Any(x => x.Sequence == request.Sequence))
             throw new ArgumentException(
@@ -783,7 +960,6 @@ public sealed class ClaimService : IClaimService
         CancellationToken cancellationToken = default)
     {
         var tenantId = RequireTenant();
-
         var claim = await FindClaimAsync(claimId, cancellationToken);
 
         if (claim is null)
@@ -792,8 +968,7 @@ public sealed class ClaimService : IClaimService
         EnsureDraft(claim);
 
         var diagnoses = await _claimRepository.GetDiagnosesByClaimIdAsync(
-            claim.Id,
-            cancellationToken);
+            claim.Id, cancellationToken);
 
         var diagnosis = diagnoses.FirstOrDefault(x => x.Id == diagnosisId);
 
@@ -845,7 +1020,6 @@ public sealed class ClaimService : IClaimService
         ArgumentNullException.ThrowIfNull(request);
 
         var tenantId = RequireTenant();
-
         var claim = await FindClaimAsync(claimId, cancellationToken);
 
         if (claim is null)
@@ -892,7 +1066,6 @@ public sealed class ClaimService : IClaimService
         CancellationToken cancellationToken = default)
     {
         var tenantId = RequireTenant();
-
         var claim = await FindClaimAsync(claimId, cancellationToken);
 
         if (claim is null)
@@ -963,6 +1136,23 @@ public sealed class ClaimService : IClaimService
         return claim;
     }
 
+    private async Task RecordHistoryAsync(
+        long tenantId,
+        Claim claim,
+        string note,
+        CancellationToken cancellationToken)
+    {
+        await _claimRepository.AddHistoryAsync(
+            new ClaimHistory(
+                tenantId,
+                claim.Id,
+                claim.Status,
+                claim.Status,
+                note,
+                DateTime.UtcNow),
+            cancellationToken);
+    }
+
     private async Task AuditAsync(
         long tenantId,
         string action,
@@ -983,9 +1173,9 @@ public sealed class ClaimService : IClaimService
     }
 
     private async Task<ClaimDto> MapToDtoAsync(
-     Claim claim,
-     IReadOnlyList<ClaimLine> lines,
-     CancellationToken cancellationToken)
+        Claim claim,
+        IReadOnlyList<ClaimLine> lines,
+        CancellationToken cancellationToken)
     {
         var relatedIds = await _claimRepository.GetRelatedExternalIdsAsync(
             claim.PatientId,
@@ -1022,6 +1212,7 @@ public sealed class ClaimService : IClaimService
             claim.CreatedAtUtc,
             claim.UpdatedAtUtc);
     }
+
     private static ClaimLineDto MapLineToDto(ClaimLine line)
     {
         return new ClaimLineDto(
@@ -1234,9 +1425,7 @@ public sealed class ClaimService : IClaimService
     private static string? NormalizeOptional(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-
     // Claim status
-
 
     public async Task<IReadOnlyList<ClaimStatusDto>> GetPagedStatusesAsync(
         ClaimListRequest request,
@@ -1302,7 +1491,6 @@ public sealed class ClaimService : IClaimService
             .ToList();
     }
 
-
     public async Task<ClaimStatusDto?> GetStatusAsync(
         Guid claimId,
         CancellationToken cancellationToken = default)
@@ -1310,9 +1498,7 @@ public sealed class ClaimService : IClaimService
         var claim = await FindClaimAsync(claimId, cancellationToken);
 
         if (claim is null)
-        {
             return null;
-        }
 
         return new ClaimStatusDto(
             claim.ExternalId,
@@ -1332,9 +1518,7 @@ public sealed class ClaimService : IClaimService
         var claim = await FindClaimAsync(claimId, cancellationToken);
 
         if (claim is null)
-        {
             return null;
-        }
 
         var history = await _claimRepository.GetHistoryAsync(
             claim.Id,
@@ -1350,5 +1534,5 @@ public sealed class ClaimService : IClaimService
                 x.ChangedByUserId))
             .ToList();
     }
-
 }
+

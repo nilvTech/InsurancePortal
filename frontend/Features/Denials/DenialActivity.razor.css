@@ -166,3 +166,206 @@
         gap: 15px;
     }
 }
+.activity-selection {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 18px;
+    background: white;
+    border: 1px solid #e6eaf0;
+    border-radius: 10px;
+    padding: 17px;
+    margin-bottom: 15px;
+}
+
+.selection-field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    width: min(100%, 420px);
+}
+
+.selection-field label,
+.activity-form-group label {
+    color: #344563;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.selection-field select,
+.activity-form-group select,
+.activity-form-group textarea {
+    width: 100%;
+    padding: 10px 11px;
+    border: 1px solid #dfe4ea;
+    border-radius: 6px;
+    background: white;
+    color: #172b4d;
+    font-family: inherit;
+    font-size: 12px;
+    outline: none;
+}
+
+.selection-field select:focus,
+.activity-form-group select:focus,
+.activity-form-group textarea:focus {
+    border-color: #18978f;
+}
+
+.selected-denial-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 11px;
+}
+
+.selected-denial-info span:first-child {
+    color: #718096;
+}
+
+.selected-denial-info strong {
+    color: #172b4d;
+}
+
+.denial-status {
+    padding: 5px 9px;
+    border-radius: 20px;
+    background: #e7f6f4;
+    color: #16877f;
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.activity-form-card {
+    background: white;
+    border: 1px solid #e6eaf0;
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 15px;
+}
+
+.activity-form-heading {
+    margin-bottom: 18px;
+}
+
+.activity-form-heading h2 {
+    margin: 0;
+    font-size: 16px;
+}
+
+.activity-form-heading p {
+    margin: 5px 0 0;
+    color: #718096;
+    font-size: 11px;
+}
+
+.activity-form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+}
+
+.activity-form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.activity-form-group.full-width {
+    grid-column: 1 / -1;
+}
+
+.activity-form-group textarea {
+    resize: vertical;
+    min-height: 90px;
+}
+
+.activity-form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 9px;
+    margin-top: 17px;
+}
+
+.activity-empty-state {
+    padding: 45px 20px;
+    text-align: center;
+    color: #718096;
+    font-size: 12px;
+}
+
+.activity-empty-state strong {
+    display: block;
+    color: #344563;
+    font-size: 14px;
+    margin-bottom: 7px;
+}
+
+.activity-empty-state p {
+    margin: 0;
+}
+
+.activity-alert {
+    padding: 11px 14px;
+    border-radius: 7px;
+    margin-bottom: 14px;
+    font-size: 12px;
+}
+
+.error-alert {
+    color: #a33a3a;
+    background: #fff0f0;
+    border: 1px solid #f3cccc;
+}
+
+.success-alert {
+    color: #16775e;
+    background: #eaf8f2;
+    border: 1px solid #c9eadb;
+}
+
+.timeline-content {
+    min-width: 0;
+}
+
+.timeline-item {
+    border-left: 1px solid #e6eaf0;
+    margin-left: 16px;
+    padding-left: 17px;
+}
+
+.timeline-icon {
+    margin-left: -34px;
+}
+
+.timeline-item:last-child {
+    border-left-color: transparent;
+}
+
+.primary-button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+@media (max-width: 800px) {
+    .activity-selection {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .selection-field {
+        width: 100%;
+    }
+
+    .selected-denial-info {
+        flex-wrap: wrap;
+    }
+
+    .activity-form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .activity-form-group.full-width {
+        grid-column: auto;
+    }
+}

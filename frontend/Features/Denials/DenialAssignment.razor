@@ -1,4 +1,8 @@
+
 @page "/denials/assignments"
+@using insureflow_portal.Models.Denials
+@using insureflow_portal.Services.Denials
+@inject IDenialApiService DenialService
 
 <div class="denial-page">
 
@@ -6,23 +10,46 @@
         <div>
             <div class="eyebrow">DENIAL WORK QUEUE</div>
             <h1>Denial Assignments</h1>
-            <p>Assign denial cases to users, teams, and work queues.</p>
+            <p>Review denial ownership and assign cases to responsible users.</p>
         </div>
 
         <div class="header-actions">
             <a href="/denials" class="secondary-button">← Denials</a>
-            <button class="primary-button">+ Assign Denial</button>
+            <button type="button" class="primary-button"
+                    @onclick="ShowAssignmentForm"
+                    disabled="@(!FilteredDenials.Any())">
+                + Assign Denial
+            </button>
         </div>
     </div>
+
+    @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+    {
+        <div class="assignment-alert error">@ErrorMessage</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(SuccessMessage))
+    {
+        <div class="assignment-alert success">@SuccessMessage</div>
+    }
 
     <div class="summary-grid">
 
         <div class="summary-card">
-            <div class="summary-icon">UA</div>
+            <div class="summary-icon">TD</div>
+            <div>
+                <span>Loaded Denials</span>
+                <strong>@Denials.Count</strong>
+                <small>Records returned by the API</small>
+            </div>
+        </div>
+
+        <div class="summary-card">
+            <div class="summary-icon warning">UA</div>
             <div>
                 <span>Unassigned</span>
-                <strong>18</strong>
-                <small>Require assignment</small>
+                <strong>@UnassignedCount</strong>
+                <small>Require an owner</small>
             </div>
         </div>
 
@@ -30,8 +57,8 @@
             <div class="summary-icon">AS</div>
             <div>
                 <span>Assigned</span>
-                <strong>76</strong>
-                <small>Active assignments</small>
+                <strong>@AssignedCount</strong>
+                <small>Have an assigned user ID</small>
             </div>
         </div>
 
@@ -39,17 +66,8 @@
             <div class="summary-icon">IP</div>
             <div>
                 <span>In Progress</span>
-                <strong>43</strong>
-                <small>Being worked</small>
-            </div>
-        </div>
-
-        <div class="summary-card">
-            <div class="summary-icon warning">OD</div>
-            <div>
-                <span>Overdue</span>
-                <strong>7</strong>
-                <small>Past follow-up date</small>
+                <strong>@InProgressCount</strong>
+                <small>Based on denial status</small>
             </div>
         </div>
 
@@ -59,96 +77,430 @@
 
         <div class="search-box">
             <span>⌕</span>
-            <input placeholder="Search patient, claim, denial..." />
+            <input placeholder="Search denial, claim, code or reason..."
+                   @bind="SearchText"
+                   @bind:event="oninput" />
         </div>
 
-        <select>
-            <option>All Teams</option>
-            <option>AR Team</option>
-            <option>Denial Team</option>
-            <option>Appeals Team</option>
+        <select @bind="AssignmentFilter">
+            <option value="ALL">All Assignments</option>
+            <option value="UNASSIGNED">Unassigned</option>
+            <option value="ASSIGNED">Assigned</option>
         </select>
 
-        <select>
-            <option>All Status</option>
-            <option>Assigned</option>
-            <option>In Progress</option>
-            <option>Overdue</option>
+        <select @bind="StatusFilter">
+            <option value="">All Statuses</option>
+            <option value="OPEN">Open</option>
+            <option value="NEW">New</option>
+            <option value="IN_PROGRESS">In Progress</option>
+            <option value="APPEALED">Appealed</option>
+            <option value="RESOLVED">Resolved</option>
+            <option value="CLOSED">Closed</option>
         </select>
+
+        <button type="button" class="secondary-button"
+                @onclick="LoadDenialsAsync">
+            Refresh
+        </button>
 
     </div>
+
+    @if (ShowAssignmentEditor)
+    {
+        <div class="assignment-editor">
+            <div class="editor-heading">
+                <div>
+                    <h2>@(SelectedDenial is null ? "Assign Denial" : "Update Denial Assignment")</h2>
+                    <p>
+                        @if (SelectedDenial is not null)
+                        {
+                            <span>@SelectedDenial.DenialNumber · @SelectedDenial.DenialCode</span>
+                        }
+                        Enter the numeric user ID of the person responsible for this denial.
+                    </p>
+                </div>
+                <button type="button" class="editor-close"
+                        @onclick="CloseAssignmentEditor">×</button>
+            </div>
+
+            <div class="assignment-editor-fields">
+                <div class="editor-field">
+                    <label for="denial-select">Denial</label>
+                    <select id="denial-select" @bind="SelectedDenialId">
+                        <option value="@Guid.Empty">Select a denial</option>
+                        @foreach (var denial in Denials.OrderByDescending(x => x.DenialDate))
+                        {
+                            <option value="@denial.ExternalId">
+                                @denial.DenialNumber — @denial.DenialCode
+                            </option>
+                        }
+                    </select>
+                </div>
+
+                <div class="editor-field">
+                    <label for="user-id">Assigned User ID</label>
+                    <input id="user-id" type="number" min="1"
+                           @bind="UserIdInput"
+                           placeholder="Enter numeric user ID" />
+                </div>
+            </div>
+
+            <div class="editor-actions">
+                <button type="button" class="secondary-button"
+                        @onclick="CloseAssignmentEditor">
+                    Cancel
+                </button>
+                <button type="button" class="primary-button"
+                        @onclick="AssignSelectedDenialAsync"
+                        disabled="@IsSaving">
+                    @(IsSaving ? "Saving..." : "Save Assignment")
+                </button>
+            </div>
+        </div>
+    }
 
     <div class="table-card">
 
         <div class="table-header">
             <div>
                 <h2>Assignment Queue</h2>
-                <p>Current denial ownership and work status.</p>
+                <p>Denial ownership and current workflow status.</p>
             </div>
+            <span class="record-count">@FilteredDenials.Count records</span>
         </div>
 
-        <div class="table-wrapper">
+        @if (IsLoading)
+        {
+            <div class="assignment-empty">Loading denial assignments...</div>
+        }
+        else if (FilteredDenials.Count == 0)
+        {
+            <div class="assignment-empty">
+                No denial records match the selected filters.
+            </div>
+        }
+        else
+        {
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Denial</th>
+                            <th>Claim Reference</th>
+                            <th>Category</th>
+                            <th>Denied Amount</th>
+                            <th>Assigned User ID</th>
+                            <th>Appeal Deadline</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
 
-            <table>
-
-                <thead>
-                    <tr>
-                        <th>Denial</th>
-                        <th>Patient</th>
-                        <th>Payer</th>
-                        <th>Amount</th>
-                        <th>Assigned To</th>
-                        <th>Team</th>
-                        <th>Due Date</th>
-                        <th>Status</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-
-                    <tr>
-                        <td><strong>DEN-10045</strong><small>CLM-240982</small></td>
-                        <td><strong>Robert Wilson</strong><small>MRN-10082</small></td>
-                        <td>UnitedHealthcare</td>
-                        <td>$1,245.00</td>
-                        <td>Sarah Johnson</td>
-                        <td>Denials</td>
-                        <td>09/10/2026</td>
-                        <td><span class="status progress">In Progress</span></td>
-                        <td class="actions"><button>Reassign</button></td>
-                    </tr>
-
-                    <tr>
-                        <td><strong>DEN-10046</strong><small>CLM-240991</small></td>
-                        <td><strong>Mary Davis</strong><small>MRN-10121</small></td>
-                        <td>Aetna</td>
-                        <td>$860.00</td>
-                        <td>James Miller</td>
-                        <td>AR Team</td>
-                        <td>09/08/2026</td>
-                        <td><span class="status overdue">Overdue</span></td>
-                        <td class="actions"><button>Reassign</button></td>
-                    </tr>
-
-                    <tr>
-                        <td><strong>DEN-10047</strong><small>CLM-241002</small></td>
-                        <td><strong>John Smith</strong><small>MRN-10442</small></td>
-                        <td>BCBS</td>
-                        <td>$2,150.00</td>
-                        <td>Unassigned</td>
-                        <td>—</td>
-                        <td>09/12/2026</td>
-                        <td><span class="status unassigned">Unassigned</span></td>
-                        <td class="actions"><button>Assign</button></td>
-                    </tr>
-
-                </tbody>
-
-            </table>
-
-        </div>
+                    <tbody>
+                        @foreach (var denial in FilteredDenials)
+                        {
+                            <tr @key="denial.ExternalId">
+                                <td>
+                                    <strong>@denial.DenialNumber</strong>
+                                    <small>@denial.DenialCode</small>
+                                </td>
+                                <td>
+                                    <span class="reference-id">@denial.ClaimExternalId</span>
+                                </td>
+                                <td>@denial.DenialCategory</td>
+                                <td>@denial.DeniedAmount.ToString("C")</td>
+                                <td>
+                                    @if (denial.AssignedToUserId.HasValue)
+                                    {
+                                        <span class="assigned-user">
+                                            User #@denial.AssignedToUserId.Value
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="unassigned-label">Unassigned</span>
+                                    }
+                                </td>
+                                <td>
+                                    @(denial.AppealDeadline?.ToString("dd MMM yyyy") ?? "—")
+                                </td>
+                                <td>
+                                    <span class="@GetStatusClass(denial.Status)">
+                                        @FormatStatus(denial.Status)
+                                    </span>
+                                </td>
+                                <td class="actions">
+                                    @if (denial.AssignedToUserId.HasValue)
+                                    {
+                                        <button type="button"
+                                                @onclick="() => BeginAssignment(denial)">
+                                            Reassign
+                                        </button>
+                                        <button type="button" class="unassign-action"
+                                                @onclick="() => UnassignDenialAsync(denial)"
+                                                disabled="@IsSaving">
+                                            Unassign
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <button type="button"
+                                                @onclick="() => BeginAssignment(denial)">
+                                            Assign
+                                        </button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
 
     </div>
 
+    <div class="assignment-note">
+        Showing up to 100 denial records returned by the API. User names, teams and follow-up due dates
+        are not available from the current denial assignment API.
+    </div>
+
 </div>
+
+@code {
+    private List<DenialDto> Denials { get; set; } = [];
+
+    private string SearchText { get; set; } = string.Empty;
+    private string AssignmentFilter { get; set; } = "ALL";
+    private string StatusFilter { get; set; } = string.Empty;
+
+    private bool IsLoading { get; set; }
+    private bool IsSaving { get; set; }
+    private bool ShowAssignmentEditor { get; set; }
+
+    private Guid SelectedDenialId { get; set; } = Guid.Empty;
+    private DenialDto? SelectedDenial =>
+        Denials.FirstOrDefault(x => x.ExternalId == SelectedDenialId);
+
+    private string UserIdInput { get; set; } = string.Empty;
+    private string ErrorMessage { get; set; } = string.Empty;
+    private string SuccessMessage { get; set; } = string.Empty;
+
+    private int AssignedCount =>
+        Denials.Count(x => x.AssignedToUserId.HasValue);
+
+    private int UnassignedCount =>
+        Denials.Count(x => !x.AssignedToUserId.HasValue);
+
+    private int InProgressCount =>
+        Denials.Count(x => NormalizeStatus(x.Status) == "IN_PROGRESS");
+
+    private List<DenialDto> FilteredDenials =>
+        Denials
+            .Where(MatchesSearch)
+            .Where(MatchesAssignment)
+            .Where(MatchesStatus)
+            .OrderBy(x => x.AssignedToUserId.HasValue)
+            .ThenByDescending(x => x.DenialDate)
+            .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDenialsAsync();
+    }
+
+    private async Task LoadDenialsAsync()
+    {
+        IsLoading = true;
+        ErrorMessage = string.Empty;
+        SuccessMessage = string.Empty;
+
+        try
+        {
+            var result = await DenialService.GetDenialsAsync(
+                page: 1,
+                pageSize: 100);
+
+            Denials = result ?? [];
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Unable to load denial assignments: {ex.Message}";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private bool MatchesSearch(DenialDto denial)
+    {
+        if (string.IsNullOrWhiteSpace(SearchText))
+            return true;
+
+        var search = SearchText.Trim();
+
+        return denial.DenialNumber.Contains(search, StringComparison.OrdinalIgnoreCase)
+            || denial.DenialCode.Contains(search, StringComparison.OrdinalIgnoreCase)
+            || denial.DenialReason.Contains(search, StringComparison.OrdinalIgnoreCase)
+            || denial.DenialCategory.Contains(search, StringComparison.OrdinalIgnoreCase)
+            || denial.ClaimExternalId.ToString().Contains(search, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private bool MatchesAssignment(DenialDto denial)
+    {
+        return AssignmentFilter switch
+        {
+            "UNASSIGNED" => !denial.AssignedToUserId.HasValue,
+            "ASSIGNED" => denial.AssignedToUserId.HasValue,
+            _ => true
+        };
+    }
+
+    private bool MatchesStatus(DenialDto denial)
+    {
+        return string.IsNullOrWhiteSpace(StatusFilter)
+            || NormalizeStatus(denial.Status) == NormalizeStatus(StatusFilter);
+    }
+
+    private void ShowAssignmentForm()
+    {
+        ErrorMessage = string.Empty;
+        SuccessMessage = string.Empty;
+
+        var firstDenial = FilteredDenials.FirstOrDefault();
+        if (firstDenial is null)
+        {
+            ErrorMessage = "There are no denial records available to assign.";
+            return;
+        }
+
+        BeginAssignment(firstDenial);
+    }
+
+    private void BeginAssignment(DenialDto denial)
+    {
+        SelectedDenialId = denial.ExternalId;
+        UserIdInput = denial.AssignedToUserId?.ToString() ?? string.Empty;
+        ShowAssignmentEditor = true;
+        ErrorMessage = string.Empty;
+        SuccessMessage = string.Empty;
+    }
+
+    private void CloseAssignmentEditor()
+    {
+        ShowAssignmentEditor = false;
+        SelectedDenialId = Guid.Empty;
+        UserIdInput = string.Empty;
+    }
+
+    private async Task AssignSelectedDenialAsync()
+    {
+        ErrorMessage = string.Empty;
+        SuccessMessage = string.Empty;
+
+        if (SelectedDenialId == Guid.Empty)
+        {
+            ErrorMessage = "Please select a denial.";
+            return;
+        }
+
+        if (!long.TryParse(UserIdInput, out var userId) || userId <= 0)
+        {
+            ErrorMessage = "Enter a valid positive numeric user ID.";
+            return;
+        }
+
+        IsSaving = true;
+
+        try
+        {
+            var updated = await DenialService.AssignDenialAsync(
+                SelectedDenialId,
+                new AssignDenialRequest(userId));
+
+            if (updated is not null)
+                ReplaceDenial(updated);
+            else
+                await LoadDenialsAsync();
+
+            SuccessMessage = "Denial assignment saved successfully.";
+            CloseAssignmentEditor();
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Unable to assign denial: {ex.Message}";
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
+
+    private async Task UnassignDenialAsync(DenialDto denial)
+    {
+        ErrorMessage = string.Empty;
+        SuccessMessage = string.Empty;
+        IsSaving = true;
+
+        try
+        {
+            var updated = await DenialService.UnassignDenialAsync(denial.ExternalId);
+
+            if (updated is not null)
+                ReplaceDenial(updated);
+            else
+                await LoadDenialsAsync();
+
+            SuccessMessage = $"Denial {denial.DenialNumber} was unassigned successfully.";
+
+            if (SelectedDenialId == denial.ExternalId)
+                CloseAssignmentEditor();
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Unable to unassign denial: {ex.Message}";
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
+
+    private void ReplaceDenial(DenialDto updated)
+    {
+        var index = Denials.FindIndex(x => x.ExternalId == updated.ExternalId);
+
+        if (index >= 0)
+            Denials[index] = updated;
+        else
+            Denials.Insert(0, updated);
+    }
+
+    private static string NormalizeStatus(string? status)
+    {
+        return (status ?? string.Empty)
+            .Trim()
+            .Replace(" ", "_")
+            .Replace("-", "_")
+            .ToUpperInvariant();
+    }
+
+    private static string FormatStatus(string? status)
+    {
+        return string.IsNullOrWhiteSpace(status)
+            ? "Unknown"
+            : status.Replace("_", " ").Replace("-", " ");
+    }
+
+    private static string GetStatusClass(string? status)
+    {
+        return NormalizeStatus(status) switch
+        {
+            "IN_PROGRESS" => "status progress",
+            "APPEALED" or "APPEAL_IN_PROGRESS" => "status appealed",
+            "RESOLVED" or "CLOSED" => "status resolved",
+            "NEW" or "OPEN" => "status open",
+            _ => "status"
+        };
+    }
+}

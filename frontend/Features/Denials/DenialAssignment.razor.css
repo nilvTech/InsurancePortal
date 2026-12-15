@@ -259,3 +259,168 @@ td small {
         flex-basis: 100%;
     }
 }
+
+.assignment-alert {
+    padding: 12px 15px;
+    border-radius: 7px;
+    margin-bottom: 14px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.assignment-alert.error {
+    background: #fff0f0;
+    color: #c53030;
+    border: 1px solid #fed7d7;
+}
+
+.assignment-alert.success {
+    background: #e7f6f4;
+    color: #16766f;
+    border: 1px solid #b8e6df;
+}
+
+.assignment-editor {
+    background: white;
+    border: 1px solid #e6eaf0;
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 15px;
+}
+
+.editor-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 18px;
+}
+
+.editor-heading h2 {
+    margin: 0;
+    font-size: 16px;
+}
+
+.editor-heading p {
+    margin: 5px 0 0;
+    color: #718096;
+    font-size: 11px;
+}
+
+.editor-close {
+    border: 0;
+    background: transparent;
+    color: #718096;
+    font-size: 23px;
+    cursor: pointer;
+}
+
+.assignment-editor-fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+}
+
+.editor-field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.editor-field label {
+    color: #344563;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.editor-field input,
+.editor-field select {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 11px;
+    border: 1px solid #dfe4ea;
+    border-radius: 6px;
+    background: white;
+    color: #172b4d;
+    font-size: 12px;
+}
+
+.editor-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 9px;
+    margin-top: 18px;
+}
+
+.editor-actions button:disabled,
+.header-actions button:disabled,
+.actions button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.record-count {
+    color: #718096;
+    font-size: 11px;
+}
+
+.assignment-empty {
+    padding: 35px 20px;
+    text-align: center;
+    color: #718096;
+    font-size: 12px;
+}
+
+.reference-id {
+    display: inline-block;
+    max-width: 180px;
+    overflow-wrap: anywhere;
+    color: #526581;
+    font-size: 10px;
+}
+
+.assigned-user {
+    color: #16766f;
+    font-weight: 700;
+}
+
+.unassigned-label {
+    color: #b7791f;
+    font-weight: 700;
+}
+
+.status.appealed {
+    background: #f1eaff;
+    color: #6941a5;
+}
+
+.status.resolved {
+    background: #e7f6f4;
+    color: #16766f;
+}
+
+.status.open {
+    background: #fff4df;
+    color: #9c6a16;
+}
+
+.actions .unassign-action {
+    color: #c53030;
+    margin-left: 5px;
+}
+
+.assignment-note {
+    margin-top: 12px;
+    color: #718096;
+    font-size: 10px;
+    line-height: 1.5;
+}
+
+@media (max-width: 600px) {
+    .assignment-editor-fields {
+        grid-template-columns: 1fr;
+    }
+
+    .editor-actions {
+        flex-wrap: wrap;
+    }
+}

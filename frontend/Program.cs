@@ -9,6 +9,7 @@ using insureflow_portal.Services.Eligibility;
 using insureflow_portal.Services.Authorizations;
 using insureflow_portal.Services.Providers;
 using insureflow_portal.Services.Claims;
+using insureflow_portal.Services.Denials;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -51,6 +52,7 @@ builder.Services.AddHttpClient<IApiClient, ApiClient>(
                 settings.TenantId.Value.ToString());
         }
     });
+
 builder.Services.AddScoped<IDashboardApiService, DashboardApiService>();
 builder.Services.AddScoped<IPatientApiService, PatientApiService>();
 builder.Services.AddScoped<IPayerApiService, PayerApiService>();
@@ -60,6 +62,8 @@ builder.Services.AddScoped<IEligibilityApiService, EligibilityApiService>();
 builder.Services.AddScoped<IAuthorizationApiService, AuthorizationApiService>();
 builder.Services.AddScoped<IProviderApiService, ProviderApiService>();
 builder.Services.AddScoped<IClaimApiService, ClaimApiService>();
+builder.Services.AddScoped<IDenialApiService, DenialApiService>();
+
 
 
 // Blazor services
@@ -88,4 +92,3 @@ app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
 app.Run();
-

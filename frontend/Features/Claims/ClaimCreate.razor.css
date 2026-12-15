@@ -307,3 +307,72 @@
         flex-direction: column;
     }
 }
+
+.lookup-message {
+    padding: 14px 17px;
+    color: #64748b;
+    font-size: 11px;
+    border-top: 1px solid #edf0f3;
+}
+
+.form-message {
+    padding: 12px 15px;
+    margin-bottom: 14px;
+    border-radius: 7px;
+    font-size: 12px;
+}
+
+.error-message {
+    color: #9b2c2c;
+    background: #fff5f5;
+    border: 1px solid #fed7d7;
+}
+
+.success-message {
+    color: #276749;
+    background: #f0fff4;
+    border: 1px solid #c6f6d5;
+}
+
+.success-message a {
+    display: inline-block;
+    margin-left: 8px;
+    color: #18978f;
+    font-weight: 700;
+}
+
+.field input[readonly] {
+    background: #f8fafc;
+    color: #64748b;
+}
+
+.field select:disabled {
+    background: #f1f5f9;
+    cursor: not-allowed;
+}
+
+.primary-button:disabled,
+.secondary-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.claim-total {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 20px;
+    padding: 15px 17px;
+    border-top: 1px solid #edf0f3;
+    font-size: 12px;
+}
+
+.claim-total span {
+    color: #64748b;
+    font-weight: 600;
+}
+
+.claim-total strong {
+    color: #172b4d;
+    font-size: 16px;
+}

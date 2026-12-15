@@ -1,4 +1,7 @@
 @page "/denials/reasons"
+@using insureflow_portal.Models.Denials
+@using insureflow_portal.Services.Denials
+@inject IDenialApiService DenialService
 
 <div class="denial-page">
 
@@ -6,195 +9,554 @@
         <div>
             <div class="eyebrow">DENIAL MANAGEMENT</div>
             <h1>Denial Reasons</h1>
-            <p>Manage denial reason codes, categories, descriptions, and resolution guidance.</p>
+            <p>Manage denial reason codes, categories, descriptions, and active status.</p>
         </div>
 
         <div class="header-actions">
             <a href="/denials" class="secondary-button">← Denials</a>
-            <button class="primary-button">+ Add Reason</button>
+            <button type="button" class="primary-button" @onclick="OpenCreateForm">
+                + Add Reason
+            </button>
         </div>
     </div>
 
-    <div class="summary-grid">
+    @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+    {
+        <div class="reason-alert error-alert">@ErrorMessage</div>
+    }
 
-        <div class="summary-card">
-            <div class="summary-icon">DR</div>
-            <div>
-                <span>Total Reasons</span>
-                <strong>42</strong>
-                <small>Configured reason codes</small>
-            </div>
-        </div>
+    @if (!string.IsNullOrWhiteSpace(SuccessMessage))
+    {
+        <div class="reason-alert success-alert">@SuccessMessage</div>
+    }
 
-        <div class="summary-card">
-            <div class="summary-icon warning">A</div>
-            <div>
-                <span>Active</span>
-                <strong>38</strong>
-                <small>Currently in use</small>
-            </div>
-        </div>
+    @if (IsLoading)
+    {
+        <div class="reason-loading">Loading denial reasons...</div>
+    }
+    else
+    {
+        <div class="summary-grid">
 
-        <div class="summary-card">
-            <div class="summary-icon">CO</div>
-            <div>
-                <span>CO Codes</span>
-                <strong>24</strong>
-                <small>Claim adjustment reasons</small>
-            </div>
-        </div>
-
-        <div class="summary-card">
-            <div class="summary-icon">PR</div>
-            <div>
-                <span>PR Codes</span>
-                <strong>11</strong>
-                <small>Patient responsibility</small>
-            </div>
-        </div>
-
-    </div>
-
-    <div class="toolbar">
-
-        <div class="search-box">
-            <span>⌕</span>
-            <input placeholder="Search reason code or description..." />
-        </div>
-
-        <select>
-            <option>All Categories</option>
-            <option>Eligibility</option>
-            <option>Authorization</option>
-            <option>Medical Necessity</option>
-            <option>Billing</option>
-            <option>Coverage</option>
-        </select>
-
-        <select>
-            <option>All Status</option>
-            <option>Active</option>
-            <option>Inactive</option>
-        </select>
-
-    </div>
-
-    <div class="table-card">
-
-        <div class="table-header">
-            <div>
-                <h2>Denial Reason Configuration</h2>
-                <p>Standardized reasons used for denial classification.</p>
+            <div class="summary-card">
+                <div class="summary-icon">DR</div>
+                <div>
+                    <span>Total Reasons</span>
+                    <strong>@Reasons.Count</strong>
+                    <small>Configured reason codes</small>
+                </div>
             </div>
 
-            <a href="/denials">View Denials</a>
-        </div>
-
-        <div class="table-wrapper">
-
-            <table>
-
-                <thead>
-                    <tr>
-                        <th>Code</th>
-                        <th>Reason</th>
-                        <th>Category</th>
-                        <th>CARC</th>
-                        <th>RARC</th>
-                        <th>Occurrences</th>
-                        <th>Status</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-
-                    <tr>
-                        <td><strong>AUTH-001</strong></td>
-                        <td>
-                            <strong>Prior Authorization Required</strong>
-                            <small>Authorization was not obtained.</small>
-                        </td>
-                        <td>Authorization</td>
-                        <td>197</td>
-                        <td>N386</td>
-                        <td>124</td>
-                        <td><span class="status active">Active</span></td>
-                        <td class="actions">
-                            <button>Edit</button>
-                            <button>View</button>
-                        </td>
-                    </tr>
-
-                    <tr>
-                        <td><strong>ELG-002</strong></td>
-                        <td>
-                            <strong>Inactive Coverage</strong>
-                            <small>Coverage was inactive on date of service.</small>
-                        </td>
-                        <td>Eligibility</td>
-                        <td>27</td>
-                        <td>N130</td>
-                        <td>87</td>
-                        <td><span class="status active">Active</span></td>
-                        <td class="actions">
-                            <button>Edit</button>
-                            <button>View</button>
-                        </td>
-                    </tr>
-
-                    <tr>
-                        <td><strong>MED-004</strong></td>
-                        <td>
-                            <strong>Medical Necessity</strong>
-                            <small>Service not considered medically necessary.</small>
-                        </td>
-                        <td>Medical Necessity</td>
-                        <td>50</td>
-                        <td>N115</td>
-                        <td>64</td>
-                        <td><span class="status active">Active</span></td>
-                        <td class="actions">
-                            <button>Edit</button>
-                            <button>View</button>
-                        </td>
-                    </tr>
-
-                    <tr>
-                        <td><strong>COV-008</strong></td>
-                        <td>
-                            <strong>Non-Covered Service</strong>
-                            <small>Service is excluded from plan benefits.</small>
-                        </td>
-                        <td>Coverage</td>
-                        <td>96</td>
-                        <td>N130</td>
-                        <td>51</td>
-                        <td><span class="status active">Active</span></td>
-                        <td class="actions">
-                            <button>Edit</button>
-                            <button>View</button>
-                        </td>
-                    </tr>
-
-                </tbody>
-
-            </table>
-
-        </div>
-
-        <div class="table-footer">
-            <span>Showing 1–4 of 42 reasons</span>
-
-            <div class="pagination">
-                <button>‹</button>
-                <button class="active">1</button>
-                <button>2</button>
-                <button>3</button>
-                <button>›</button>
+            <div class="summary-card">
+                <div class="summary-icon">A</div>
+                <div>
+                    <span>Active</span>
+                    <strong>@Reasons.Count(x => x.IsActive)</strong>
+                    <small>Currently active</small>
+                </div>
             </div>
+
+            <div class="summary-card">
+                <div class="summary-icon warning">I</div>
+                <div>
+                    <span>Inactive</span>
+                    <strong>@Reasons.Count(x => !x.IsActive)</strong>
+                    <small>Currently inactive</small>
+                </div>
+            </div>
+
+            <div class="summary-card">
+                <div class="summary-icon">CT</div>
+                <div>
+                    <span>Categories</span>
+                    <strong>@Reasons.Select(x => x.Category).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.OrdinalIgnoreCase).Count()</strong>
+                    <small>Configured categories</small>
+                </div>
+            </div>
+
         </div>
 
-    </div>
+        @if (ShowForm)
+        {
+            <div class="reason-form-card">
+                <div class="form-header">
+                    <div>
+                        <h2>@(IsEditMode ? "Edit Denial Reason" : "Add Denial Reason")</h2>
+                        <p>
+                            @(IsEditMode
+                                ? "Update the reason details and active status."
+                                : "Create a standardized denial reason code.")
+                        </p>
+                    </div>
 
+                    <button type="button"
+                            class="close-button"
+                            @onclick="CloseForm"
+                            disabled="@IsSaving">
+                        ✕
+                    </button>
+                </div>
+
+                <div class="reason-form-grid">
+
+                    <div class="form-group">
+                        <label for="reason-code">Reason Code *</label>
+                        <input id="reason-code"
+                               @bind="ReasonCode"
+                               placeholder="e.g. AUTH-001"
+                               maxlength="50"
+                               disabled="@IsEditMode" />
+                        @if (IsEditMode)
+                        {
+                            <small class="field-hint">Reason code cannot be changed here.</small>
+                        }
+                    </div>
+
+                    <div class="form-group">
+                        <label for="reason-name">Reason Name *</label>
+                        <input id="reason-name"
+                               @bind="ReasonName"
+                               placeholder="Enter reason name"
+                               maxlength="200" />
+                    </div>
+
+                    <div class="form-group">
+                        <label for="reason-category">Category *</label>
+                        <input id="reason-category"
+                               @bind="Category"
+                               placeholder="e.g. Authorization"
+                               maxlength="100" />
+                    </div>
+
+                    @if (IsEditMode)
+                    {
+                        <div class="form-group status-field">
+                            <label for="reason-active">Status</label>
+                            <label class="checkbox-label">
+                                <input id="reason-active" type="checkbox" @bind="IsActive" />
+                                Active
+                            </label>
+                        </div>
+                    }
+
+                    <div class="form-group full-width">
+                        <label for="reason-description">Description</label>
+                        <textarea id="reason-description"
+                                  rows="3"
+                                  @bind="Description"
+                                  maxlength="1000"
+                                  placeholder="Enter reason description..."></textarea>
+                    </div>
+
+                </div>
+
+                <div class="form-actions">
+                    <button type="button"
+                            class="secondary-button"
+                            @onclick="CloseForm"
+                            disabled="@IsSaving">
+                        Cancel
+                    </button>
+
+                    <button type="button"
+                            class="primary-button"
+                            @onclick="SaveReasonAsync"
+                            disabled="@IsSaving">
+                        @(IsSaving ? "Saving..." : IsEditMode ? "Update Reason" : "Save Reason")
+                    </button>
+                </div>
+            </div>
+        }
+
+        @if (SelectedReason is not null)
+        {
+            <div class="reason-detail-card">
+                <div class="detail-heading">
+                    <div>
+                        <span class="detail-label">REASON DETAILS</span>
+                        <h2>@SelectedReason.ReasonName</h2>
+                    </div>
+                    <button type="button"
+                            class="close-button"
+                            @onclick="ClearSelectedReason">
+                        ✕
+                    </button>
+                </div>
+
+                <div class="detail-grid">
+                    <div>
+                        <span>Reason Code</span>
+                        <strong>@SelectedReason.ReasonCode</strong>
+                    </div>
+                    <div>
+                        <span>Category</span>
+                        <strong>@SelectedReason.Category</strong>
+                    </div>
+                    <div>
+                        <span>Status</span>
+                        <strong>@(SelectedReason.IsActive ? "Active" : "Inactive")</strong>
+                    </div>
+                    <div>
+                        <span>Created</span>
+                        <strong>@SelectedReason.CreatedAtUtc.ToLocalTime().ToString("dd MMM yyyy")</strong>
+                    </div>
+                    <div>
+                        <span>Last Updated</span>
+                        <strong>
+                            @(SelectedReason.UpdatedAtUtc?.ToLocalTime().ToString("dd MMM yyyy") ?? "Not updated")
+                        </strong>
+                    </div>
+                    <div class="full-width">
+                        <span>Description</span>
+                        <strong class="detail-description">
+                            @(string.IsNullOrWhiteSpace(SelectedReason.Description)
+                                ? "No description provided."
+                                : SelectedReason.Description)
+                        </strong>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <div class="toolbar">
+
+            <div class="search-box">
+                <span>⌕</span>
+                <input placeholder="Search reason code or description..."
+                       @bind="SearchText"
+                       @bind:event="oninput" />
+            </div>
+
+            <select @bind="SelectedCategory">
+                <option value="">All Categories</option>
+                @foreach (var category in AvailableCategories)
+                {
+                    <option value="@category">@category</option>
+                }
+            </select>
+
+            <select @bind="SelectedStatus">
+                <option value="">All Status</option>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+            </select>
+
+            <button type="button"
+                    class="refresh-button"
+                    @onclick="LoadReasonsAsync"
+                    disabled="@IsLoading">
+                Refresh
+            </button>
+
+        </div>
+
+        <div class="table-card">
+
+            <div class="table-header">
+                <div>
+                    <h2>Denial Reason Configuration</h2>
+                    <p>Standardized reasons used for denial classification.</p>
+                </div>
+
+                <a href="/denials">View Denials</a>
+            </div>
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Code</th>
+                            <th>Reason</th>
+                            <th>Category</th>
+                            <th>Description</th>
+                            <th>Status</th>
+                            <th>Created</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        @if (FilteredReasons.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="7" class="empty-cell">
+                                    No denial reasons found.
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var reason in FilteredReasons)
+                            {
+                                <tr>
+                                    <td><strong>@reason.ReasonCode</strong></td>
+                                    <td><strong>@reason.ReasonName</strong></td>
+                                    <td>@reason.Category</td>
+                                    <td class="description-cell">
+                                        @(string.IsNullOrWhiteSpace(reason.Description)
+                                            ? "—"
+                                            : reason.Description)
+                                    </td>
+                                    <td>
+                                        <span class="status @(reason.IsActive ? "active" : "inactive")">
+                                            @(reason.IsActive ? "Active" : "Inactive")
+                                        </span>
+                                    </td>
+                                    <td>@reason.CreatedAtUtc.ToLocalTime().ToString("dd MMM yyyy")</td>
+                                    <td class="actions">
+                                        <button type="button" @onclick="() => ViewReason(reason)">
+                                            View
+                                        </button>
+                                        <button type="button" @onclick="() => OpenEditForm(reason)">
+                                            Edit
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="table-footer">
+                <span>Showing @FilteredReasons.Count of @Reasons.Count reasons</span>
+                <span class="footer-note">Data from Denial Reasons API</span>
+            </div>
+
+        </div>
+    }
 </div>
+
+@code {
+    private List<DenialReasonDto> Reasons { get; set; } = [];
+
+    private bool IsLoading { get; set; }
+    private bool IsSaving { get; set; }
+    private bool ShowForm { get; set; }
+    private bool IsEditMode { get; set; }
+
+    private string SearchText { get; set; } = string.Empty;
+    private string SelectedCategory { get; set; } = string.Empty;
+    private string SelectedStatus { get; set; } = string.Empty;
+
+    private string ReasonCode { get; set; } = string.Empty;
+    private string ReasonName { get; set; } = string.Empty;
+    private string Category { get; set; } = string.Empty;
+    private string Description { get; set; } = string.Empty;
+    private bool IsActive { get; set; } = true;
+
+    private Guid? EditingReasonId { get; set; }
+    private DenialReasonDto? SelectedReason { get; set; }
+
+    private string? ErrorMessage { get; set; }
+    private string? SuccessMessage { get; set; }
+
+    private List<string> AvailableCategories =>
+        Reasons.Select(x => x.Category)
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(x => x)
+            .ToList();
+
+    private List<DenialReasonDto> FilteredReasons =>
+        Reasons.Where(reason =>
+                (string.IsNullOrWhiteSpace(SearchText)
+                 || reason.ReasonCode.Contains(SearchText, StringComparison.OrdinalIgnoreCase)
+                 || reason.ReasonName.Contains(SearchText, StringComparison.OrdinalIgnoreCase)
+                 || (reason.Description?.Contains(SearchText, StringComparison.OrdinalIgnoreCase) ?? false))
+                && (string.IsNullOrWhiteSpace(SelectedCategory)
+                    || reason.Category.Equals(SelectedCategory, StringComparison.OrdinalIgnoreCase))
+                && (string.IsNullOrWhiteSpace(SelectedStatus)
+                    || (SelectedStatus == "active" && reason.IsActive)
+                    || (SelectedStatus == "inactive" && !reason.IsActive)))
+            .OrderBy(x => x.ReasonCode)
+            .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadReasonsAsync();
+    }
+
+    private async Task LoadReasonsAsync()
+    {
+        IsLoading = true;
+        ErrorMessage = null;
+        SuccessMessage = null;
+
+        try
+        {
+            var result = await DenialService.GetReasonsAsync();
+            Reasons = result ?? [];
+
+            if (SelectedReason is not null)
+            {
+                SelectedReason = Reasons.FirstOrDefault(
+                    x => x.ExternalId == SelectedReason.ExternalId);
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Unable to load denial reasons: {ex.Message}";
+            Reasons = [];
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private void OpenCreateForm()
+    {
+        ResetForm();
+        IsEditMode = false;
+        ShowForm = true;
+        ErrorMessage = null;
+        SuccessMessage = null;
+    }
+
+    private void OpenEditForm(DenialReasonDto reason)
+    {
+        EditingReasonId = reason.ExternalId;
+        ReasonCode = reason.ReasonCode;
+        ReasonName = reason.ReasonName;
+        Category = reason.Category;
+        Description = reason.Description ?? string.Empty;
+        IsActive = reason.IsActive;
+
+        IsEditMode = true;
+        ShowForm = true;
+        SelectedReason = null;
+        ErrorMessage = null;
+        SuccessMessage = null;
+    }
+
+    private void ViewReason(DenialReasonDto reason)
+    {
+        SelectedReason = reason;
+        ShowForm = false;
+        ErrorMessage = null;
+    }
+
+    private void ClearSelectedReason()
+    {
+        SelectedReason = null;
+    }
+
+    private void CloseForm()
+    {
+        ShowForm = false;
+        ResetForm();
+        ErrorMessage = null;
+    }
+
+    private void ResetForm()
+    {
+        EditingReasonId = null;
+        ReasonCode = string.Empty;
+        ReasonName = string.Empty;
+        Category = string.Empty;
+        Description = string.Empty;
+        IsActive = true;
+    }
+
+    private async Task SaveReasonAsync()
+    {
+        ErrorMessage = null;
+        SuccessMessage = null;
+
+        if (string.IsNullOrWhiteSpace(ReasonCode))
+        {
+            ErrorMessage = "Reason code is required.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(ReasonName))
+        {
+            ErrorMessage = "Reason name is required.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(Category))
+        {
+            ErrorMessage = "Category is required.";
+            return;
+        }
+
+        IsSaving = true;
+
+        try
+        {
+            if (IsEditMode)
+            {
+                if (EditingReasonId is not Guid id)
+                {
+                    ErrorMessage = "The reason selected for editing is invalid.";
+                    return;
+                }
+
+                var request = new UpdateDenialReasonRequest(
+                    ReasonName.Trim(),
+                    string.IsNullOrWhiteSpace(Description) ? null : Description.Trim(),
+                    Category.Trim(),
+                    IsActive);
+
+                var updated = await DenialService.UpdateReasonAsync(id, request);
+
+                if (updated is null)
+                {
+                    ErrorMessage = "The API did not return the updated reason.";
+                    return;
+                }
+
+                SuccessMessage = "Denial reason updated successfully.";
+            }
+            else
+            {
+                var request = new CreateDenialReasonRequest(
+                    ReasonCode.Trim(),
+                    ReasonName.Trim(),
+                    string.IsNullOrWhiteSpace(Description) ? null : Description.Trim(),
+                    Category.Trim());
+
+                var created = await DenialService.CreateReasonAsync(request);
+
+                if (created is null)
+                {
+                    ErrorMessage = "The API did not return the created reason.";
+                    return;
+                }
+
+                SuccessMessage = "Denial reason created successfully.";
+            }
+
+            ShowForm = false;
+            ResetForm();
+
+            await LoadReasonsPreservingMessageAsync();
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Unable to save denial reason: {ex.Message}";
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
+
+    private async Task LoadReasonsPreservingMessageAsync()
+    {
+        var message = SuccessMessage;
+
+        try
+        {
+            var result = await DenialService.GetReasonsAsync();
+            Reasons = result ?? [];
+            SuccessMessage = message;
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"The reason was saved, but the list could not be refreshed: {ex.Message}";
+        }
+    }
+}

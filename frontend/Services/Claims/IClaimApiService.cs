@@ -1,3 +1,4 @@
+
 using insureflow_portal.Models.Claims;
 
 namespace insureflow_portal.Services.Claims;
@@ -46,6 +47,11 @@ public interface IClaimApiService
 
     Task<ClaimDto?> ResubmitClaimAsync(
         Guid id,
+        CancellationToken cancellationToken = default);
+
+    Task<ClaimDto?> RejectAsync(
+        Guid id,
+        RejectClaimRequest request,
         CancellationToken cancellationToken = default);
 
     // Rejections and payer response

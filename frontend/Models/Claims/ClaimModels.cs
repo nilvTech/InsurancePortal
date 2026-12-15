@@ -161,4 +161,7 @@ public sealed record ClaimAttachmentDto(
     string DocumentType,
     DateTime UploadedAt);
 
-    
+public sealed record RejectClaimRequest(
+string RejectionCode,
+string RejectionMessage,
+string? Source = null);

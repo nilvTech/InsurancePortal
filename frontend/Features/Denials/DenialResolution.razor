@@ -1,4 +1,7 @@
 @page "/denials/resolutions"
+@using insureflow_portal.Models.Denials
+@using insureflow_portal.Services.Denials
+@inject IDenialApiService DenialService
 
 <div class="denial-page">
 
@@ -6,144 +9,512 @@
         <div>
             <div class="eyebrow">DENIAL MANAGEMENT</div>
             <h1>Denial Resolutions</h1>
-            <p>Track denial corrective actions, financial outcomes, and resolution details.</p>
+            <p>Track corrective actions, financial outcomes, and resolution history.</p>
         </div>
 
         <div class="header-actions">
             <a href="/denials" class="secondary-button">← Denials</a>
-            <button class="primary-button">+ Record Resolution</button>
+            <button type="button"
+                    class="primary-button"
+                    @onclick="ShowResolutionForm">
+                + Record Resolution
+            </button>
         </div>
     </div>
 
-    <div class="summary-grid">
+    @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+    {
+        <div class="resolution-alert error-alert">@ErrorMessage</div>
+    }
 
-        <div class="summary-card">
-            <div class="summary-icon">RS</div>
-            <div>
-                <span>Resolved</span>
-                <strong>84</strong>
-                <small>This reporting period</small>
+    @if (!string.IsNullOrWhiteSpace(SuccessMessage))
+    {
+        <div class="resolution-alert success-alert">@SuccessMessage</div>
+    }
+
+    @if (IsLoading)
+    {
+        <div class="resolution-state">Loading denial resolutions...</div>
+    }
+    else
+    {
+        <div class="summary-grid">
+
+            <div class="summary-card">
+                <div class="summary-icon">RS</div>
+                <div>
+                    <span>Total Resolutions</span>
+                    <strong>@Rows.Count</strong>
+                    <small>Records retrieved from the API</small>
+                </div>
+            </div>
+
+            <div class="summary-card">
+                <div class="summary-icon">DR</div>
+                <div>
+                    <span>Denials with Resolutions</span>
+                    <strong>@Rows.Select(x => x.Denial.ExternalId).Distinct().Count()</strong>
+                    <small>Distinct denial records</small>
+                </div>
+            </div>
+
+            <div class="summary-card">
+                <div class="summary-icon">RA</div>
+                <div>
+                    <span>Total Resolved Amount</span>
+                    <strong>@TotalResolvedAmount.ToString("C")</strong>
+                    <small>Sum of recorded resolved amounts</small>
+                </div>
+            </div>
+
+            <div class="summary-card">
+                <div class="summary-icon warning">TY</div>
+                <div>
+                    <span>Resolution Types</span>
+                    <strong>@Rows.Select(x => x.Resolution.ResolutionType).Distinct(StringComparer.OrdinalIgnoreCase).Count()</strong>
+                    <small>Types recorded</small>
+                </div>
+            </div>
+
+        </div>
+
+        @if (ShowForm)
+        {
+            <div class="resolution-form-card" id="resolution-form">
+                <div class="form-header">
+                    <div>
+                        <h2>Record Denial Resolution</h2>
+                        <p>Enter the resolution details and save them against a denial.</p>
+                    </div>
+                    <button type="button"
+                            class="close-button"
+                            @onclick="HideResolutionForm">
+                        ✕
+                    </button>
+                </div>
+
+                <div class="resolution-form-grid">
+
+                    <div class="form-group full-width">
+                        <label for="resolution-denial">Denial</label>
+                        <select id="resolution-denial" @bind="SelectedDenialId">
+                            <option value="">Select a denial</option>
+                            @foreach (var denial in Denials)
+                            {
+                                <option value="@denial.ExternalId">
+                                    @denial.DenialNumber — @denial.DenialCode
+                                </option>
+                            }
+                        </select>
+                        @if (SelectedDenial is not null)
+                        {
+                            <small class="field-hint">
+                                Claim reference: @SelectedDenial.ClaimExternalId
+                                &nbsp; | &nbsp;
+                                Denied amount: @SelectedDenial.DeniedAmount.ToString("C")
+                            </small>
+                        }
+                    </div>
+
+                    <div class="form-group">
+                        <label for="resolution-type">Resolution Type</label>
+                        <select id="resolution-type" @bind="ResolutionType">
+                            <option value="PAYMENT_RECOVERED">Payment Recovered</option>
+                            <option value="ADJUSTED">Adjusted</option>
+                            <option value="WRITTEN_OFF">Written Off</option>
+                            <option value="APPEAL_SUCCESSFUL">Appeal Successful</option>
+                            <option value="CORRECTED_CLAIM">Corrected Claim</option>
+                            <option value="OTHER">Other</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="resolved-amount">Resolved Amount</label>
+                        <input id="resolved-amount"
+                               type="number"
+                               min="0"
+                               step="0.01"
+                               @bind="ResolvedAmount" />
+                    </div>
+
+                    <div class="form-group">
+                        <label for="resolution-date">Resolution Date</label>
+                        <input id="resolution-date"
+                               type="date"
+                               @bind="ResolutionDate"
+                               @bind:format="yyyy-MM-dd" />
+                    </div>
+
+                    <div class="form-group full-width">
+                        <label for="resolution-notes">Resolution Notes</label>
+                        <textarea id="resolution-notes"
+                                  rows="3"
+                                  @bind="ResolutionNotes"
+                                  placeholder="Describe the corrective action or financial outcome..."></textarea>
+                    </div>
+
+                </div>
+
+                <div class="form-actions">
+                    <button type="button"
+                            class="secondary-button"
+                            @onclick="HideResolutionForm"
+                            disabled="@IsSaving">
+                        Cancel
+                    </button>
+
+                    <button type="button"
+                            class="primary-button"
+                            @onclick="SaveResolutionAsync"
+                            disabled="@IsSaving">
+                        @(IsSaving ? "Saving..." : "Save Resolution")
+                    </button>
+                </div>
+            </div>
+        }
+
+        <div class="toolbar">
+            <div class="search-box">
+                <span>⌕</span>
+                <input placeholder="Search denial, claim or resolution..."
+                       @bind="SearchText"
+                       @bind:event="oninput" />
+            </div>
+
+            <select @bind="SelectedType">
+                <option value="">All Resolution Types</option>
+                @foreach (var type in AvailableTypes)
+                {
+                    <option value="@type">@FormatType(type)</option>
+                }
+            </select>
+
+            <button type="button"
+                    class="refresh-button"
+                    @onclick="LoadDataAsync"
+                    disabled="@IsLoading">
+                Refresh
+            </button>
+        </div>
+
+        @if (LoadFailureCount > 0)
+        {
+            <div class="resolution-alert warning-alert">
+                Resolutions could not be retrieved for @LoadFailureCount denial record(s).
+                The figures below include only successfully retrieved records.
+            </div>
+        }
+
+        <div class="table-card">
+
+            <div class="table-header">
+                <div>
+                    <h2>Resolution History</h2>
+                    <p>Actual resolution records retrieved for the available denials.</p>
+                </div>
+                <span class="record-count">@FilteredRows.Count record(s)</span>
+            </div>
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Denial</th>
+                            <th>Claim Reference</th>
+                            <th>Denial Code</th>
+                            <th>Denied Amount</th>
+                            <th>Resolved Amount</th>
+                            <th>Resolution Type</th>
+                            <th>Resolution Notes</th>
+                            <th>Resolved Date</th>
+                            <th>Resolved By</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        @if (FilteredRows.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="9" class="empty-cell">
+                                    No resolution records found.
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var row in FilteredRows)
+                            {
+                                <tr>
+                                    <td>
+                                        <strong>@row.Denial.DenialNumber</strong>
+                                        <small class="sub-value">@ShortGuid(row.Denial.ExternalId)</small>
+                                    </td>
+                                    <td class="guid-cell">@row.Denial.ClaimExternalId</td>
+                                    <td>@row.Denial.DenialCode</td>
+                                    <td>@row.Denial.DeniedAmount.ToString("C")</td>
+                                    <td class="amount-cell">@row.Resolution.ResolvedAmount.ToString("C")</td>
+                                    <td>
+                                        <span class="@GetTypeClass(row.Resolution.ResolutionType)">
+                                            @FormatType(row.Resolution.ResolutionType)
+                                        </span>
+                                    </td>
+                                    <td class="notes-cell" title="@row.Resolution.ResolutionNotes">
+                                        @DisplayNotes(row.Resolution.ResolutionNotes)
+                                    </td>
+                                    <td>@row.Resolution.ResolutionDateUtc.ToLocalTime().ToString("dd MMM yyyy")</td>
+                                    <td>
+                                        @(row.Resolution.ResolvedByUserId?.ToString() ?? "Not recorded")
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
             </div>
         </div>
-
-        <div class="summary-card">
-            <div class="summary-icon">RC</div>
-            <div>
-                <span>Recovered</span>
-                <strong>$184K</strong>
-                <small>Recovered revenue</small>
-            </div>
-        </div>
-
-        <div class="summary-card">
-            <div class="summary-icon">AR</div>
-            <div>
-                <span>Adjusted</span>
-                <strong>$42K</strong>
-                <small>Contractual adjustments</small>
-            </div>
-        </div>
-
-        <div class="summary-card">
-            <div class="summary-icon warning">WR</div>
-            <div>
-                <span>Written Off</span>
-                <strong>$18K</strong>
-                <small>Unrecoverable amount</small>
-            </div>
-        </div>
-
-    </div>
-
-    <div class="toolbar">
-
-        <div class="search-box">
-            <span>⌕</span>
-            <input placeholder="Search denial or patient..." />
-        </div>
-
-        <select>
-            <option>All Resolution Types</option>
-            <option>Paid</option>
-            <option>Adjusted</option>
-            <option>Written Off</option>
-            <option>Appeal Successful</option>
-            <option>Corrected Claim</option>
-        </select>
-
-    </div>
-
-    <div class="table-card">
-
-        <div class="table-header">
-            <div>
-                <h2>Resolution History</h2>
-                <p>Financial and operational outcomes for resolved denials.</p>
-            </div>
-        </div>
-
-        <div class="table-wrapper">
-
-            <table>
-
-                <thead>
-                    <tr>
-                        <th>Denial</th>
-                        <th>Patient</th>
-                        <th>Payer</th>
-                        <th>Original Amount</th>
-                        <th>Recovered</th>
-                        <th>Adjustment</th>
-                        <th>Resolution</th>
-                        <th>Resolved Date</th>
-                        <th>Owner</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-
-                    <tr>
-                        <td><strong>DEN-10032</strong></td>
-                        <td>Mary Davis</td>
-                        <td>Aetna</td>
-                        <td>$860.00</td>
-                        <td>$860.00</td>
-                        <td>$0.00</td>
-                        <td><span class="status recovered">Appeal Successful</span></td>
-                        <td>09/06/2026</td>
-                        <td>James Miller</td>
-                    </tr>
-
-                    <tr>
-                        <td><strong>DEN-10018</strong></td>
-                        <td>John Smith</td>
-                        <td>BCBS</td>
-                        <td>$2,150.00</td>
-                        <td>$1,700.00</td>
-                        <td>$450.00</td>
-                        <td><span class="status adjusted">Adjusted</span></td>
-                        <td>09/04/2026</td>
-                        <td>Sarah Johnson</td>
-                    </tr>
-
-                    <tr>
-                        <td><strong>DEN-10012</strong></td>
-                        <td>Linda Brown</td>
-                        <td>Cigna</td>
-                        <td>$450.00</td>
-                        <td>$0.00</td>
-                        <td>$450.00</td>
-                        <td><span class="status writeoff">Written Off</span></td>
-                        <td>09/03/2026</td>
-                        <td>David Clark</td>
-                    </tr>
-
-                </tbody>
-
-            </table>
-
-        </div>
-
-    </div>
-
+    }
 </div>
+
+@code {
+    private List<DenialDto> Denials { get; set; } = [];
+    private List<ResolutionRow> Rows { get; set; } = [];
+
+    private bool IsLoading { get; set; }
+    private bool IsSaving { get; set; }
+    private bool ShowForm { get; set; }
+
+    private string? ErrorMessage { get; set; }
+    private string? SuccessMessage { get; set; }
+
+    private string SearchText { get; set; } = string.Empty;
+    private string SelectedType { get; set; } = string.Empty;
+
+    private Guid SelectedDenialId { get; set; }
+
+    private string ResolutionType { get; set; } = "PAYMENT_RECOVERED";
+    private decimal ResolvedAmount { get; set; }
+    private DateTime ResolutionDate { get; set; } = DateTime.Today;
+    private string ResolutionNotes { get; set; } = string.Empty;
+
+    private int LoadFailureCount { get; set; }
+
+    private DenialDto? SelectedDenial =>
+        Denials.FirstOrDefault(x => x.ExternalId == SelectedDenialId);
+
+    private decimal TotalResolvedAmount =>
+        Rows.Sum(x => x.Resolution.ResolvedAmount);
+
+    private List<string> AvailableTypes =>
+        Rows.Select(x => x.Resolution.ResolutionType)
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(x => x)
+            .ToList();
+
+    private List<ResolutionRow> FilteredRows =>
+        Rows.Where(row =>
+                (string.IsNullOrWhiteSpace(SearchText)
+                 || row.Denial.DenialNumber.Contains(SearchText, StringComparison.OrdinalIgnoreCase)
+                 || row.Denial.DenialCode.Contains(SearchText, StringComparison.OrdinalIgnoreCase)
+                 || row.Denial.ClaimExternalId.ToString().Contains(SearchText, StringComparison.OrdinalIgnoreCase)
+                 || row.Resolution.ResolutionType.Contains(SearchText, StringComparison.OrdinalIgnoreCase)
+                 || row.Resolution.ResolutionNotes.Contains(SearchText, StringComparison.OrdinalIgnoreCase))
+                && (string.IsNullOrWhiteSpace(SelectedType)
+                    || row.Resolution.ResolutionType.Equals(SelectedType, StringComparison.OrdinalIgnoreCase)))
+            .OrderByDescending(x => x.Resolution.ResolutionDateUtc)
+            .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDataAsync();
+    }
+
+    private async Task LoadDataAsync()
+    {
+        IsLoading = true;
+        ErrorMessage = null;
+        SuccessMessage = null;
+        LoadFailureCount = 0;
+
+        try
+        {
+            var denials = await DenialService.GetDenialsAsync(
+                page: 1,
+                pageSize: 100);
+
+            Denials = denials ?? [];
+
+            if (Denials.Count == 0)
+            {
+                Rows = [];
+                SelectedDenialId = Guid.Empty;
+                return;
+            }
+
+            if (!Denials.Any(x => x.ExternalId == SelectedDenialId))
+            {
+                SelectedDenialId = Denials[0].ExternalId;
+            }
+
+            var resolutionTasks = Denials.Select(LoadDenialResolutionsAsync);
+            var results = await Task.WhenAll(resolutionTasks);
+
+            Rows = results.SelectMany(x => x).ToList();
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Unable to load denial resolutions: {ex.Message}";
+            Rows = [];
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private async Task<List<ResolutionRow>> LoadDenialResolutionsAsync(DenialDto denial)
+    {
+        try
+        {
+            var resolutions = await DenialService.GetResolutionsAsync(denial.ExternalId);
+
+            return (resolutions ?? [])
+                .Select(resolution => new ResolutionRow(denial, resolution))
+                .ToList();
+        }
+        catch
+        {
+            LoadFailureCount++;
+            return [];
+        }
+    }
+
+    private void ShowResolutionForm()
+    {
+        ErrorMessage = null;
+        SuccessMessage = null;
+
+        if (Denials.Count == 0)
+        {
+            ErrorMessage = "No denial records are available. Create or load a denial before recording a resolution.";
+            return;
+        }
+
+        if (SelectedDenialId == Guid.Empty)
+        {
+            SelectedDenialId = Denials[0].ExternalId;
+        }
+
+        ShowForm = true;
+    }
+
+    private void HideResolutionForm()
+    {
+        ShowForm = false;
+        ErrorMessage = null;
+    }
+
+    private async Task SaveResolutionAsync()
+    {
+        ErrorMessage = null;
+        SuccessMessage = null;
+
+        if (SelectedDenialId == Guid.Empty)
+        {
+            ErrorMessage = "Please select a denial.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(ResolutionType))
+        {
+            ErrorMessage = "Please select a resolution type.";
+            return;
+        }
+
+        if (ResolvedAmount < 0)
+        {
+            ErrorMessage = "Resolved amount cannot be negative.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(ResolutionNotes))
+        {
+            ErrorMessage = "Please enter resolution notes.";
+            return;
+        }
+
+        IsSaving = true;
+
+        try
+        {
+            var request = new CreateDenialResolutionRequest(
+                ResolutionType,
+                ResolutionNotes.Trim(),
+                ResolvedAmount,
+                DateTime.SpecifyKind(ResolutionDate.Date, DateTimeKind.Utc));
+
+            var created = await DenialService.AddResolutionAsync(
+                SelectedDenialId,
+                request);
+
+            if (created is null)
+            {
+                ErrorMessage = "The API did not return a resolution record.";
+                return;
+            }
+
+            SuccessMessage = "Resolution recorded successfully.";
+            ShowForm = false;
+
+            ResolutionType = "PAYMENT_RECOVERED";
+            ResolvedAmount = 0;
+            ResolutionDate = DateTime.Today;
+            ResolutionNotes = string.Empty;
+
+            await LoadDataAsync();
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Unable to save the resolution: {ex.Message}";
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
+
+    private static string FormatType(string value)
+    {
+        return string.Join(" ",
+            value.Split('_', StringSplitOptions.RemoveEmptyEntries)
+                 .Select(part => char.ToUpperInvariant(part[0]) + part[1..].ToLowerInvariant()));
+    }
+
+    private static string GetTypeClass(string value)
+    {
+        return value.ToUpperInvariant() switch
+        {
+            "PAYMENT_RECOVERED" or "APPEAL_SUCCESSFUL" => "status recovered",
+            "ADJUSTED" or "CORRECTED_CLAIM" => "status adjusted",
+            "WRITTEN_OFF" => "status writeoff",
+            _ => "status neutral"
+        };
+    }
+
+    private static string DisplayNotes(string? notes)
+    {
+        if (string.IsNullOrWhiteSpace(notes))
+        {
+            return "—";
+        }
+
+        return notes.Length > 65 ? notes[..65] + "..." : notes;
+    }
+
+    private static string ShortGuid(Guid id) =>
+        id.ToString("N")[..8].ToUpperInvariant();
+
+    private sealed record ResolutionRow(
+        DenialDto Denial,
+        DenialResolutionDto Resolution);
+}

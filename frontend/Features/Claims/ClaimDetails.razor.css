@@ -84,6 +84,12 @@
     border-color: #cbd5e1;
 }
 
+.primary-button:disabled,
+.secondary-button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
 /* =========================================
    CLAIM HEADER
    ========================================= */
@@ -183,6 +189,7 @@
     color: #172b4d;
     font-size: 23px;
     font-weight: 750;
+    overflow-wrap: anywhere;
 }
 
 /* =========================================
@@ -293,10 +300,47 @@
     line-height: 1.5;
 }
 
+.notes-section {
+    padding: 0 22px 22px;
+}
+
 .two-column {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 18px;
+}
+
+.read-only-notice {
+    margin-bottom: 18px;
+    padding: 15px 18px;
+    background: #fff9ed;
+    border: 1px solid #f1dfb8;
+    border-left: 4px solid #d69e2e;
+    border-radius: 8px;
+}
+
+.read-only-notice strong {
+    color: #946200;
+    font-size: 12px;
+}
+
+.read-only-notice p {
+    margin: 5px 0 0;
+    color: #806b43;
+    font-size: 11px;
+    line-height: 1.6;
+}
+
+.submission-disclaimer,
+.attachment-info {
+    margin: 0 20px 18px;
+    padding: 12px 15px;
+    background: #f1f7fb;
+    border: 1px solid #dceaf2;
+    border-radius: 7px;
+    color: #52677a;
+    font-size: 11px;
+    line-height: 1.6;
 }
 
 /* =========================================
@@ -310,7 +354,7 @@
 
 .data-table {
     width: 100%;
-    min-width: 900px;
+    min-width: 850px;
     border-collapse: collapse;
 }
 
@@ -323,6 +367,7 @@
     text-align: left;
     text-transform: uppercase;
     letter-spacing: 0.4px;
+    white-space: nowrap;
 }
 
 .data-table td {
@@ -331,6 +376,7 @@
     color: #344563;
     font-size: 12px;
     vertical-align: middle;
+    overflow-wrap: anywhere;
 }
 
 .data-table tbody tr:hover {
@@ -373,8 +419,13 @@
     color: #167b70;
 }
 
+.status.rejected {
+    background: #fff1f0;
+    color: #c53030;
+}
+
 /* =========================================
-   CLAIM LINE FORM
+   CLAIM LINE / DIAGNOSIS / ATTACHMENT FORMS
    ========================================= */
 
 .line-form-card {
@@ -448,40 +499,9 @@
     background: #fafbfc;
 }
 
-.primary-button:disabled,
-.secondary-button:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-}
-
 /* =========================================
-   CLAIM LINE STATUS MESSAGES
+   MESSAGES
    ========================================= */
-
-.line-status-notice {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    margin: 18px;
-    padding: 16px 18px;
-    background: #fff9ed;
-    border: 1px solid #f1dfb8;
-    border-left: 4px solid #d69e2e;
-    border-radius: 8px;
-}
-
-.line-status-notice strong {
-    color: #946200;
-    font-size: 12px;
-    font-weight: 750;
-}
-
-.line-status-notice p {
-    margin: 0;
-    color: #806b43;
-    font-size: 11px;
-    line-height: 1.6;
-}
 
 .line-success-message,
 .line-error-message {
@@ -501,6 +521,26 @@
     color: #b42318;
     background: #fff1f0;
     border: 1px solid #f5c7c3;
+}
+
+.error-card {
+    padding: 22px;
+}
+
+.error-card h2 {
+    margin-top: 0;
+    font-size: 16px;
+}
+
+.error-card p {
+    color: #b42318;
+    font-size: 12px;
+}
+
+.loading-card {
+    padding: 22px;
+    color: #718096;
+    font-size: 12px;
 }
 
 /* =========================================
@@ -545,6 +585,17 @@
 .line-delete-button:disabled {
     opacity: 0.5;
     cursor: not-allowed;
+}
+
+/* =========================================
+   EMPTY STATES
+   ========================================= */
+
+.empty-state {
+    padding: 28px 20px;
+    color: #718096;
+    font-size: 12px;
+    text-align: center;
 }
 
 /* =========================================
@@ -615,6 +666,8 @@
 
     .section-heading {
         padding: 16px;
+        align-items: flex-start;
+        flex-wrap: wrap;
     }
 
     .line-form-card {

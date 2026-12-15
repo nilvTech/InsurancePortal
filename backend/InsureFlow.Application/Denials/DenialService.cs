@@ -602,17 +602,16 @@ public sealed class DenialService : IDenialService
     }
 
     private static DenialResolutionResponse MapResolution(
-        DenialResolution resolution)
+     DenialResolution resolution)
     {
         return new DenialResolutionResponse
         {
-            ExternalId = resolution.ExternalId,
+            Id = resolution.Id,
             ResolutionType = resolution.ResolutionType,
             ResolutionNotes = resolution.ResolutionNotes,
             ResolvedAmount = resolution.ResolvedAmount,
             ResolutionDateUtc = resolution.ResolutionDateUtc,
-            ResolvedByUserId = resolution.ResolvedByUserId,
-            CreatedAtUtc = resolution.CreatedAtUtc
+            ResolvedByUserId = resolution.ResolvedByUserId
         };
     }
 

@@ -1,180 +1,266 @@
+
 @page "/denials/history"
+@using insureflow_portal.Models.Denials
+@using insureflow_portal.Services.Denials
+@inject IDenialApiService DenialService
 
 <div class="history-page">
 
     <div class="page-header">
-
         <div>
-
             <div class="eyebrow">DENIAL MANAGEMENT</div>
-
             <h1>Denial History</h1>
-
-            <p>
-                Track denial activity, assignments, appeals and resolutions.
-            </p>
-
+            <p>Track denial activity, assignments, appeals and resolutions.</p>
         </div>
 
         <div class="header-actions">
-
-            <a href="/denials"
-               class="secondary-button">
-                Back to Denials
-            </a>
-
+            <a href="/denials" class="secondary-button">← Back to Denials</a>
+            <button type="button" class="refresh-button"
+                    @onclick="LoadHistoryAsync" disabled="@IsLoading">
+                Refresh
+            </button>
         </div>
-
     </div>
 
+    @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+    {
+        <div class="history-alert error-alert">@ErrorMessage</div>
+    }
 
-    <section class="table-card">
-
-        <div class="table-header">
-
-            <div>
-
-                <h2>Activity History</h2>
-
-                <p>
-                    Complete audit trail for denial cases.
-                </p>
-
+    @if (IsLoading)
+    {
+        <div class="history-state">Loading denial history...</div>
+    }
+    else
+    {
+        <div class="history-summary">
+            <div class="summary-card">
+                <span>Total Activities</span>
+                <strong>@HistoryRows.Count</strong>
             </div>
-
+            <div class="summary-card">
+                <span>Denials with Activity</span>
+                <strong>@HistoryRows.Select(x => x.Denial.ExternalId).Distinct().Count()</strong>
+            </div>
+            <div class="summary-card">
+                <span>Activity Types</span>
+                <strong>@HistoryRows.Select(x => x.Activity.ActivityType).Distinct(StringComparer.OrdinalIgnoreCase).Count()</strong>
+            </div>
+            <div class="summary-card">
+                <span>Latest Activity</span>
+                <strong class="date-value">
+                    @(HistoryRows.Count == 0
+                        ? "—"
+                        : HistoryRows.Max(x => x.Activity.ActivityDateUtc).ToLocalTime().ToString("dd MMM yyyy"))
+                </strong>
+            </div>
         </div>
 
+        @if (LoadFailureCount > 0)
+        {
+            <div class="history-alert warning-alert">
+                History could not be retrieved for @LoadFailureCount denial record(s).
+                Displayed records include only successful API responses.
+            </div>
+        }
 
-        <div class="toolbar">
-
-            <div class="search-box">
-                <span>⌕</span>
-                <input placeholder="Search denial, patient or user..." />
+        <section class="table-card">
+            <div class="table-header">
+                <div>
+                    <h2>Activity History</h2>
+                    <p>Activity records retrieved from the denial history API.</p>
+                </div>
+                <span class="record-count">@FilteredRows.Count record(s)</span>
             </div>
 
-            <select>
-                <option>All Activities</option>
-                <option>Created</option>
-                <option>Assigned</option>
-                <option>Status Changed</option>
-                <option>Appealed</option>
-                <option>Resolved</option>
-                <option>Note Added</option>
-            </select>
-
-            <select>
-                <option>All Users</option>
-                <option>Sarah Wilson</option>
-                <option>Mike Johnson</option>
-                <option>Lisa Brown</option>
-            </select>
-
-        </div>
-
-
-        <div class="timeline">
-
-            <div class="timeline-item">
-
-                <div class="timeline-icon">
-                    ✓
+            <div class="toolbar">
+                <div class="search-box">
+                    <span>⌕</span>
+                    <input placeholder="Search denial, claim, description or user..."
+                           @bind="SearchText"
+                           @bind:event="oninput" />
                 </div>
 
-                <div class="timeline-content">
-
-                    <strong>
-                        Denial assigned
-                    </strong>
-
-                    <p>
-                        DEN-2026-00142 was assigned to Sarah Wilson.
-                    </p>
-
-                    <small>
-                        Sarah Wilson · September 4, 2026 · 10:42 AM
-                    </small>
-
-                </div>
-
+                <select @bind="SelectedActivityType">
+                    <option value="">All Activities</option>
+                    @foreach (var type in AvailableActivityTypes)
+                    {
+                        <option value="@type">@FormatActivityType(type)</option>
+                    }
+                </select>
             </div>
 
+            <div class="timeline">
+                @if (FilteredRows.Count == 0)
+                {
+                    <div class="empty-state">
+                        No activity history found for the selected filters.
+                    </div>
+                }
+                else
+                {
+                    @foreach (var row in FilteredRows)
+                    {
+                        <div class="timeline-item">
+                            <div class="timeline-icon">
+                                @GetActivityIcon(row.Activity.ActivityType)
+                            </div>
 
-            <div class="timeline-item">
+                            <div class="timeline-content">
+                                <div class="activity-heading">
+                                    <strong>@FormatActivityType(row.Activity.ActivityType)</strong>
+                                    <span class="activity-type">@row.Activity.ActivityType</span>
+                                </div>
 
-                <div class="timeline-icon">
-                    A
-                </div>
+                                <p>@row.Activity.Description</p>
 
-                <div class="timeline-content">
+                                <div class="activity-metadata">
+                                    <span>
+                                        <b>Denial:</b> @row.Denial.DenialNumber
+                                    </span>
+                                    <span>
+                                        <b>Code:</b> @row.Denial.DenialCode
+                                    </span>
+                                    <span>
+                                        <b>Performed by:</b>
+                                        @(row.Activity.PerformedByUserId?.ToString() ?? "System / Not recorded")
+                                    </span>
+                                    <span>
+                                        <b>Date:</b>
+                                        @row.Activity.ActivityDateUtc.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt")
+                                    </span>
+                                </div>
 
-                    <strong>
-                        Status changed
-                    </strong>
-
-                    <p>
-                        Status changed from Assigned to In Progress.
-                    </p>
-
-                    <small>
-                        Sarah Wilson · September 4, 2026 · 10:40 AM
-                    </small>
-
-                </div>
-
+                                <div class="claim-reference">
+                                    Claim: @row.Denial.ClaimExternalId
+                                </div>
+                            </div>
+                        </div>
+                    }
+                }
             </div>
-
-
-            <div class="timeline-item">
-
-                <div class="timeline-icon">
-                    +
-                </div>
-
-                <div class="timeline-content">
-
-                    <strong>
-                        Internal note added
-                    </strong>
-
-                    <p>
-                        Payer contacted regarding retroactive authorization.
-                    </p>
-
-                    <small>
-                        Sarah Wilson · September 3, 2026 · 03:18 PM
-                    </small>
-
-                </div>
-
-            </div>
-
-
-            <div class="timeline-item">
-
-                <div class="timeline-icon">
-                    !
-                </div>
-
-                <div class="timeline-content">
-
-                    <strong>
-                        Denial created
-                    </strong>
-
-                    <p>
-                        Denial received from UnitedHealthcare with code CO-197.
-                    </p>
-
-                    <small>
-                        System · September 2, 2026 · 08:21 AM
-                    </small>
-
-                </div>
-
-            </div>
-
-        </div>
-
-    </section>
-
+        </section>
+    }
 </div>
+
+@code {
+    private List<DenialDto> Denials { get; set; } = [];
+    private List<HistoryRow> HistoryRows { get; set; } = [];
+
+    private bool IsLoading { get; set; }
+    private string? ErrorMessage { get; set; }
+
+    private string SearchText { get; set; } = string.Empty;
+    private string SelectedActivityType { get; set; } = string.Empty;
+
+    private int LoadFailureCount { get; set; }
+
+    private List<string> AvailableActivityTypes =>
+        HistoryRows
+            .Select(x => x.Activity.ActivityType)
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(x => x)
+            .ToList();
+
+    private List<HistoryRow> FilteredRows =>
+        HistoryRows
+            .Where(row =>
+                (string.IsNullOrWhiteSpace(SearchText)
+                 || row.Denial.DenialNumber.Contains(SearchText, StringComparison.OrdinalIgnoreCase)
+                 || row.Denial.DenialCode.Contains(SearchText, StringComparison.OrdinalIgnoreCase)
+                 || row.Denial.ClaimExternalId.ToString().Contains(SearchText, StringComparison.OrdinalIgnoreCase)
+                 || row.Activity.ActivityType.Contains(SearchText, StringComparison.OrdinalIgnoreCase)
+                 || row.Activity.Description.Contains(SearchText, StringComparison.OrdinalIgnoreCase)
+                 || (row.Activity.PerformedByUserId?.ToString().Contains(SearchText, StringComparison.OrdinalIgnoreCase) ?? false))
+                && (string.IsNullOrWhiteSpace(SelectedActivityType)
+                    || row.Activity.ActivityType.Equals(SelectedActivityType, StringComparison.OrdinalIgnoreCase)))
+            .OrderByDescending(x => x.Activity.ActivityDateUtc)
+            .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadHistoryAsync();
+    }
+
+    private async Task LoadHistoryAsync()
+    {
+        IsLoading = true;
+        ErrorMessage = null;
+        LoadFailureCount = 0;
+
+        try
+        {
+            var denials = await DenialService.GetDenialsAsync(
+                page: 1,
+                pageSize: 100);
+
+            Denials = denials ?? [];
+
+            var loadedRows = new List<HistoryRow>();
+
+            foreach (var denial in Denials)
+            {
+                try
+                {
+                    var activities = await DenialService.GetHistoryAsync(denial.ExternalId);
+
+                    if (activities is not null)
+                    {
+                        loadedRows.AddRange(
+                            activities.Select(activity => new HistoryRow(denial, activity)));
+                    }
+                }
+                catch
+                {
+                    LoadFailureCount++;
+                }
+            }
+
+            HistoryRows = loadedRows
+                .OrderByDescending(x => x.Activity.ActivityDateUtc)
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            HistoryRows = [];
+            ErrorMessage = $"Unable to load denial history: {ex.Message}";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private static string FormatActivityType(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return "Other";
+
+        return string.Join(" ",
+            value.Split('_', StringSplitOptions.RemoveEmptyEntries)
+                 .Select(part => char.ToUpperInvariant(part[0]) + part[1..].ToLowerInvariant()));
+    }
+
+    private static string GetActivityIcon(string activityType)
+    {
+        return activityType.ToUpperInvariant() switch
+        {
+            "CREATED" => "+",
+            "ASSIGNED" => "A",
+            "UNASSIGNED" => "U",
+            "STATUS_CHANGE" or "STATUS_CHANGED" => "S",
+            "APPEALED" => "A",
+            "RESOLVED" => "R",
+            "NOTE" or "NOTE_ADDED" => "N",
+            "CALL" => "C",
+            "EMAIL" => "E",
+            "FOLLOW_UP" => "F",
+            _ => "•"
+        };
+    }
+
+    private sealed record HistoryRow(
+        DenialDto Denial,
+        DenialActivityDto Activity);
+}

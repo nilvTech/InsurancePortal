@@ -1,178 +1,759 @@
+
 @page "/claims/submission"
+
+@using System.Globalization
+@using System.Net
+@using insureflow_portal.Models.Claims
+@using insureflow_portal.Services.Api
+@using insureflow_portal.Services.Claims
+
+@inject IClaimApiService ClaimService
+@inject NavigationManager NavigationManager
 
 <div class="claims-page">
 
     <div class="page-header">
-
         <div>
-            <div class="eyebrow">CLAIM TRANSMISSION</div>
+            <div class="eyebrow">CLAIM MANAGEMENT</div>
             <h1>Claim Submission</h1>
-            <p>Review submission readiness and transmit the claim to the payer or clearinghouse.</p>
+            <p>Review claim validation and record the submission in InsureFlow.</p>
         </div>
 
         <div class="header-actions">
-            <a href="/claims/details" class="secondary-button">← Claim Details</a>
+            <a href="/claims" class="secondary-button">Back to Claims</a>
         </div>
-
     </div>
 
-    <div class="submission-banner">
+    @if (IsLoading)
+    {
+        <section class="content-card">
+            <div class="loading-state">
+                Loading claim submission details...
+            </div>
+        </section>
+    }
+    else if (Claim is null)
+    {
+        <section class="content-card">
+            <div class="section-heading">
+                <h2>Unable to Load Claim</h2>
+                <p>@ErrorMessage</p>
+            </div>
 
-        <div class="banner-icon">✓</div>
+            <div class="submission-footer">
+                <a href="/claims" class="secondary-button">Back to Claims</a>
+                <button type="button"
+                        class="primary-button"
+                        @onclick="LoadAsync">
+                    Retry
+                </button>
+            </div>
+        </section>
+    }
+    else
+    {
+        @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+        {
+            <div class="submission-error">
+                @ErrorMessage
+            </div>
+        }
 
-        <div>
-            <strong>Claim is ready for submission</strong>
-            <p>All required claim validation checks have passed.</p>
+        @if (!string.IsNullOrWhiteSpace(SuccessMessage))
+        {
+            <div class="submission-success">
+                @SuccessMessage
+            </div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(ActionError))
+        {
+            <div class="submission-error">
+                @ActionError
+            </div>
+        }
+
+        <!-- SUBMISSION STATUS BANNER -->
+        <div class="submission-banner">
+            <div class="banner-icon">
+                @(IsSubmitted ? "✓" : CanSubmit ? "✓" : "!")
+            </div>
+
+            <div class="banner-content">
+                @if (IsSubmitted)
+                {
+                    <strong>Submission recorded successfully</strong>
+                    <p>The local submission record has been saved in InsureFlow.</p>
+                }
+                else if (CanSubmit)
+                {
+                    <strong>Claim is ready for submission</strong>
+                    <p>Validation passed. You can now record the submission.</p>
+                }
+                else if (Validation is null)
+                {
+                    <strong>Claim validation is required</strong>
+                    <p>Run claim validation before recording the submission.</p>
+                }
+                else if (!Validation.IsValid)
+                {
+                    <strong>Claim validation failed</strong>
+                    <p>Resolve the validation errors before submitting this claim.</p>
+                }
+                else
+                {
+                    <strong>Claim cannot be submitted in its current status</strong>
+                    <p>Only eligible draft claims can be submitted through this workflow.</p>
+                }
+            </div>
+
+            <span class="status @GetStatusClass(Claim.Status)">
+                @Claim.Status
+            </span>
         </div>
 
-        <span class="status ready">Ready</span>
-
-    </div>
-
-    <section class="content-card">
-
-        <div class="section-heading">
-            <div>
-                <h2>Submission Information</h2>
-                <p>Claim and payer transmission details.</p>
+        <!-- CLAIM INFORMATION -->
+        <section class="content-card">
+            <div class="section-heading">
+                <div>
+                    <h2>Submission Information</h2>
+                    <p>Claim details retrieved from the InsureFlow API.</p>
+                </div>
             </div>
+
+            <div class="detail-grid">
+                <div class="detail-item">
+                    <span>Claim Number</span>
+                    <strong>@Claim.ClaimNumber</strong>
+                </div>
+
+                <div class="detail-item">
+                    <span>Claim Type</span>
+                    <strong>@Claim.ClaimType</strong>
+                </div>
+
+                <div class="detail-item">
+                    <span>Claim Status</span>
+                    <strong>
+                        <span class="status @GetStatusClass(Claim.Status)">
+                            @Claim.Status
+                        </span>
+                    </strong>
+                </div>
+
+                <div class="detail-item">
+                    <span>Patient ID</span>
+                    <strong class="identifier">@Claim.PatientId</strong>
+                </div>
+
+                <div class="detail-item">
+                    <span>Patient Insurance ID</span>
+                    <strong class="identifier">@Claim.PatientInsuranceId</strong>
+                </div>
+
+                <div class="detail-item">
+                    <span>Payer ID</span>
+                    <strong class="identifier">@Claim.PayerId</strong>
+                </div>
+
+                <div class="detail-item">
+                    <span>Provider ID</span>
+                    <strong class="identifier">@Claim.ProviderId</strong>
+                </div>
+
+                <div class="detail-item">
+                    <span>Total Charge</span>
+                    <strong>@FormatCurrency(Claim.TotalChargeAmount)</strong>
+                </div>
+
+                <div class="detail-item">
+                    <span>Service From</span>
+                    <strong>@Claim.ServiceFrom.ToString("MM/dd/yyyy")</strong>
+                </div>
+
+                <div class="detail-item">
+                    <span>Service To</span>
+                    <strong>@Claim.ServiceTo.ToString("MM/dd/yyyy")</strong>
+                </div>
+
+                <div class="detail-item">
+                    <span>Claim Lines</span>
+                    <strong>@(Claim.Lines?.Count ?? 0)</strong>
+                </div>
+
+                <div class="detail-item">
+                    <span>Created At</span>
+                    <strong>@Claim.CreatedAtUtc.ToLocalTime().ToString("MM/dd/yyyy hh:mm tt")</strong>
+                </div>
+            </div>
+        </section>
+
+        <!-- VALIDATION -->
+        <section class="content-card">
+            <div class="section-heading">
+                <div>
+                    <h2>Claim Validation</h2>
+                    <p>Latest validation result retrieved from the API.</p>
+                </div>
+
+                <a class="secondary-button"
+                   href="@($"/claims/validation?id={Claim.Id}")">
+                    Open Validation
+                </a>
+            </div>
+
+            @if (Validation is null)
+            {
+                <div class="empty-state">
+                    <strong>No validation result available</strong>
+                    <p>Run claim validation before recording submission.</p>
+
+                    <a class="primary-button"
+                       href="@($"/claims/validation?id={Claim.Id}")">
+                        Validate Claim
+                    </a>
+                </div>
+            }
+            else
+            {
+                <div class="check-list">
+                    <div class="check-row">
+                        <span class="check-icon @(Validation.IsValid ? "passed" : "failed")">
+                            @(Validation.IsValid ? "✓" : "!")
+                        </span>
+
+                        <div class="check-description">
+                            <strong>Claim Validation</strong>
+                            <small>
+                                @(Validation.IsValid
+                                    ? "Claim validation completed successfully."
+                                    : "Claim validation contains blocking errors.")
+                            </small>
+                        </div>
+
+                        <span class="check-status @(Validation.IsValid ? "passed-text" : "failed-text")">
+                            @(Validation.IsValid ? "Passed" : "Failed")
+                        </span>
+                    </div>
+                </div>
+
+                <div class="detail-grid">
+                    <div class="detail-item">
+                        <span>Calculated Charge</span>
+                        <strong>@FormatCurrency(Validation.CalculatedTotalChargeAmount)</strong>
+                    </div>
+
+                    <div class="detail-item">
+                        <span>Validation Date</span>
+                        <strong>
+                            @Validation.ValidatedAtUtc.ToLocalTime().ToString("MM/dd/yyyy hh:mm tt")
+                        </strong>
+                    </div>
+
+                    <div class="detail-item">
+                        <span>Errors</span>
+                        <strong>@Validation.Errors.Count</strong>
+                    </div>
+
+                    <div class="detail-item">
+                        <span>Warnings</span>
+                        <strong>@Validation.Warnings.Count</strong>
+                    </div>
+                </div>
+
+                @if (Validation.Errors.Count > 0)
+                {
+                    <div class="validation-errors">
+                        <strong>Validation Errors</strong>
+                        <ul>
+                            @foreach (var error in Validation.Errors)
+                            {
+                                <li>@error</li>
+                            }
+                        </ul>
+                    </div>
+                }
+
+                @if (Validation.Warnings.Count > 0)
+                {
+                    <div class="validation-warnings">
+                        <strong>Validation Warnings</strong>
+                        <ul>
+                            @foreach (var warning in Validation.Warnings)
+                            {
+                                <li>@warning</li>
+                            }
+                        </ul>
+                    </div>
+                }
+            }
+        </section>
+
+        <!-- CLAIM LINES -->
+        <section class="content-card">
+            <div class="section-heading">
+                <div>
+                    <h2>Claim Lines</h2>
+                    <p>Procedure and charge details associated with this claim.</p>
+                </div>
+            </div>
+
+            @if (Claim.Lines is { Count: > 0 })
+            {
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Line</th>
+                                <th>Procedure Code</th>
+                                <th>Units</th>
+                                <th>Service Date</th>
+                                <th>Charge</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            @foreach (var line in Claim.Lines)
+                            {
+                                <tr>
+                                    <td>@line.LineNumber</td>
+                                    <td>@line.ProcedureCode</td>
+                                    <td>@line.Units</td>
+                                    <td>@line.ServiceDate.ToString("MM/dd/yyyy")</td>
+                                    <td>@FormatCurrency(line.ChargeAmount)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            else
+            {
+                <div class="empty-state">
+                    No claim lines are available.
+                </div>
+            }
+        </section>
+
+        <!-- SUBMISSION RECORD -->
+        @if (IsSubmitted)
+        {
+            <section class="content-card">
+                <div class="section-heading">
+                    <div>
+                        <h2>Submission Record</h2>
+                        <p>Submission information saved in the InsureFlow database.</p>
+                    </div>
+                </div>
+
+                @if (Response is not null)
+                {
+                    <div class="detail-grid">
+                        <div class="detail-item">
+                            <span>Submission Reference</span>
+                            <strong>@Response.SubmissionReference</strong>
+                        </div>
+
+                        <div class="detail-item">
+                            <span>Claim Status</span>
+                            <strong>@Response.ClaimStatus</strong>
+                        </div>
+
+                        <div class="detail-item">
+                            <span>Submitted At</span>
+                            <strong>
+                                @(Response.SubmittedAtUtc?.ToLocalTime().ToString("MM/dd/yyyy hh:mm:ss tt") ?? "Not available")
+                            </strong>
+                        </div>
+
+                        <div class="detail-item">
+                            <span>Payer Claim Number</span>
+                            <strong>@(Response.PayerClaimNumber ?? "Not assigned")</strong>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="empty-state">
+                        The claim is marked as submitted, but submission response details are not available.
+                    </div>
+                }
+
+                <p class="submission-note">
+                    This is a local database submission record. No external payer or clearinghouse
+                    transmission has been performed.
+                </p>
+            </section>
+        }
+
+        <!-- CLAIM HISTORY -->
+        <section class="content-card">
+            <div class="section-heading">
+                <div>
+                    <h2>Claim History</h2>
+                    <p>Recorded claim activities and status changes.</p>
+                </div>
+
+                <a class="secondary-button"
+                   href="@($"/claims/history?id={Claim.Id}")">
+                    View Full History
+                </a>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(HistoryMessage))
+            {
+                <div class="inline-message">
+                    @HistoryMessage
+                </div>
+            }
+            else if (History.Count > 0)
+            {
+                <div class="check-list">
+                    @foreach (var item in History.OrderByDescending(x => x.ChangedAt))
+                    {
+                        <div class="check-row history-row">
+                            <div class="check-description">
+                                <strong>@item.FromStatus → @item.ToStatus</strong>
+
+                                @if (!string.IsNullOrWhiteSpace(item.Note))
+                                {
+                                    <small>@item.Note</small>
+                                }
+
+                                <small>
+                                    @item.ChangedAt.ToLocalTime().ToString("MM/dd/yyyy hh:mm:ss tt")
+                                </small>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="empty-state">
+                    No claim history records are available.
+                </div>
+            }
+        </section>
+
+        <!-- FOOTER ACTIONS -->
+        <div class="submission-footer">
+            <a href="@($"/claims/details?id={Claim.Id}")"
+               class="secondary-button">
+                Back to Claim Details
+            </a>
+
+            @if (IsSubmitted)
+            {
+                <button class="primary-button" disabled>
+                    Submission Recorded
+                </button>
+            }
+            else
+            {
+                <button type="button"
+        class="btn-primary"
+        disabled="@(!CanSubmit)"
+        @onclick="SubmitAsync">
+    Record Submission
+</button>
+            }
         </div>
 
-        <div class="detail-grid">
-
-            <div class="detail-item">
-                <span>Claim Number</span>
-                <strong>CLM-2026-001248</strong>
-            </div>
-
-            <div class="detail-item">
-                <span>Claim Type</span>
-                <strong>Professional</strong>
-            </div>
-
-            <div class="detail-item">
-                <span>Transaction</span>
-                <strong>837P</strong>
-            </div>
-
-            <div class="detail-item">
-                <span>Payer</span>
-                <strong>Blue Cross Blue Shield</strong>
-            </div>
-
-            <div class="detail-item">
-                <span>Payer ID</span>
-                <strong>12345</strong>
-            </div>
-
-            <div class="detail-item">
-                <span>Total Charge</span>
-                <strong>$1,250.00</strong>
-            </div>
-
-        </div>
-
-    </section>
-
-    <section class="content-card">
-
-        <div class="section-heading">
-            <div>
-                <h2>Readiness Checks</h2>
-                <p>Required checks before transmission.</p>
-            </div>
-        </div>
-
-        <div class="check-list">
-
-            <div class="check-row">
-                <span class="check-icon">✓</span>
-                <div>
-                    <strong>Claim Validation</strong>
-                    <small>All required claim fields validated.</small>
-                </div>
-                <span class="check-status">Passed</span>
-            </div>
-
-            <div class="check-row">
-                <span class="check-icon">✓</span>
-                <div>
-                    <strong>Claim Scrubbing</strong>
-                    <small>No blocking scrubber errors found.</small>
-                </div>
-                <span class="check-status">Passed</span>
-            </div>
-
-            <div class="check-row">
-                <span class="check-icon">✓</span>
-                <div>
-                    <strong>Eligibility</strong>
-                    <small>Coverage verified for date of service.</small>
-                </div>
-                <span class="check-status">Verified</span>
-            </div>
-
-            <div class="check-row">
-                <span class="check-icon">✓</span>
-                <div>
-                    <strong>Authorization</strong>
-                    <small>Required authorization is available.</small>
-                </div>
-                <span class="check-status">Verified</span>
-            </div>
-
-        </div>
-
-    </section>
-
-    <section class="content-card">
-
-        <div class="section-heading">
-            <div>
-                <h2>Transmission Method</h2>
-                <p>Select how this claim will be transmitted.</p>
-            </div>
-        </div>
-
-        <div class="submission-options">
-
-            <label class="submission-option selected">
-                <input type="radio" checked />
-
-                <div>
-                    <strong>Clearinghouse</strong>
-                    <small>Submit using configured clearinghouse connection.</small>
-                </div>
-            </label>
-
-            <label class="submission-option">
-                <input type="radio" />
-
-                <div>
-                    <strong>Payer API</strong>
-                    <small>Submit directly using payer API integration.</small>
-                </div>
-            </label>
-
-            <label class="submission-option">
-                <input type="radio" />
-
-                <div>
-                    <strong>Manual / File Export</strong>
-                    <small>Generate transaction file for manual transmission.</small>
-                </div>
-            </label>
-
-        </div>
-
-    </section>
-
-    <div class="submission-footer">
-
-        <a href="/claims/details" class="secondary-button">Cancel</a>
-
-        <button class="primary-button">Submit Claim →</button>
-
-    </div>
-
+        <p class="submission-note footer-note">
+            Recording a submission updates the InsureFlow database only.
+            External payer or clearinghouse transmission is not enabled.
+        </p>
+    }
 </div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "id")]
+    public Guid? Id { get; set; }
+
+    // Backward compatibility with existing claimId links.
+    [SupplyParameterFromQuery(Name = "claimId")]
+    public Guid? ClaimId { get; set; }
+
+    private ClaimDto? Claim;
+    private ClaimValidationDto? Validation;
+    private ClaimSubmissionResponseDto? Response;
+    private List<ClaimHistoryDto> History = [];
+
+    private bool IsLoading = true;
+    private bool IsSubmitting;
+
+    private string? ErrorMessage;
+    private string? ActionError;
+    private string? SuccessMessage;
+    private string? HistoryMessage;
+
+    private Guid? EffectiveClaimId => Id ?? ClaimId;
+
+    private bool IsSubmitted =>
+        Claim is not null &&
+        string.Equals(
+            Claim.Status,
+            "SUBMITTED",
+            StringComparison.OrdinalIgnoreCase);
+
+private bool CanSubmit =>
+    Claim is not null &&
+    string.Equals(
+        Claim.Status,
+        "READY_TO_SUBMIT",
+        StringComparison.OrdinalIgnoreCase) &&
+    Validation is { IsValid: true } &&
+    !IsSubmitting;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        await LoadDataAsync(clearMessages: true);
+    }
+
+    private async Task LoadDataAsync(bool clearMessages)
+    {
+        IsLoading = true;
+
+        ErrorMessage = null;
+        ActionError = null;
+        HistoryMessage = null;
+
+        if (clearMessages)
+        {
+            SuccessMessage = null;
+        }
+
+        Claim = null;
+        Validation = null;
+        Response = null;
+        History = [];
+
+        try
+        {
+            if (!EffectiveClaimId.HasValue ||
+                EffectiveClaimId.Value == Guid.Empty)
+            {
+                ErrorMessage =
+                    "A valid claim ID is required. Open this page from a claim record.";
+                return;
+            }
+
+            var id = EffectiveClaimId.Value;
+
+            Claim = await ClaimService.GetClaimByIdAsync(id);
+
+            if (Claim is null)
+            {
+                ErrorMessage =
+                    "Claim not found. Verify the claim ID and try again.";
+                return;
+            }
+
+            await LoadValidationAsync(id);
+
+            if (IsSubmitted)
+            {
+                await LoadSubmissionResponseAsync(id);
+            }
+
+            await LoadHistoryAsync(id);
+        }
+        catch (ApiException ex) when (
+            ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            Claim = null;
+            ErrorMessage =
+                "Claim not found. The claim may have been deleted, or the supplied ID is incorrect.";
+        }
+        catch (ApiException ex) when (
+            ex.StatusCode == HttpStatusCode.Unauthorized ||
+            ex.StatusCode == HttpStatusCode.Forbidden)
+        {
+            Claim = null;
+            ErrorMessage =
+                "You do not have permission to access this claim.";
+        }
+        catch (ApiException ex)
+        {
+            Claim = null;
+            ErrorMessage =
+                $"Unable to retrieve the claim. API returned HTTP {(int)ex.StatusCode}.";
+        }
+        catch (HttpRequestException)
+        {
+            Claim = null;
+            ErrorMessage =
+                "Unable to connect to the InsureFlow API. Check whether the backend is running.";
+        }
+        catch (Exception)
+        {
+            Claim = null;
+            ErrorMessage =
+                "An unexpected error occurred while retrieving the claim.";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private async Task LoadValidationAsync(Guid id)
+    {
+        try
+        {
+            Validation = await ClaimService.GetValidationAsync(id);
+        }
+        catch (ApiException ex) when (
+            ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            Validation = null;
+        }
+        catch (Exception)
+        {
+            Validation = null;
+            ActionError =
+                "The claim was loaded, but its validation result could not be retrieved.";
+        }
+    }
+
+    private async Task LoadSubmissionResponseAsync(Guid id)
+    {
+        try
+        {
+            Response = await ClaimService.GetSubmissionResponseAsync(id);
+        }
+        catch (ApiException ex) when (
+            ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            Response = null;
+        }
+        catch (Exception)
+        {
+            ActionError =
+                "The claim is submitted, but its submission response details could not be retrieved.";
+        }
+    }
+
+    private async Task LoadHistoryAsync(Guid id)
+    {
+        try
+        {
+            History = await ClaimService.GetHistoryAsync(id) ?? [];
+        }
+        catch (Exception)
+        {
+            HistoryMessage =
+                "Claim history could not be retrieved at this time.";
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (!CanSubmit ||
+            !EffectiveClaimId.HasValue ||
+            IsSubmitting)
+        {
+            return;
+        }
+
+        IsSubmitting = true;
+        ActionError = null;
+        SuccessMessage = null;
+
+        try
+        {
+            var submittedClaim =
+                await ClaimService.SubmitClaimAsync(EffectiveClaimId.Value);
+
+            if (!EffectiveClaimId.HasValue)
+            {
+                ErrorMessage = "Claim ID is missing.";
+                return;
+            }
+
+
+            if (submittedClaim is null)
+            {
+                ActionError =
+                    "The submission request did not return an updated claim. Refresh the page to verify its status.";
+                return;
+            }
+
+            SuccessMessage =
+                "The local submission record was saved successfully.";
+
+            await LoadDataAsync(clearMessages: false);
+
+            if (!IsSubmitted)
+            {
+                ActionError =
+                    "The submission request completed, but the refreshed claim status is not SUBMITTED. Verify the claim record.";
+            }
+        }
+        catch (ApiException ex) when (
+            ex.StatusCode == HttpStatusCode.Conflict)
+        {
+            ActionError =
+                "The claim cannot be submitted in its current state. Refresh the claim and review its latest status and validation.";
+        }
+        catch (ApiException ex) when (
+            ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            ActionError =
+                "The claim could not be found. Refresh the page and verify the claim ID.";
+        }
+        catch (ApiException ex) when (
+            ex.StatusCode == HttpStatusCode.Unauthorized ||
+            ex.StatusCode == HttpStatusCode.Forbidden)
+        {
+            ActionError =
+                "You do not have permission to submit this claim.";
+        }
+        catch (ApiException ex)
+        {
+            ActionError =
+                $"Unable to record submission. API returned HTTP {(int)ex.StatusCode}.";
+        }
+        catch (HttpRequestException)
+        {
+            ActionError =
+                "Unable to connect to the InsureFlow API. Check whether the backend is running.";
+        }
+        catch (Exception)
+        {
+            ActionError =
+                "An unexpected error occurred while recording the submission.";
+        }
+        finally
+        {
+            IsSubmitting = false;
+        }
+    }
+
+    private static string FormatCurrency(decimal amount)
+    {
+        return amount.ToString(
+            "C2",
+            CultureInfo.GetCultureInfo("en-US"));
+    }
+
+    private static string GetStatusClass(string? status)
+    {
+        return status?.Trim().ToUpperInvariant() switch
+        {
+            "SUBMITTED" => "submitted",
+            "PAID" => "paid",
+            "DENIED" => "rejected",
+            "REJECTED" => "rejected",
+            "PENDING" => "pending",
+            "DRAFT" => "draft",
+            _ => "pending"
+        };
+    }
+}

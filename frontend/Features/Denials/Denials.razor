@@ -1,778 +1,686 @@
 @page "/denials"
 
+@using System.Globalization
+@using insureflow_portal.Models.Denials
+@using insureflow_portal.Models.Dashboard
+@using insureflow_portal.Services.Denials
+@using insureflow_portal.Services.Dashboard
+
+@inject IDenialApiService DenialService
+@inject IDashboardApiService DashboardService
+@inject NavigationManager NavigationManager
+
+<PageTitle>Denials | InsureFlow</PageTitle>
+
 <div class="denials-page">
 
-    <!-- PAGE HEADER -->
     <div class="page-header">
-
         <div>
             <div class="eyebrow">REVENUE CYCLE MANAGEMENT</div>
-
-            <h1>Denials</h1>
-
-            <p>
-                Monitor, assign, analyze and resolve insurance claim denials.
-            </p>
+            <h1>Denials Management</h1>
+            <p>Monitor, manage, and resolve insurance claim denials.</p>
         </div>
 
         <div class="header-actions">
-
-            <a href="/denials/create" class="primary-button">
+            <button class="primary-button" @onclick="CreateDenial">
                 + Create Denial
-            </a>
-
-            <button class="secondary-button">
-                Export
             </button>
+        </div>
+    </div>
+
+    <!-- COMPACT DENIAL OVERVIEW -->
+    <div class="overview-panel">
+
+        <div class="summary-grid">
+
+            <div class="summary-card amount-card">
+                <div class="summary-label">TOTAL DENIED AMOUNT</div>
+                <strong>
+                    @(Dashboard is null
+                        ? "--"
+                        : FormatAmount(Dashboard.TotalDeniedAmount))
+                </strong>
+                <small>
+                    @(Dashboard is null
+                        ? "Summary unavailable"
+                        : $"{Dashboard.Total:N0} denial records")
+                </small>
+            </div>
+
+            <div class="summary-card">
+                <div class="summary-label">NEW / OPEN</div>
+                <strong>@DisplayStatusCount("NEW", "OPEN")</strong>
+                <small>Awaiting review</small>
+            </div>
+
+            <div class="summary-card">
+                <div class="summary-label">ACTIVE</div>
+                <strong>@DisplayStatusCount("ASSIGNED", "IN_PROGRESS")</strong>
+                <small>Assigned / In progress</small>
+            </div>
+
+            <div class="summary-card">
+                <div class="summary-label">APPEALED</div>
+                <strong>@DisplayStatusCount("APPEALED", "APPEAL_IN_PROGRESS")</strong>
+                <small>Appeal process</small>
+            </div>
+
+            <div class="summary-card">
+                <div class="summary-label">RESOLVED / CLOSED</div>
+                <strong>@DisplayStatusCount("RESOLVED", "CLOSED")</strong>
+                <small>Completed denials</small>
+            </div>
+
+        </div>
+
+        <!-- CATEGORY COUNTS INTEGRATED WITH MAIN OVERVIEW -->
+        <div class="category-summary">
+
+            <div class="category-summary-title">
+                Denial Categories
+                <span>Based on currently loaded records</span>
+            </div>
+
+            @if (IsLoading)
+            {
+                <span class="category-summary-empty">Loading categories...</span>
+            }
+            else if (DenialRecords.Count == 0)
+            {
+                <span class="category-summary-empty">No category data available.</span>
+            }
+            else
+            {
+                <div class="category-chips">
+
+                    @foreach (var category in CategoryBreakdown)
+                    {
+                        <span class="category-chip" @key="category.Name">
+                            <span class="category-chip-name">
+                                @FormatCategory(category.Name)
+                            </span>
+                            <strong>@category.Count</strong>
+                        </span>
+                    }
+
+                </div>
+            }
 
         </div>
 
     </div>
 
+    @if (!string.IsNullOrWhiteSpace(DashboardErrorMessage))
+    {
+        <div class="denial-message">
+            @DashboardErrorMessage
 
-    <!-- SUMMARY -->
-    <div class="summary-grid">
-
-        <div class="summary-card">
-            <div class="summary-icon">
-                $
-            </div>
-
-            <div>
-                <span>Total Denials</span>
-                <strong>$184,720</strong>
-                <small>142 denial records</small>
-            </div>
+            <button class="secondary-button" @onclick="LoadDashboardAsync">
+                Retry Summary
+            </button>
         </div>
+    }
 
+    <!-- QUICK NAVIGATION -->
+    <div class="quick-links">
 
-        <div class="summary-card">
-            <div class="summary-icon warning">
-                !
-            </div>
+        <button class="quick-link" @onclick="OpenAppeals">
+            Appeals
+        </button>
 
-            <div>
-                <span>New Denials</span>
-                <strong>32</strong>
-                <small>Requires review</small>
-            </div>
-        </div>
+        <button class="quick-link" @onclick="OpenAssignments">
+            Assignments
+        </button>
 
+        <button class="quick-link" @onclick="OpenActivities">
+            Activities
+        </button>
 
-        <div class="summary-card">
-            <div class="summary-icon">
-                A
-            </div>
+        <button class="quick-link" @onclick="OpenAttachments">
+            Attachments
+        </button>
 
-            <div>
-                <span>Assigned</span>
-                <strong>24</strong>
-                <small>Assigned to teams</small>
-            </div>
-        </div>
+        <button class="quick-link" @onclick="OpenPayerResponses">
+            Payer Responses
+        </button>
 
+        <button class="quick-link" @onclick="OpenResolutions">
+            Resolutions
+        </button>
 
-        <div class="summary-card">
-            <div class="summary-icon">
-                →
-            </div>
+        <button class="quick-link" @onclick="OpenReasons">
+            Denial Reasons
+        </button>
 
-            <div>
-                <span>In Progress</span>
-                <strong>38</strong>
-                <small>Under investigation</small>
-            </div>
-        </div>
-
-
-        <div class="summary-card">
-            <div class="summary-icon">
-                AP
-            </div>
-
-            <div>
-                <span>Appealed</span>
-                <strong>17</strong>
-                <small>Awaiting payer response</small>
-            </div>
-        </div>
-
-
-        <div class="summary-card">
-            <div class="summary-icon">
-                ✓
-            </div>
-
-            <div>
-                <span>Resolved</span>
-                <strong>31</strong>
-                <small>Closed denials</small>
-            </div>
-        </div>
-
-
-        <div class="summary-card">
-            <div class="summary-icon warning">
-                $
-            </div>
-
-            <div>
-                <span>Recoverable Amount</span>
-                <strong>$96,420</strong>
-                <small>Potential recovery</small>
-            </div>
-        </div>
-
-
-        <div class="summary-card">
-            <div class="summary-icon warning">
-                D
-            </div>
-
-            <div>
-                <span>Over 30 Days</span>
-                <strong>19</strong>
-                <small>Requires escalation</small>
-            </div>
-        </div>
+        <button class="quick-link" @onclick="OpenHistory">
+            Denial History
+        </button>
 
     </div>
 
+    <!-- DENIAL RECORDS -->
+    <div class="content-card">
 
-    <!-- QUICK ACTIONS -->
-    <div class="quick-actions">
-
-        <a href="/denials/create">
-
-            <span>+</span>
-
+        <div class="section-header">
             <div>
-                <strong>Create Denial</strong>
-                <small>Record a denial manually</small>
+                <h2>Denial Records</h2>
+                <p>Search, filter and manage insurance claim denials.</p>
             </div>
 
-        </a>
+            <div class="toolbar">
+                <button class="secondary-button"
+                        @onclick="RefreshAsync"
+                        disabled="@IsLoading">
+                    Refresh
+                </button>
+            </div>
+        </div>
 
+        <!-- FILTERS -->
+        <div class="filter-section">
 
-        <a href="/denials?status=New">
-
-            <span>N</span>
-
-            <div>
-                <strong>New Denials</strong>
-                <small>Review newly received denials</small>
+            <div class="filter-field search-field">
+                <label>Search</label>
+                <input type="text"
+                       placeholder="Denial number, code or reason..."
+                       @bind="SearchText"
+                       @bind:event="oninput"
+                       @bind:after="SearchAsync" />
             </div>
 
-        </a>
+            <div class="filter-field">
+                <label>Status</label>
 
+                <select @bind="SelectedStatus"
+                        @bind:after="ApplyFiltersAsync">
 
-        <a href="/denials?status=Assigned">
+                    <option value="">All Statuses</option>
+                    <option value="NEW">New</option>
+                    <option value="OPEN">Open</option>
+                    <option value="ASSIGNED">Assigned</option>
+                    <option value="IN_PROGRESS">In Progress</option>
+                    <option value="APPEALED">Appealed</option>
+                    <option value="APPEAL_IN_PROGRESS">Appeal In Progress</option>
+                    <option value="RESOLVED">Resolved</option>
+                    <option value="CLOSED">Closed</option>
 
-            <span>A</span>
-
-            <div>
-                <strong>Assigned</strong>
-                <small>View assigned work</small>
+                </select>
             </div>
 
-        </a>
+            <div class="filter-field">
+                <label>Category</label>
 
+                <select @bind="SelectedCategory"
+                        @bind:after="ApplyFiltersAsync">
 
-        <a href="/denials?status=Appealed">
+                    <option value="">All Categories</option>
 
-            <span>AP</span>
+                    @foreach (var category in AvailableCategories)
+                    {
+                        <option value="@category">@FormatCategory(category)</option>
+                    }
 
-            <div>
-                <strong>Appeals</strong>
-                <small>Track submitted appeals</small>
+                </select>
             </div>
 
-        </a>
+            <div class="filter-field filter-action">
+                <label>&nbsp;</label>
 
-
-        <a href="/denials/history">
-
-            <span>H</span>
-
-            <div>
-                <strong>Denial History</strong>
-                <small>View denial activity</small>
+                <button class="secondary-button"
+                        @onclick="ClearFiltersAsync">
+                    Clear Filters
+                </button>
             </div>
-
-        </a>
-
-    </div>
-
-
-    <!-- ANALYTICS -->
-    <div class="analytics-grid">
-
-        <section class="analytics-card">
-
-            <div class="card-header">
-
-                <div>
-                    <h2>Denial by Payer</h2>
-                    <p>Highest denial volume by insurance payer</p>
-                </div>
-
-                <a href="/payers">View Payers</a>
-
-            </div>
-
-            <div class="analytics-list">
-
-                <div class="analytics-row">
-                    <div>
-                        <strong>UnitedHealthcare</strong>
-                        <small>34 denials</small>
-                    </div>
-
-                    <div class="bar-container">
-                        <div class="bar" style="width: 82%;"></div>
-                    </div>
-
-                    <strong>$48,620</strong>
-                </div>
-
-
-                <div class="analytics-row">
-                    <div>
-                        <strong>Aetna</strong>
-                        <small>27 denials</small>
-                    </div>
-
-                    <div class="bar-container">
-                        <div class="bar" style="width: 67%;"></div>
-                    </div>
-
-                    <strong>$36,410</strong>
-                </div>
-
-
-                <div class="analytics-row">
-                    <div>
-                        <strong>BCBS</strong>
-                        <small>24 denials</small>
-                    </div>
-
-                    <div class="bar-container">
-                        <div class="bar" style="width: 58%;"></div>
-                    </div>
-
-                    <strong>$29,840</strong>
-                </div>
-
-
-                <div class="analytics-row">
-                    <div>
-                        <strong>Cigna</strong>
-                        <small>19 denials</small>
-                    </div>
-
-                    <div class="bar-container">
-                        <div class="bar" style="width: 46%;"></div>
-                    </div>
-
-                    <strong>$24,260</strong>
-                </div>
-
-            </div>
-
-        </section>
-
-
-        <section class="analytics-card">
-
-            <div class="card-header">
-
-                <div>
-                    <h2>Denial by Reason</h2>
-                    <p>Primary denial categories</p>
-                </div>
-
-            </div>
-
-            <div class="reason-grid">
-
-                <div class="reason-card">
-                    <strong>28</strong>
-                    <span>Authorization</span>
-                    <small>$38,420</small>
-                </div>
-
-                <div class="reason-card">
-                    <strong>24</strong>
-                    <span>Eligibility</span>
-                    <small>$29,850</small>
-                </div>
-
-                <div class="reason-card">
-                    <strong>21</strong>
-                    <span>Medical Necessity</span>
-                    <small>$27,640</small>
-                </div>
-
-                <div class="reason-card">
-                    <strong>18</strong>
-                    <span>Timely Filing</span>
-                    <small>$21,420</small>
-                </div>
-
-                <div class="reason-card">
-                    <strong>15</strong>
-                    <span>Duplicate Claim</span>
-                    <small>$18,230</small>
-                </div>
-
-                <div class="reason-card">
-                    <strong>11</strong>
-                    <span>Coding</span>
-                    <small>$14,670</small>
-                </div>
-
-            </div>
-
-        </section>
-
-    </div>
-
-
-    <!-- DENIAL TABLE -->
-    <section class="table-card">
-
-        <div class="table-header">
-
-            <div>
-                <h2>Denial Work Queue</h2>
-                <p>Review and manage active denial cases</p>
-            </div>
-
-            <a href="/denials/history">
-                View History
-            </a>
 
         </div>
 
+        <!-- TABLE STATES -->
+        @if (IsLoading)
+        {
+            <div class="empty-state">
+                Loading denial records...
+            </div>
+        }
+        else if (!string.IsNullOrWhiteSpace(ErrorMessage))
+        {
+            <div class="denial-message">
+                @ErrorMessage
 
-        <!-- FILTER TOOLBAR -->
-        <div class="toolbar">
+                <button class="secondary-button" @onclick="LoadDenialsAsync">
+                    Try Again
+                </button>
+            </div>
+        }
+        else if (DenialRecords.Count == 0)
+        {
+            <div class="empty-state">
+                <p>No denial records found.</p>
 
-            <div class="search-box">
-                <span>⌕</span>
-                <input placeholder="Search patient, claim, denial code or payer..." />
+                <button class="primary-button" @onclick="CreateDenial">
+                    Create Denial
+                </button>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+
+                <table class="denials-table">
+
+                    <thead>
+                        <tr>
+                            <th>Denial Number</th>
+                            <th>Claim ID</th>
+                            <th>Denial Code</th>
+                            <th>Category</th>
+                            <th>Reason</th>
+                            <th>Denied Amount</th>
+                            <th>Denial Date</th>
+                            <th>Assigned To</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        @foreach (var denial in DenialRecords)
+                        {
+                            <tr @key="denial.ExternalId">
+
+                                <td>
+                                    <strong>@denial.DenialNumber</strong>
+                                </td>
+
+                                <td>
+                                    <span title="@denial.ClaimExternalId">
+                                        @ShortId(denial.ClaimExternalId)
+                                    </span>
+                                </td>
+
+                                <td>@denial.DenialCode</td>
+
+                                <td>
+                                    <span class="category-badge">
+                                        @FormatCategory(denial.DenialCategory)
+                                    </span>
+                                </td>
+
+                                <td class="reason-cell">
+                                    @denial.DenialReason
+                                </td>
+
+                                <td class="amount-cell">
+                                    @FormatAmount(denial.DeniedAmount)
+                                </td>
+
+                                <td>
+                                    @denial.DenialDate.ToString("MM/dd/yyyy")
+                                </td>
+
+                                <td>
+                                    @if (denial.AssignedToUserId.HasValue)
+                                    {
+                                        <span>User #@denial.AssignedToUserId</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="unassigned">Unassigned</span>
+                                    }
+                                </td>
+
+                                <td>
+                                    <span class="status @GetStatusCssClass(denial.Status)">
+                                        @FormatStatus(denial.Status)
+                                    </span>
+                                </td>
+
+                                <td>
+                                    <div class="action-buttons">
+
+                                        <button class="table-action"
+                                                title="View denial"
+                                                @onclick="() => OpenDetails(denial.ExternalId)">
+                                            View
+                                        </button>
+
+                                        <button class="table-action"
+                                                title="Create appeal"
+                                                @onclick="() => OpenAppeal(denial.ExternalId)">
+                                            Appeal
+                                        </button>
+
+                                    </div>
+                                </td>
+
+                            </tr>
+                        }
+
+                    </tbody>
+
+                </table>
+
             </div>
 
-            <select>
-                <option>All Statuses</option>
-                <option>New</option>
-                <option>Assigned</option>
-                <option>In Progress</option>
-                <option>Appealed</option>
-                <option>Resolved</option>
-            </select>
-
-            <select>
-                <option>All Payers</option>
-                <option>UnitedHealthcare</option>
-                <option>Aetna</option>
-                <option>BCBS</option>
-                <option>Cigna</option>
-            </select>
-
-            <select>
-                <option>All Reasons</option>
-                <option>Authorization</option>
-                <option>Eligibility</option>
-                <option>Medical Necessity</option>
-                <option>Timely Filing</option>
-                <option>Coding</option>
-            </select>
-
-            <select>
-                <option>All Priorities</option>
-                <option>High</option>
-                <option>Medium</option>
-                <option>Low</option>
-            </select>
-
-        </div>
-
-
-        <div class="table-wrapper">
-
-            <table>
-
-                <thead>
-
-                    <tr>
-                        <th>Denial</th>
-                        <th>Patient</th>
-                        <th>Claim</th>
-                        <th>Payer</th>
-                        <th>Denial Code</th>
-                        <th>Reason</th>
-                        <th>Amount</th>
-                        <th>Age</th>
-                        <th>Assigned To</th>
-                        <th>Status</th>
-                        <th>Actions</th>
-                    </tr>
-
-                </thead>
-
-
-                <tbody>
-
-                    <tr>
-
-                        <td>
-                            <strong>DEN-2026-00142</strong>
-                            <small>09/02/2026</small>
-                        </td>
-
-                        <td>
-                            <strong>James Anderson</strong>
-                            <small>DOB: 04/12/1962</small>
-                        </td>
-
-                        <td>
-                            <strong>CLM-100482</strong>
-                            <small>Professional</small>
-                        </td>
-
-                        <td>
-                            UnitedHealthcare
-                        </td>
-
-                        <td>
-                            <strong>CO-197</strong>
-                            <small>Authorization</small>
-                        </td>
-
-                        <td>
-                            Prior authorization required
-                        </td>
-
-                        <td>
-                            <strong>$4,280.00</strong>
-                        </td>
-
-                        <td>
-                            <span class="age-badge danger">34 days</span>
-                        </td>
-
-                        <td>
-                            Sarah Wilson
-                        </td>
-
-                        <td>
-                            <span class="status in-progress">
-                                In Progress
-                            </span>
-                        </td>
-
-                        <td class="actions">
-
-                            <a href="/denials/details/DEN-2026-00142">
-                                View
-                            </a>
-
-                            <a href="/denials/appeal/DEN-2026-00142">
-                                Appeal
-                            </a>
-
-                        </td>
-
-                    </tr>
-
-
-                    <tr>
-
-                        <td>
-                            <strong>DEN-2026-00141</strong>
-                            <small>09/01/2026</small>
-                        </td>
-
-                        <td>
-                            <strong>Maria Rodriguez</strong>
-                            <small>DOB: 08/19/1958</small>
-                        </td>
-
-                        <td>
-                            <strong>CLM-100471</strong>
-                            <small>Professional</small>
-                        </td>
-
-                        <td>
-                            Aetna
-                        </td>
-
-                        <td>
-                            <strong>CO-16</strong>
-                            <small>Eligibility</small>
-                        </td>
-
-                        <td>
-                            Missing information
-                        </td>
-
-                        <td>
-                            <strong>$2,140.00</strong>
-                        </td>
-
-                        <td>
-                            <span class="age-badge warning">18 days</span>
-                        </td>
-
-                        <td>
-                            Mike Johnson
-                        </td>
-
-                        <td>
-                            <span class="status assigned">
-                                Assigned
-                            </span>
-                        </td>
-
-                        <td class="actions">
-
-                            <a href="/denials/details/DEN-2026-00141">
-                                View
-                            </a>
-
-                            <a href="/denials/appeal/DEN-2026-00141">
-                                Appeal
-                            </a>
-
-                        </td>
-
-                    </tr>
-
-
-                    <tr>
-
-                        <td>
-                            <strong>DEN-2026-00140</strong>
-                            <small>08/30/2026</small>
-                        </td>
-
-                        <td>
-                            <strong>Robert Williams</strong>
-                            <small>DOB: 11/03/1954</small>
-                        </td>
-
-                        <td>
-                            <strong>CLM-100462</strong>
-                            <small>Institutional</small>
-                        </td>
-
-                        <td>
-                            BCBS
-                        </td>
-
-                        <td>
-                            <strong>CO-50</strong>
-                            <small>Medical Necessity</small>
-                        </td>
-
-                        <td>
-                            Not medically necessary
-                        </td>
-
-                        <td>
-                            <strong>$8,750.00</strong>
-                        </td>
-
-                        <td>
-                            <span class="age-badge danger">41 days</span>
-                        </td>
-
-                        <td>
-                            Lisa Brown
-                        </td>
-
-                        <td>
-                            <span class="status appealed">
-                                Appealed
-                            </span>
-                        </td>
-
-                        <td class="actions">
-
-                            <a href="/denials/details/DEN-2026-00140">
-                                View
-                            </a>
-
-                            <a href="/denials/appeal/DEN-2026-00140">
-                                Appeal
-                            </a>
-
-                        </td>
-
-                    </tr>
-
-
-                    <tr>
-
-                        <td>
-                            <strong>DEN-2026-00139</strong>
-                            <small>08/28/2026</small>
-                        </td>
-
-                        <td>
-                            <strong>Linda Miller</strong>
-                            <small>DOB: 06/23/1966</small>
-                        </td>
-
-                        <td>
-                            <strong>CLM-100451</strong>
-                            <small>Professional</small>
-                        </td>
-
-                        <td>
-                            Cigna
-                        </td>
-
-                        <td>
-                            <strong>CO-29</strong>
-                            <small>Timely Filing</small>
-                        </td>
-
-                        <td>
-                            Claim submitted after filing limit
-                        </td>
-
-                        <td>
-                            <strong>$1,860.00</strong>
-                        </td>
-
-                        <td>
-                            <span class="age-badge normal">12 days</span>
-                        </td>
-
-                        <td>
-                            David Smith
-                        </td>
-
-                        <td>
-                            <span class="status new">
-                                New
-                            </span>
-                        </td>
-
-                        <td class="actions">
-
-                            <a href="/denials/details/DEN-2026-00139">
-                                View
-                            </a>
-
-                            <a href="/denials/appeal/DEN-2026-00139">
-                                Appeal
-                            </a>
-
-                        </td>
-
-                    </tr>
-
-
-                    <tr>
-
-                        <td>
-                            <strong>DEN-2026-00138</strong>
-                            <small>08/25/2026</small>
-                        </td>
-
-                        <td>
-                            <strong>Patricia Davis</strong>
-                            <small>DOB: 02/14/1961</small>
-                        </td>
-
-                        <td>
-                            <strong>CLM-100439</strong>
-                            <small>Professional</small>
-                        </td>
-
-                        <td>
-                            Humana
-                        </td>
-
-                        <td>
-                            <strong>CO-18</strong>
-                            <small>Duplicate</small>
-                        </td>
-
-                        <td>
-                            Duplicate claim submission
-                        </td>
-
-                        <td>
-                            <strong>$3,240.00</strong>
-                        </td>
-
-                        <td>
-                            <span class="age-badge normal">9 days</span>
-                        </td>
-
-                        <td>
-                            James Carter
-                        </td>
-
-                        <td>
-                            <span class="status resolved">
-                                Resolved
-                            </span>
-                        </td>
-
-                        <td class="actions">
-
-                            <a href="/denials/details/DEN-2026-00138">
-                                View
-                            </a>
-
-                            <a href="/denials/history/DEN-2026-00138">
-                                History
-                            </a>
-
-                        </td>
-
-                    </tr>
-
-                </tbody>
-
-            </table>
-
-        </div>
-
-
-        <div class="table-footer">
-
-            <span>
-                Showing 1–5 of 142 denials
-            </span>
-
+            <!-- PAGINATION -->
             <div class="pagination">
 
-                <button>‹</button>
+                <div class="pagination-info">
+                    Showing @DenialRecords.Count records on page @CurrentPage
+                </div>
 
-                <button class="active">
-                    1
-                </button>
+                <div class="pagination-actions">
 
-                <button>2</button>
+                    <button class="secondary-button"
+                            disabled="@(CurrentPage <= 1 || IsLoading)"
+                            @onclick="PreviousPageAsync">
+                        Previous
+                    </button>
 
-                <button>3</button>
+                    <span class="page-number">@CurrentPage</span>
 
-                <button>4</button>
+                    <button class="secondary-button"
+                            disabled="@(!HasNextPage || IsLoading)"
+                            @onclick="NextPageAsync">
+                        Next
+                    </button>
 
-                <button>5</button>
-
-                <button>›</button>
+                </div>
 
             </div>
+        }
 
-        </div>
-
-    </section>
+    </div>
 
 </div>
+
+@code {
+
+    private List<DenialDto> DenialRecords { get; set; } = [];
+
+    private DashboardDenialsDto? Dashboard { get; set; }
+
+    private bool IsLoading { get; set; }
+
+    private string? ErrorMessage { get; set; }
+
+    private string? DashboardErrorMessage { get; set; }
+
+    private string SearchText { get; set; } = string.Empty;
+
+    private string SelectedStatus { get; set; } = string.Empty;
+
+    private string SelectedCategory { get; set; } = string.Empty;
+
+    private int CurrentPage { get; set; } = 1;
+
+    private const int PageSize = 20;
+
+    private bool HasNextPage => DenialRecords.Count == PageSize;
+
+    private IEnumerable<string> AvailableCategories =>
+        DenialRecords
+            .Select(x => x.DenialCategory)
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(x => x);
+
+    private IEnumerable<(string Name, int Count)> CategoryBreakdown =>
+        DenialRecords
+            .GroupBy(
+                x => string.IsNullOrWhiteSpace(x.DenialCategory)
+                    ? "Uncategorized"
+                    : x.DenialCategory,
+                StringComparer.OrdinalIgnoreCase)
+            .Select(x => (Name: x.Key, Count: x.Count()))
+            .OrderByDescending(x => x.Count);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Task.WhenAll(
+            LoadDashboardAsync(),
+            LoadDenialsAsync());
+    }
+
+    private async Task LoadDashboardAsync()
+    {
+        try
+        {
+            DashboardErrorMessage = null;
+
+            Dashboard = await DashboardService.GetDenialsAsync();
+
+            if (Dashboard is null)
+            {
+                DashboardErrorMessage =
+                    "Denial dashboard summary is currently unavailable.";
+            }
+        }
+        catch
+        {
+            Dashboard = null;
+
+            DashboardErrorMessage =
+                "Unable to load denial dashboard summary. Please refresh.";
+        }
+    }
+
+    private async Task LoadDenialsAsync()
+    {
+        try
+        {
+            IsLoading = true;
+            ErrorMessage = null;
+
+            var result = await DenialService.GetDenialsAsync(
+                search: SearchText,
+                status: SelectedStatus,
+                denialCategory: SelectedCategory,
+                page: CurrentPage,
+                pageSize: PageSize);
+
+            DenialRecords = result ?? [];
+        }
+        catch
+        {
+            DenialRecords = [];
+
+            ErrorMessage =
+                "Unable to load denial records. Please check the API connection and try again.";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private async Task RefreshAsync()
+    {
+        await Task.WhenAll(
+            LoadDashboardAsync(),
+            LoadDenialsAsync());
+    }
+
+    private async Task SearchAsync()
+    {
+        CurrentPage = 1;
+        await LoadDenialsAsync();
+    }
+
+    private async Task ApplyFiltersAsync()
+    {
+        CurrentPage = 1;
+        await LoadDenialsAsync();
+    }
+
+    private async Task ClearFiltersAsync()
+    {
+        SearchText = string.Empty;
+        SelectedStatus = string.Empty;
+        SelectedCategory = string.Empty;
+        CurrentPage = 1;
+
+        await LoadDenialsAsync();
+    }
+
+    private async Task PreviousPageAsync()
+    {
+        if (CurrentPage <= 1)
+        {
+            return;
+        }
+
+        CurrentPage--;
+        await LoadDenialsAsync();
+    }
+
+    private async Task NextPageAsync()
+    {
+        if (!HasNextPage)
+        {
+            return;
+        }
+
+        CurrentPage++;
+        await LoadDenialsAsync();
+    }
+
+    private int GetStatusCount(params string[] statuses)
+    {
+        if (Dashboard?.StatusBreakdown is null)
+        {
+            return 0;
+        }
+
+        return Dashboard.StatusBreakdown
+            .Where(x => statuses.Any(status =>
+                string.Equals(
+                    NormalizeStatus(x.Status),
+                    NormalizeStatus(status),
+                    StringComparison.OrdinalIgnoreCase)))
+            .Sum(x => x.Count);
+    }
+
+    private string DisplayStatusCount(params string[] statuses)
+    {
+        return Dashboard is null
+            ? "--"
+            : GetStatusCount(statuses).ToString(CultureInfo.InvariantCulture);
+    }
+
+    private static string NormalizeStatus(string? status)
+    {
+        return (status ?? string.Empty)
+            .Replace("_", "")
+            .Replace(" ", "")
+            .Trim()
+            .ToUpperInvariant();
+    }
+
+    private static string FormatStatus(string? status)
+    {
+        if (string.IsNullOrWhiteSpace(status))
+        {
+            return "Unknown";
+        }
+
+        return CultureInfo.InvariantCulture.TextInfo.ToTitleCase(
+            status.Replace("_", " ").ToLowerInvariant());
+    }
+
+    private static string FormatCategory(string? category)
+    {
+        if (string.IsNullOrWhiteSpace(category))
+        {
+            return "Uncategorized";
+        }
+
+        return CultureInfo.InvariantCulture.TextInfo.ToTitleCase(
+            category.Replace("_", " ").ToLowerInvariant());
+    }
+
+    private static string GetStatusCssClass(string? status)
+    {
+        return NormalizeStatus(status) switch
+        {
+            "NEW" => "new",
+            "OPEN" => "open",
+            "ASSIGNED" => "assigned",
+            "INPROGRESS" => "in-progress",
+            "APPEALED" => "appealed",
+            "APPEALINPROGRESS" => "appealed",
+            "RESOLVED" => "resolved",
+            "CLOSED" => "closed",
+            _ => "default"
+        };
+    }
+
+    private static string FormatAmount(decimal amount)
+    {
+        return amount.ToString(
+            "C2",
+            CultureInfo.GetCultureInfo("en-US"));
+    }
+
+    private static string ShortId(Guid id)
+    {
+        return id == Guid.Empty
+            ? "-"
+            : id.ToString("N")[..8].ToUpperInvariant();
+    }
+
+    private void CreateDenial()
+    {
+        NavigationManager.NavigateTo("/denials/create");
+    }
+
+    private void OpenAppeals()
+    {
+        NavigationManager.NavigateTo("/appeals");
+    }
+
+    private void OpenAssignments()
+    {
+        NavigationManager.NavigateTo("/denials/assignments");
+    }
+
+    private void OpenActivities()
+    {
+        NavigationManager.NavigateTo("/denials/activity");
+    }
+
+    private void OpenAttachments()
+    {
+        NavigationManager.NavigateTo("/denials/attachments");
+    }
+
+    private void OpenPayerResponses()
+    {
+        NavigationManager.NavigateTo("/denials/payer-responses");
+    }
+
+    private void OpenResolutions()
+    {
+        NavigationManager.NavigateTo("/denials/resolutions");
+    }
+
+    private void OpenReasons()
+    {
+        NavigationManager.NavigateTo("/denials/reasons");
+    }
+
+    private void OpenHistory()
+    {
+        NavigationManager.NavigateTo("/denials/history");
+    }
+
+    private void OpenDetails(Guid id)
+    {
+        NavigationManager.NavigateTo($"/denials/details/{id}");
+    }
+
+    private void OpenAppeal(Guid id)
+    {
+        NavigationManager.NavigateTo($"/denials/appeal/{id}");
+    }
+}

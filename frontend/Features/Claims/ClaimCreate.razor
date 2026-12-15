@@ -1,9 +1,24 @@
+
 @page "/claims/create"
+
+@using insureflow_portal.Models.Claims
+@using insureflow_portal.Models.Patients
+@using insureflow_portal.Models.Insurance
+@using insureflow_portal.Models.Providers
+@using insureflow_portal.Services.Claims
+@using insureflow_portal.Services.Patients
+@using insureflow_portal.Services.Insurance
+@using insureflow_portal.Services.Providers
+
+@inject IClaimApiService ClaimService
+@inject IPatientApiService PatientService
+@inject IPatientInsuranceApiService InsuranceService
+@inject IProviderApiService ProviderService
+@inject NavigationManager NavigationManager
 
 <div class="claim-form-page">
 
     <div class="page-header">
-
         <div>
             <div class="eyebrow">CLAIMS MANAGEMENT</div>
             <h1>Create Claim</h1>
@@ -12,13 +27,16 @@
 
         <div class="header-actions">
             <a href="/claims/list" class="secondary-button">Cancel</a>
-            <button class="primary-button">Save Draft</button>
+            <button type="button"
+                    class="primary-button"
+                    @onclick="SaveDraftAsync"
+                    disabled="@(!CanSave)">
+                @(IsSaving ? "Saving..." : "Save Draft")
+            </button>
         </div>
-
     </div>
 
     <div class="workflow">
-
         <div class="workflow-step active">
             <span>1</span>
             <div>
@@ -50,279 +68,667 @@
                 <small>Review claim</small>
             </div>
         </div>
-
     </div>
 
-    <section class="form-card">
+    @if (IsLoadingLookups)
+    {
+        <div class="form-card">
+            <div class="lookup-message">Loading patients, insurance coverage and providers...</div>
+        </div>
+    }
+    else
+    {
+        @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+        {
+            <div class="form-message error-message">@ErrorMessage</div>
+        }
 
-        <div class="section-heading">
+        @if (!string.IsNullOrWhiteSpace(SuccessMessage))
+        {
+            <div class="form-message success-message">
+                @SuccessMessage
+
+                @if (CreatedClaimId.HasValue)
+                {
+                    <a href="@($"/claims/details?id={CreatedClaimId}")">
+                        View created claim
+                    </a>
+                }
+            </div>
+        }
+
+        <section class="form-card">
+            <div class="section-heading">
+                <div>
+                    <h2>Patient Information</h2>
+                    <p>Select the patient associated with this claim.</p>
+                </div>
+            </div>
+
+            <div class="form-grid">
+                <div class="field field-wide">
+                    <label>Patient *</label>
+                    <select @bind="SelectedPatientId"
+                            @bind:after="OnPatientChangedAsync">
+                        <option value="">Select patient</option>
+                        @foreach (var patient in Patients)
+                        {
+                            <option value="@patient.Id">
+                                @patient.FirstName @patient.LastName — @patient.Mrn
+                            </option>
+                        }
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label>Patient Account Number</label>
+                    <input value="@SelectedPatient?.AccountNumber" readonly />
+                </div>
+
+                <div class="field">
+                    <label>Date of Birth</label>
+                    <input value="@SelectedPatient?.DateOfBirth.ToString("yyyy-MM-dd")"
+                           readonly />
+                </div>
+
+                <div class="field">
+                    <label>Medical Record Number</label>
+                    <input value="@SelectedPatient?.Mrn" readonly />
+                </div>
+
+                <div class="field">
+                    <label>Claim Number *</label>
+                    <input @bind="ClaimNumber" />
+                </div>
+            </div>
+        </section>
+
+        <section class="form-card">
+            <div class="section-heading">
+                <div>
+                    <h2>Insurance</h2>
+                    <p>Select the patient's registered insurance coverage.</p>
+                </div>
+            </div>
+
+            <div class="form-grid">
+                <div class="field field-wide">
+                    <label>Patient Insurance Coverage *</label>
+                    <select @bind="SelectedInsuranceId"
+                            disabled="@(!PatientInsurances.Any())">
+                        <option value="">Select patient insurance</option>
+                        @foreach (var insurance in PatientInsurances)
+                        {
+                            <option value="@insurance.Id">
+                                @insurance.CoveragePriority — @insurance.PayerName
+                                (@insurance.MemberId) — @insurance.InsuranceStatus
+                            </option>
+                        }
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label>Payer</label>
+                    <input value="@SelectedInsurance?.PayerName" readonly />
+                </div>
+
+                <div class="field">
+                    <label>Member ID</label>
+                    <input value="@SelectedInsurance?.MemberId" readonly />
+                </div>
+
+                <div class="field">
+                    <label>Subscriber ID</label>
+                    <input value="@SelectedInsurance?.SubscriberId" readonly />
+                </div>
+
+                <div class="field">
+                    <label>Group Number</label>
+                    <input value="@SelectedInsurance?.GroupNumber" readonly />
+                </div>
+
+                <div class="field">
+                    <label>Relationship to Subscriber</label>
+                    <input value="@SelectedInsurance?.SubscriberRelationship" readonly />
+                </div>
+
+                <div class="field">
+                    <label>Coverage Priority</label>
+                    <input value="@SelectedInsurance?.CoveragePriority" readonly />
+                </div>
+            </div>
+
+            @if (SelectedPatientId.HasValue && !PatientInsurances.Any())
+            {
+                <div class="lookup-message">
+                    No insurance records were found for this patient.
+                    Add patient insurance before creating the claim.
+                </div>
+            }
+        </section>
+
+        <section class="form-card">
+            <div class="section-heading">
+                <div>
+                    <h2>Provider & Claim Information</h2>
+                    <p>Provider and billing information for this claim.</p>
+                </div>
+            </div>
+
+            <div class="form-grid">
+                <div class="field field-wide">
+                    <label>Billing / Rendering Provider *</label>
+                    <select @bind="SelectedProviderId">
+                        <option value="">Select provider</option>
+                        @foreach (var provider in Providers)
+                        {
+                            <option value="@provider.Id">
+                                @GetProviderName(provider)
+                            </option>
+                        }
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label>Claim Type *</label>
+                    <select @bind="ClaimType">
+                        <option value="PROFESSIONAL">Professional</option>
+                        <option value="INSTITUTIONAL">Institutional</option>
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label>Place of Service</label>
+                    <select @bind="PlaceOfService">
+                        <option value="11">11 — Office</option>
+                        <option value="02">02 — Telehealth</option>
+                        <option value="12">12 — Home</option>
+                        <option value="22">22 — Outpatient Hospital</option>
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label>Date of Service From *</label>
+                    <input type="date" @bind="ServiceFrom" />
+                </div>
+
+                <div class="field">
+                    <label>Date of Service To *</label>
+                    <input type="date" @bind="ServiceTo" />
+                </div>
+
+                <div class="field field-wide">
+                    <label>Claim Notes</label>
+                    <input @bind="Notes"
+                           placeholder="Enter additional claim information" />
+                </div>
+            </div>
+        </section>
+
+        <section class="form-card">
+            <div class="section-heading">
+                <div>
+                    <h2>Diagnoses</h2>
+                    <p>ICD-10-CM diagnosis information.</p>
+                </div>
+
+                <button type="button"
+                        class="secondary-button"
+                        @onclick="AddDiagnosis">
+                    + Add Diagnosis
+                </button>
+            </div>
+
+            @foreach (var diagnosis in Diagnoses)
+            {
+                <div class="diagnosis-row" @key="diagnosis">
+                    <div>
+                        <strong>@(Diagnoses.IndexOf(diagnosis) + 1)</strong>
+                    </div>
+
+                    <input @bind="diagnosis.Icd10Code"
+                           placeholder="ICD-10 code" />
+
+                    <input class="description"
+                           @bind="diagnosis.Description"
+                           placeholder="Diagnosis description" />
+
+                    <button type="button"
+                            class="remove-button"
+                            @onclick="() => RemoveDiagnosis(diagnosis)"
+                            disabled="@(Diagnoses.Count == 1)">
+                        Remove
+                    </button>
+                </div>
+            }
+        </section>
+
+        <section class="form-card">
+            <div class="section-heading">
+                <div>
+                    <h2>Claim Lines</h2>
+                    <p>CPT/HCPCS services and charges.</p>
+                </div>
+
+                <button type="button"
+                        class="secondary-button"
+                        @onclick="AddClaimLine">
+                    + Add Claim Line
+                </button>
+            </div>
+
+            <div class="table-wrapper">
+                <table class="line-table">
+                    <thead>
+                        <tr>
+                            <th>Line</th>
+                            <th>DOS</th>
+                            <th>CPT/HCPCS</th>
+                            <th>Modifier</th>
+                            <th>Units</th>
+                            <th>Charge</th>
+                            <th>Diagnosis Pointer</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        @foreach (var line in ClaimLines)
+                        {
+                            <tr @key="line">
+                                <td>@(ClaimLines.IndexOf(line) + 1)</td>
+                                <td>
+                                    <input type="date" @bind="line.ServiceDate" />
+                                </td>
+                                <td>
+                                    <input @bind="line.ProcedureCode"
+                                           placeholder="99213" />
+                                </td>
+                                <td>
+                                    <input @bind="line.Modifier1"
+                                           placeholder="25" />
+                                </td>
+                                <td>
+                                    <input type="number"
+                                           min="0.01"
+                                           step="0.01"
+                                           @bind="line.Units" />
+                                </td>
+                                <td>
+                                    <input type="number"
+                                           min="0"
+                                           step="0.01"
+                                           @bind="line.ChargeAmount" />
+                                </td>
+                                <td>
+                                    <input @bind="line.DiagnosisPointers"
+                                           placeholder="1" />
+                                </td>
+                                <td>
+                                    <button type="button"
+                                            class="remove-button"
+                                            @onclick="() => RemoveClaimLine(line)"
+                                            disabled="@(ClaimLines.Count == 1)">
+                                        ×
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="claim-total">
+                <span>Total Claim Charges</span>
+                <strong>@TotalCharge.ToString("C2", CultureInfo.GetCultureInfo("en-US"))</strong>
+            </div>
+        </section>
+
+        <section class="form-card">
+            <div class="section-heading">
+                <div>
+                    <h2>Attachments</h2>
+                    <p>Supporting documentation for the claim.</p>
+                </div>
+            </div>
+
+            <div class="attachment-box">
+                <div class="attachment-icon">DOC</div>
+                <div>
+                    <strong>Document upload is not yet connected</strong>
+                    <small>
+                        The current claim API supports attachment metadata,
+                        but this screen does not yet have a document storage
+                        and upload endpoint. No file will be marked as uploaded.
+                    </small>
+                </div>
+            </div>
+        </section>
+
+        <div class="form-footer">
+            <a href="/claims/list" class="secondary-button">Cancel</a>
+
             <div>
-                <h2>Patient Information</h2>
-                <p>Select the patient associated with this claim.</p>
+                <button type="button"
+                        class="secondary-button"
+                        @onclick="SaveDraftAsync"
+                        disabled="@(!CanSave)">
+                    @(IsSaving ? "Saving..." : "Save Draft")
+                </button>
             </div>
         </div>
-
-        <div class="form-grid">
-
-            <div class="field field-wide">
-                <label>Patient</label>
-                <select>
-                    <option>Select patient</option>
-                    <option>Robert Johnson — MRN-10245</option>
-                    <option>Sarah Williams — MRN-10246</option>
-                    <option>Michael Brown — MRN-10247</option>
-                </select>
-            </div>
-
-            <div class="field">
-                <label>Patient Account Number</label>
-                <input placeholder="Patient account number" />
-            </div>
-
-            <div class="field">
-                <label>Date of Birth</label>
-                <input type="date" />
-            </div>
-
-        </div>
-
-    </section>
-
-    <section class="form-card">
-
-        <div class="section-heading">
-            <div>
-                <h2>Insurance</h2>
-                <p>Insurance coverage used for this claim.</p>
-            </div>
-        </div>
-
-        <div class="form-grid">
-
-            <div class="field">
-                <label>Coverage Priority</label>
-                <select>
-                    <option>Primary</option>
-                    <option>Secondary</option>
-                    <option>Tertiary</option>
-                </select>
-            </div>
-
-            <div class="field">
-                <label>Payer</label>
-                <select>
-                    <option>Select payer</option>
-                    <option>Blue Cross Blue Shield</option>
-                    <option>Aetna</option>
-                    <option>UnitedHealthcare</option>
-                    <option>Cigna</option>
-                    <option>Medicare</option>
-                    <option>Medicaid</option>
-                </select>
-            </div>
-
-            <div class="field">
-                <label>Member ID</label>
-                <input placeholder="Member ID" />
-            </div>
-
-            <div class="field">
-                <label>Subscriber ID</label>
-                <input placeholder="Subscriber ID" />
-            </div>
-
-            <div class="field">
-                <label>Group Number</label>
-                <input placeholder="Group number" />
-            </div>
-
-            <div class="field">
-                <label>Relationship to Subscriber</label>
-                <select>
-                    <option>Self</option>
-                    <option>Spouse</option>
-                    <option>Child</option>
-                    <option>Other</option>
-                </select>
-            </div>
-
-        </div>
-
-    </section>
-
-    <section class="form-card">
-
-        <div class="section-heading">
-            <div>
-                <h2>Provider & Claim Information</h2>
-                <p>Billing and rendering information.</p>
-            </div>
-        </div>
-
-        <div class="form-grid">
-
-            <div class="field">
-                <label>Billing Provider</label>
-                <select>
-                    <option>Select provider</option>
-                    <option>InsureFlow Medical Group</option>
-                </select>
-            </div>
-
-            <div class="field">
-                <label>Rendering Provider</label>
-                <select>
-                    <option>Select provider</option>
-                    <option>Dr. James Wilson</option>
-                    <option>Dr. Emily Carter</option>
-                </select>
-            </div>
-
-            <div class="field">
-                <label>Claim Type</label>
-                <select>
-                    <option>Professional</option>
-                    <option>Institutional</option>
-                </select>
-            </div>
-
-            <div class="field">
-                <label>Place of Service</label>
-                <select>
-                    <option>11 — Office</option>
-                    <option>02 — Telehealth</option>
-                    <option>12 — Home</option>
-                    <option>22 — Outpatient Hospital</option>
-                </select>
-            </div>
-
-            <div class="field">
-                <label>Date of Service From</label>
-                <input type="date" />
-            </div>
-
-            <div class="field">
-                <label>Date of Service To</label>
-                <input type="date" />
-            </div>
-
-        </div>
-
-    </section>
-
-    <section class="form-card">
-
-        <div class="section-heading">
-
-            <div>
-                <h2>Diagnoses</h2>
-                <p>ICD-10-CM diagnosis information.</p>
-            </div>
-
-            <button class="secondary-button">+ Add Diagnosis</button>
-
-        </div>
-
-        <div class="diagnosis-row">
-
-            <div>
-                <strong>1</strong>
-            </div>
-
-            <input placeholder="ICD-10 code" />
-
-            <input class="description" placeholder="Diagnosis description" />
-
-            <button class="remove-button">Remove</button>
-
-        </div>
-
-    </section>
-
-    <section class="form-card">
-
-        <div class="section-heading">
-
-            <div>
-                <h2>Claim Lines</h2>
-                <p>CPT/HCPCS services and charges.</p>
-            </div>
-
-            <button class="secondary-button">+ Add Claim Line</button>
-
-        </div>
-
-        <div class="table-wrapper">
-
-            <table class="line-table">
-
-                <thead>
-                    <tr>
-                        <th>Line</th>
-                        <th>DOS</th>
-                        <th>CPT/HCPCS</th>
-                        <th>Modifier</th>
-                        <th>Units</th>
-                        <th>Charge</th>
-                        <th>Diagnosis Pointer</th>
-                        <th></th>
-                    </tr>
-                </thead>
-
-                <tbody>
-
-                    <tr>
-                        <td>1</td>
-                        <td><input type="date" /></td>
-                        <td><input placeholder="99213" /></td>
-                        <td><input placeholder="25" /></td>
-                        <td><input value="1" /></td>
-                        <td><input placeholder="$0.00" /></td>
-                        <td><input placeholder="1" /></td>
-                        <td><button class="remove-button">×</button></td>
-                    </tr>
-
-                </tbody>
-
-            </table>
-
-        </div>
-
-    </section>
-
-    <section class="form-card">
-
-        <div class="section-heading">
-            <div>
-                <h2>Attachments</h2>
-                <p>Supporting documentation for the claim.</p>
-            </div>
-
-            <button class="secondary-button">+ Add Attachment</button>
-        </div>
-
-        <div class="attachment-box">
-
-            <div class="attachment-icon">DOC</div>
-
-            <div>
-                <strong>No attachments added</strong>
-                <small>Clinical documentation, authorization or referral documents can be attached.</small>
-            </div>
-
-        </div>
-
-    </section>
-
-    <div class="form-footer">
-
-        <a href="/claims/list" class="secondary-button">Cancel</a>
-
-        <div>
-            <button class="secondary-button">Save Draft</button>
-            <a href="/claims/validation" class="primary-button">Continue to Validation →</a>
-        </div>
-
-    </div>
-
+    }
 </div>
+
+@code {
+    private List<PatientDto> Patients = [];
+    private List<PatientInsuranceDto> AllPatientInsurances = [];
+    private List<PatientInsuranceDto> PatientInsurances = [];
+    private List<ProviderDto> Providers = [];
+
+    private Guid? SelectedPatientId;
+    private Guid? SelectedInsuranceId;
+    private Guid? SelectedProviderId;
+
+    private string ClaimNumber = string.Empty;
+    private string ClaimType = "PROFESSIONAL";
+    private string PlaceOfService = "11";
+    private string Notes = string.Empty;
+
+    private DateTime ServiceFrom = DateTime.Today;
+    private DateTime ServiceTo = DateTime.Today;
+
+    private List<DiagnosisFormItem> Diagnoses = [new()];
+    private List<ClaimLineFormItem> ClaimLines = [new()];
+
+    private bool IsLoadingLookups = true;
+    private bool IsSaving;
+
+    private string? ErrorMessage;
+    private string? SuccessMessage;
+    private Guid? CreatedClaimId;
+
+    private PatientDto? SelectedPatient =>
+        Patients.FirstOrDefault(x => x.Id == SelectedPatientId);
+
+    private PatientInsuranceDto? SelectedInsurance =>
+        PatientInsurances.FirstOrDefault(x => x.Id == SelectedInsuranceId);
+
+    private decimal TotalCharge =>
+        ClaimLines.Sum(x => x.Units * x.ChargeAmount);
+
+    private bool CanSave =>
+        !IsSaving &&
+        !IsLoadingLookups &&
+        Patients.Count > 0 &&
+        Providers.Count > 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        ClaimNumber = $"CLM-{DateTime.UtcNow:yyyyMMddHHmmssfff}";
+        await LoadLookupsAsync();
+    }
+
+    private async Task LoadLookupsAsync()
+    {
+        IsLoadingLookups = true;
+        ErrorMessage = null;
+
+        try
+        {
+            var patientsTask = PatientService.GetPatientsAsync(
+                page: 1,
+                pageSize: 100);
+
+            var insuranceTask = InsuranceService.GetPatientInsurancesAsync(
+                page: 1,
+                pageSize: 100);
+
+            var providersTask = ProviderService.GetProvidersAsync(
+                page: 1,
+                pageSize: 100);
+
+            await Task.WhenAll(
+                patientsTask,
+                insuranceTask,
+                providersTask);
+
+            Patients = await patientsTask ?? [];
+            AllPatientInsurances = await insuranceTask ?? [];
+            Providers = await providersTask ?? [];
+
+            if (Patients.Count == 0)
+            {
+                ErrorMessage = "No patients are available. Create a patient before creating a claim.";
+            }
+            else if (Providers.Count == 0)
+            {
+                ErrorMessage = "No providers are available. Add a provider before creating a claim.";
+            }
+        }
+        catch (Exception)
+        {
+            ErrorMessage =
+                "Unable to load claim lookup information. Please check the API connection and retry.";
+        }
+        finally
+        {
+            IsLoadingLookups = false;
+        }
+    }
+
+    private Task OnPatientChangedAsync()
+    {
+        SelectedInsuranceId = null;
+
+        PatientInsurances = SelectedPatientId.HasValue
+            ? AllPatientInsurances
+                .Where(x => x.PatientId == SelectedPatientId.Value)
+                .ToList()
+            : [];
+
+        return Task.CompletedTask;
+    }
+
+    private static string GetProviderName(ProviderDto provider)
+    {
+        var name = $"{provider.FirstName} {provider.LastName}";
+
+        if (!string.IsNullOrWhiteSpace(provider.Credential))
+        {
+            name += $", {provider.Credential}";
+        }
+
+        if (!string.IsNullOrWhiteSpace(provider.Specialty))
+        {
+            name += $" — {provider.Specialty}";
+        }
+
+        return name;
+    }
+
+    private void AddDiagnosis()
+    {
+        Diagnoses.Add(new DiagnosisFormItem());
+    }
+
+    private void RemoveDiagnosis(DiagnosisFormItem diagnosis)
+    {
+        if (Diagnoses.Count > 1)
+        {
+            Diagnoses.Remove(diagnosis);
+        }
+    }
+
+    private void AddClaimLine()
+    {
+        ClaimLines.Add(new ClaimLineFormItem
+        {
+            ServiceDate = ServiceFrom
+        });
+    }
+
+    private void RemoveClaimLine(ClaimLineFormItem line)
+    {
+        if (ClaimLines.Count > 1)
+        {
+            ClaimLines.Remove(line);
+        }
+    }
+
+    private async Task SaveDraftAsync()
+    {
+        if (IsSaving)
+        {
+            return;
+        }
+
+        ErrorMessage = null;
+        SuccessMessage = null;
+        CreatedClaimId = null;
+
+        if (!SelectedPatientId.HasValue)
+        {
+            ErrorMessage = "Please select a patient.";
+            return;
+        }
+
+        if (!SelectedInsuranceId.HasValue || SelectedInsurance is null)
+        {
+            ErrorMessage = "Please select the patient's insurance coverage.";
+            return;
+        }
+
+        if (!SelectedProviderId.HasValue)
+        {
+            ErrorMessage = "Please select a provider.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(ClaimNumber))
+        {
+            ErrorMessage = "Claim number is required.";
+            return;
+        }
+
+        if (ServiceFrom == default ||
+            ServiceTo == default ||
+            ServiceTo.Date < ServiceFrom.Date)
+        {
+            ErrorMessage = "Please enter a valid service date range.";
+            return;
+        }
+
+        if (ClaimLines.Count == 0 ||
+            ClaimLines.Any(x =>
+                string.IsNullOrWhiteSpace(x.ProcedureCode) ||
+                x.Units <= 0 ||
+                x.ChargeAmount < 0))
+        {
+            ErrorMessage =
+                "Each claim line must have a procedure code, positive units and a valid charge.";
+            return;
+        }
+
+        var validDiagnoses = Diagnoses
+            .Where(x => !string.IsNullOrWhiteSpace(x.Icd10Code))
+            .ToList();
+
+        var lines = ClaimLines
+            .Select((line, index) => new ClaimLineInput(
+                LineNumber: index + 1,
+                ProcedureCode: line.ProcedureCode.Trim(),
+                Units: line.Units,
+                ChargeAmount: line.ChargeAmount,
+                ServiceDate: line.ServiceDate,
+                Modifier1: line.Modifier1,
+                PlaceOfService: PlaceOfService,
+                DiagnosisPointers: line.DiagnosisPointers))
+            .ToList();
+
+        var request = new CreateClaimRequest(
+            PatientId: SelectedPatientId.Value,
+            PatientInsuranceId: SelectedInsurance.Id,
+            PayerId: SelectedInsurance.PayerId,
+            ProviderId: SelectedProviderId.Value,
+            ClaimNumber: ClaimNumber.Trim(),
+            ClaimType: ClaimType,
+            ServiceFrom: ServiceFrom,
+            ServiceTo: ServiceTo,
+            Notes: string.IsNullOrWhiteSpace(Notes) ? null : Notes.Trim(),
+            Lines: lines);
+
+        IsSaving = true;
+
+        try
+        {
+            var createdClaim = await ClaimService.CreateClaimAsync(request);
+
+            if (createdClaim is null)
+            {
+                ErrorMessage =
+                    "The API did not return the created claim. Please check the claim list before retrying.";
+                return;
+            }
+
+            CreatedClaimId = createdClaim.Id;
+
+            var diagnosisErrors = new List<string>();
+
+            for (var index = 0; index < validDiagnoses.Count; index++)
+            {
+                var diagnosis = validDiagnoses[index];
+
+                try
+                {
+                    await ClaimService.AddDiagnosisAsync(
+                        createdClaim.Id,
+                        new ClaimDiagnosisInput(
+                            Icd10Code: diagnosis.Icd10Code.Trim(),
+                            Description: string.IsNullOrWhiteSpace(diagnosis.Description)
+                                ? null
+                                : diagnosis.Description.Trim(),
+                            Sequence: index + 1));
+                }
+                catch (Exception)
+                {
+                    diagnosisErrors.Add(diagnosis.Icd10Code);
+                }
+            }
+
+            if (diagnosisErrors.Count > 0)
+            {
+                SuccessMessage =
+                    $"Claim {createdClaim.ClaimNumber} was created, but these diagnoses could not be saved: {string.Join(", ", diagnosisErrors)}. Open the claim to review it.";
+                return;
+            }
+
+            NavigationManager.NavigateTo(
+                $"/claims/details?id={createdClaim.Id}");
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Unable to create claim: {ex.Message}";
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
+
+    private sealed class DiagnosisFormItem
+    {
+        public string Icd10Code { get; set; } = string.Empty;
+        public string? Description { get; set; }
+    }
+
+    private sealed class ClaimLineFormItem
+    {
+        public string ProcedureCode { get; set; } = string.Empty;
+        public string? Modifier1 { get; set; }
+        public decimal Units { get; set; } = 1;
+        public decimal ChargeAmount { get; set; }
+        public DateTime ServiceDate { get; set; } = DateTime.Today;
+        public string DiagnosisPointers { get; set; } = "1";
+    }
+}

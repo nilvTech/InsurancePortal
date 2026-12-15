@@ -1,244 +1,346 @@
+
 @page "/denials/appeal/{DenialId}"
 
-<div class="appeal-page">
+@using insureflow_portal.Models.Denials
+@using insureflow_portal.Services.Denials
 
-    <div class="page-header">
+@inject IDenialApiService DenialService
+@inject NavigationManager Navigation
 
+<PageTitle>Submit Denial Appeal | InsureFlow</PageTitle>
+
+<div class="denial-appeal-page">
+
+    <div class="appeal-page-header">
         <div>
-
-            <div class="breadcrumb">
+            <div class="appeal-breadcrumb">
                 <a href="/denials">Denials</a>
                 <span>/</span>
-                <span>Appeal</span>
+                <span>Submit Appeal</span>
             </div>
 
-            <div class="eyebrow">DENIAL APPEAL</div>
-
-            <h1>Appeal Denial</h1>
-
-            <p>
-                Prepare and submit an appeal for the denied claim.
-            </p>
-
+            <h1>Submit Denial Appeal</h1>
+            <p>Review the denial information and submit your appeal notes.</p>
         </div>
 
-        <a href="/denials/details/@DenialId"
-           class="secondary-button">
+        <button type="button"
+                class="appeal-secondary-button"
+                @onclick="GoBack">
             Back to Denial
-        </a>
-
+        </button>
     </div>
 
-
-    <!-- DENIAL SUMMARY -->
-
-    <section class="summary-card">
-
-        <div>
-            <span>Denial</span>
-            <strong>DEN-2026-00142</strong>
+    @if (IsLoading)
+    {
+        <div class="appeal-state-card">
+            <div class="appeal-spinner"></div>
+            <p>Loading denial information...</p>
+        </div>
+    }
+    else if (!string.IsNullOrWhiteSpace(ErrorMessage) && Denial is null)
+    {
+        <div class="appeal-alert appeal-alert-error">
+            @ErrorMessage
         </div>
 
-        <div>
-            <span>Patient</span>
-            <strong>James Anderson</strong>
-        </div>
-
-        <div>
-            <span>Payer</span>
-            <strong>UnitedHealthcare</strong>
-        </div>
-
-        <div>
-            <span>Denied Amount</span>
-            <strong>$4,280.00</strong>
-        </div>
-
-        <div>
-            <span>Denial Code</span>
-            <strong>CO-197</strong>
-        </div>
-
-    </section>
-
-
-    <!-- APPEAL -->
-
-    <section class="form-card">
-
-        <div class="section-heading">
-
-            <h2>Appeal Information</h2>
-
-            <p>
-                Provide the reason and supporting information for the appeal.
-            </p>
-
-        </div>
-
-
-        <div class="form-grid">
-
-            <div class="form-group">
-
-                <label>Appeal Type *</label>
-
-                <select>
-
-                    <option>First Level Appeal</option>
-                    <option>Second Level Appeal</option>
-                    <option>Expedited Appeal</option>
-                    <option>External Review</option>
-
-                </select>
-
+        <button type="button"
+                class="appeal-secondary-button"
+                @onclick="GoToDenials">
+            Return to Denials
+        </button>
+    }
+    else if (Denial is not null)
+    {
+        @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+        {
+            <div class="appeal-alert appeal-alert-error">
+                @ErrorMessage
             </div>
+        }
 
-
-            <div class="form-group">
-
-                <label>Submission Method</label>
-
-                <select>
-
-                    <option>Payer Portal</option>
-                    <option>Electronic</option>
-                    <option>Fax</option>
-                    <option>Mail</option>
-
-                </select>
-
+        @if (!string.IsNullOrWhiteSpace(SuccessMessage))
+        {
+            <div class="appeal-alert appeal-alert-success">
+                @SuccessMessage
             </div>
+        }
 
-
-            <div class="form-group">
-
-                <label>Appeal Due Date</label>
-
-                <input type="date"
-                       value="2026-09-15" />
-
-            </div>
-
-
-            <div class="form-group">
-
-                <label>Priority</label>
-
-                <select>
-
-                    <option>Normal</option>
-                    <option>Urgent</option>
-                    <option>Expedited</option>
-
-                </select>
-
-            </div>
-
-
-            <div class="form-group full">
-
-                <label>Appeal Reason *</label>
-
-                <textarea
-                placeholder="Explain why the denial should be overturned..."></textarea>
-
-            </div>
-
-
-            <div class="form-group full">
-
-                <label>Clinical / Supporting Information</label>
-
-                <textarea
-                placeholder="Enter supporting clinical, authorization or insurance information..."></textarea>
-
-            </div>
-
-        </div>
-
-    </section>
-
-
-    <!-- DOCUMENTS -->
-
-    <section class="form-card">
-
-        <div class="section-heading">
-
-            <h2>Supporting Documentation</h2>
-
-            <p>
-                Attach documentation supporting the appeal.
-            </p>
-
-        </div>
-
-
-        <div class="upload-area">
-
-            <div class="upload-icon">
-                +
-            </div>
-
-            <strong>
-                Add supporting documents
-            </strong>
-
-            <small>
-                Clinical records, authorization documents, payer correspondence
-                and other supporting files.
-            </small>
-
-            <button class="secondary-button">
-                Select Files
-            </button>
-
-        </div>
-
-
-        <div class="attachment-list">
-
-            <div class="attachment">
-
-                <span>PDF</span>
-
+        <section class="appeal-summary-card">
+            <div class="appeal-summary-heading">
                 <div>
-                    <strong>clinical-documentation.pdf</strong>
-                    <small>2.4 MB</small>
+                    <span class="appeal-section-label">DENIAL INFORMATION</span>
+                    <h2>@Denial.DenialNumber</h2>
                 </div>
 
-                <button>Remove</button>
-
+                <span class="@GetStatusClass(Denial.Status)">
+                    @Denial.Status
+                </span>
             </div>
 
-        </div>
+            <div class="appeal-summary-grid">
+                <div class="appeal-info-item">
+                    <span>Denial Code</span>
+                    <strong>@DisplayValue(Denial.DenialCode)</strong>
+                </div>
 
-    </section>
+                <div class="appeal-info-item">
+                    <span>Denied Amount</span>
+                    <strong>@Denial.DeniedAmount.ToString("C2")</strong>
+                </div>
 
+                <div class="appeal-info-item">
+                    <span>Denial Date</span>
+                    <strong>@Denial.DenialDate.ToString("dd MMM yyyy")</strong>
+                </div>
 
-    <div class="form-actions">
+                <div class="appeal-info-item">
+                    <span>Appeal Deadline</span>
+                    <strong>
+                        @(Denial.AppealDeadline?.ToString("dd MMM yyyy") ?? "Not specified")
+                    </strong>
+                </div>
 
-        <a href="/denials"
-           class="secondary-button">
-            Cancel
-        </a>
+                <div class="appeal-info-item appeal-info-wide">
+                    <span>Claim Reference</span>
+                    <strong class="appeal-reference">
+                        @Denial.ClaimExternalId
+                    </strong>
+                </div>
 
-        <button class="secondary-button">
-            Save Draft
-        </button>
+                <div class="appeal-info-item appeal-info-wide">
+                    <span>Assigned User ID</span>
+                    <strong>
+                        @(Denial.AssignedToUserId?.ToString() ?? "Unassigned")
+                    </strong>
+                </div>
+            </div>
 
-        <button class="primary-button">
-            Submit Appeal
-        </button>
+            <div class="appeal-denial-reason">
+                <span>Denial Reason</span>
+                <p>@DisplayValue(Denial.DenialReason)</p>
+            </div>
+        </section>
 
-    </div>
+        <section class="appeal-form-card">
+            <div class="appeal-form-heading">
+                <div>
+                    <span class="appeal-section-label">APPEAL SUBMISSION</span>
+                    <h2>Appeal Notes</h2>
+                    <p>
+                        Provide the explanation and supporting information
+                        for challenging this denial.
+                    </p>
+                </div>
+            </div>
 
+            @if (CanSubmit)
+            {
+                <div class="appeal-form-group">
+                    <label for="appealNotes">
+                        Appeal Notes
+                    </label>
+
+                    <textarea id="appealNotes"
+                              class="appeal-textarea"
+                              rows="7"
+                              maxlength="4000"
+                              placeholder="Enter the appeal explanation, supporting details, and relevant observations..."
+                              @bind="AppealNotes"
+                              disabled="@IsSubmitting">
+                    </textarea>
+
+                    <div class="appeal-field-hint">
+                        <span>Notes are recorded in the denial activity history.</span>
+                        <span>@(AppealNotes?.Length ?? 0)/4000</span>
+                    </div>
+                </div>
+
+                <div class="appeal-api-notice">
+                    <strong>Current API capability</strong>
+                    <p>
+                        The existing appeal endpoint accepts appeal notes and
+                        changes the denial status to APPEALED. It does not
+                        currently support separate appeal types, submission
+                        methods, priorities, or appeal-specific file uploads.
+                    </p>
+                </div>
+
+                <div class="appeal-form-actions">
+                    <button type="button"
+                            class="appeal-secondary-button"
+                            @onclick="GoBack"
+                            disabled="@IsSubmitting">
+                        Cancel
+                    </button>
+
+                    <button type="button"
+                            class="appeal-submit-button"
+                            @onclick="SubmitAppealAsync"
+                            disabled="@IsSubmitting">
+                        @if (IsSubmitting)
+                        {
+                            <span>Submitting...</span>
+                        }
+                        else
+                        {
+                            <span>Submit Appeal</span>
+                        }
+                    </button>
+                </div>
+            }
+            else
+            {
+                <div class="appeal-unavailable">
+                    <h3>Appeal submission unavailable</h3>
+                    <p>
+                        Only denials with OPEN status can be appealed.
+                        This denial currently has status
+                        <strong>@Denial.Status</strong>.
+                    </p>
+
+                    <button type="button"
+                            class="appeal-secondary-button"
+                            @onclick="GoBack">
+                        Return to Denial Details
+                    </button>
+                </div>
+            }
+        </section>
+    }
 </div>
 
 @code {
-
     [Parameter]
     public string? DenialId { get; set; }
 
+    private DenialDto? Denial;
+
+    private string AppealNotes = string.Empty;
+    private string? ErrorMessage;
+    private string? SuccessMessage;
+
+    private bool IsLoading = true;
+    private bool IsSubmitting;
+
+    private bool CanSubmit =>
+        Denial is not null &&
+        string.Equals(
+            Denial.Status,
+            "OPEN",
+            StringComparison.OrdinalIgnoreCase);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadDenialAsync();
+    }
+
+    private async Task LoadDenialAsync()
+    {
+        IsLoading = true;
+        ErrorMessage = null;
+        SuccessMessage = null;
+        Denial = null;
+
+        if (!Guid.TryParse(DenialId, out var denialGuid))
+        {
+            ErrorMessage = "The supplied denial reference is invalid.";
+            IsLoading = false;
+            return;
+        }
+
+        try
+        {
+            Denial = await DenialService.GetDenialByIdAsync(denialGuid);
+
+            if (Denial is null)
+            {
+                ErrorMessage = "The requested denial could not be found.";
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Unable to load denial information: {ex.Message}";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private async Task SubmitAppealAsync()
+    {
+        if (Denial is null || !CanSubmit || IsSubmitting)
+            return;
+
+        ErrorMessage = null;
+        SuccessMessage = null;
+        IsSubmitting = true;
+
+        try
+        {
+            var result = await DenialService.AppealDenialAsync(
+                Denial.ExternalId,
+                new AppealDenialRequest(
+                    string.IsNullOrWhiteSpace(AppealNotes)
+                        ? null
+                        : AppealNotes.Trim()));
+
+            if (result is null)
+            {
+                ErrorMessage = "The denial could not be found or the appeal was not submitted.";
+                return;
+            }
+
+            Denial = result;
+
+            SuccessMessage =
+                "Appeal submitted successfully. The denial status has been updated to APPEALED.";
+
+            AppealNotes = string.Empty;
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Unable to submit the appeal: {ex.Message}";
+        }
+        finally
+        {
+            IsSubmitting = false;
+        }
+    }
+
+    private void GoBack()
+    {
+        if (Denial is not null)
+        {
+            Navigation.NavigateTo(
+                $"/denials/details/{Denial.ExternalId}");
+        }
+        else
+        {
+            GoToDenials();
+        }
+    }
+
+    private void GoToDenials()
+    {
+        Navigation.NavigateTo("/denials");
+    }
+
+    private static string DisplayValue(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value)
+            ? "Not available"
+            : value;
+    }
+
+    private static string GetStatusClass(string? status)
+    {
+        return status?.ToUpperInvariant() switch
+        {
+            "OPEN" => "appeal-status appeal-status-open",
+            "APPEALED" => "appeal-status appeal-status-appealed",
+            "RESOLVED" => "appeal-status appeal-status-resolved",
+            _ => "appeal-status"
+        };
+    }
 }

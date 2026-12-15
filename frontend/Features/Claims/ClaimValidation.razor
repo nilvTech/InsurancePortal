@@ -1,302 +1,391 @@
 
 @page "/claims/validation"
 
+@using System.Globalization
+@using System.Net
 @using insureflow_portal.Models.Claims
+@using insureflow_portal.Services.Api
 @using insureflow_portal.Services.Claims
 
 @inject IClaimApiService ClaimService
+@inject NavigationManager NavigationManager
 
 <div class="claims-page">
 
     <div class="page-header">
-
         <div>
-            <div class="eyebrow">CLAIM QUALITY</div>
+            <div class="eyebrow">CLAIMS MANAGEMENT</div>
             <h1>Claim Validation</h1>
-            <p>Validate claim data and identify errors before submission.</p>
+            <p>Review claim information, validation errors, warnings and calculated charges.</p>
         </div>
 
         <div class="header-actions">
-
-            @if (Claim is not null)
-            {
-                <a href="@($"/claims/details?id={Claim.Id}")"
-                   class="secondary-button">← Claim Details</a>
-            }
-            else
-            {
-                <a href="/claims/list" class="secondary-button">← Claims List</a>
-            }
-
-            <button type="button"
-                    class="primary-button"
-                    @onclick="RunValidationAsync"
-                    disabled="@(IsLoading || IsValidating || Claim is null)">
-                @(IsValidating ? "Validating..." : "↻ Run Validation")
-            </button>
-
+            <a class="btn btn-secondary" href="/claims/list">
+                Back to Claims
+            </a>
         </div>
-
     </div>
 
     @if (IsLoading)
     {
-        <section class="content-card">
-            <p>Loading claim information...</p>
-        </section>
-    }
-    else if (!string.IsNullOrWhiteSpace(ErrorMessage))
-    {
-        <section class="content-card">
-            <h2>Unable to load claim</h2>
-            <p>@ErrorMessage</p>
-
-            <a href="/claims/list" class="secondary-button">
-                Back to Claims
-            </a>
-        </section>
+        <div class="content-card">
+            <div class="loading-state">
+                Loading claim validation information...
+            </div>
+        </div>
     }
     else if (Claim is null)
     {
-        <section class="content-card">
-            <h2>Claim not found</h2>
-            <p>Select a claim from the Claims List to continue.</p>
+        <div class="content-card">
+            <div class="error-message">
+                <h3>Unable to Load Claim</h3>
+                <p>@ErrorMessage</p>
+            </div>
 
-            <a href="/claims/list" class="secondary-button">
-                Back to Claims
-            </a>
-        </section>
+            <div class="form-actions">
+                <a class="btn btn-secondary" href="/claims/list">
+                    Back to Claims
+                </a>
+
+                <button class="btn btn-primary"
+                        type="button"
+                        @onclick="LoadClaimAsync">
+                    Retry
+                </button>
+            </div>
+        </div>
     }
     else
     {
-        <div class="claim-reference">
+        @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+        {
+            <div class="error-message">
+                @ErrorMessage
+            </div>
+        }
 
-            <div>
-                <span>CLAIM</span>
-                <strong>@Claim.ClaimNumber</strong>
+        @if (!string.IsNullOrWhiteSpace(SuccessMessage))
+        {
+            <div class="success-message">
+                @SuccessMessage
+            </div>
+        }
+
+        <!-- CLAIM SUMMARY -->
+        <div class="summary-grid">
+
+            <div class="summary-card">
+                <div class="summary-label">Claim Number</div>
+                <div class="summary-value">@Claim.ClaimNumber</div>
             </div>
 
-            <div>
-                <span>PATIENT ID</span>
-                <strong>@Claim.PatientId.ToString("N")[..8]</strong>
+            <div class="summary-card">
+                <div class="summary-label">Claim Status</div>
+                <div class="summary-value">
+                    <span class="status-badge @GetStatusClass(Claim.Status)">
+                        @Claim.Status
+                    </span>
+                </div>
             </div>
 
-            <div>
-                <span>PAYER ID</span>
-                <strong>@Claim.PayerId.ToString("N")[..8]</strong>
+            <div class="summary-card">
+                <div class="summary-label">Total Charge</div>
+                <div class="summary-value">
+                    @FormatCurrency(Claim.TotalChargeAmount)
+                </div>
             </div>
 
-            <div>
-                <span>STATUS</span>
-                <strong>@Claim.Status.Replace('_', ' ')</strong>
+            <div class="summary-card">
+                <div class="summary-label">Validation Result</div>
+                <div class="summary-value">
+                    @if (Validation is null)
+                    {
+                        <span class="status-badge pending">Not Validated</span>
+                    }
+                    else if (Validation.IsValid)
+                    {
+                        <span class="status-badge paid">Passed</span>
+                    }
+                    else
+                    {
+                        <span class="status-badge rejected">Failed</span>
+                    }
+                </div>
             </div>
 
         </div>
 
-        @if (Validation is null)
-        {
-            <section class="content-card">
-                <h2>Validation not yet performed</h2>
-                <p>
-                    Run validation to check this claim for errors and warnings
-                    before submission.
-                </p>
-            </section>
-        }
-        else
-        {
-            <div class="validation-summary">
+        <!-- CLAIM INFORMATION -->
+        <div class="content-card">
 
-                <div class="validation-card error">
-                    <span>Errors</span>
-                    <strong>@Validation.Errors.Count</strong>
-                    <small>Blocking issues reported</small>
+            <div class="section-header">
+                <div>
+                    <h2>Claim Information</h2>
+                    <p>Basic information associated with this claim.</p>
                 </div>
 
-                <div class="validation-card warning">
-                    <span>Warnings</span>
-                    <strong>@Validation.Warnings.Count</strong>
-                    <small>Issues requiring review</small>
-                </div>
-
-                <div class="validation-card success">
-                    <span>Calculated Charge</span>
-                    <strong>@FormatCurrency(Validation.CalculatedTotalChargeAmount)</strong>
-                    <small>Calculated by validation</small>
-                </div>
-
-                <div class="validation-card">
-                    <span>Overall</span>
-                    <strong>@(Validation.IsValid ? "Passed" : "Failed")</strong>
-                    <small>
-                        @(Validation.IsValid
-                            ? "No validation errors reported"
-                            : "Correction required")
-                    </small>
-                </div>
-
+                <a class="btn btn-secondary"
+                   href="@($"/claims/details?id={Claim.Id}")">
+                    View Claim Details
+                </a>
             </div>
 
-            <section class="content-card">
+            <div class="detail-grid">
 
-                <div class="section-heading">
-                    <div>
-                        <h2>Validation Results</h2>
-                        <p>
-    Validation performed on
-    @(Validation.ValidatedAtUtc.ToLocalTime().ToString("MM/dd/yyyy hh:mm:ss tt"))
-</p>
-                    </div>
+                <div class="detail-item">
+                    <label>Claim Number</label>
+                    <span>@Claim.ClaimNumber</span>
+                </div>
 
-                    <span class="severity @(Validation.IsValid ? "success" : "error")">
-                        @(Validation.IsValid ? "PASSED" : "FAILED")
+                <div class="detail-item">
+                    <label>Claim Type</label>
+                    <span>@Claim.ClaimType</span>
+                </div>
+
+                <div class="detail-item">
+                    <label>Patient ID</label>
+                    <span>@Claim.PatientId</span>
+                </div>
+
+                <div class="detail-item">
+                    <label>Insurance ID</label>
+                    <span>@Claim.PatientInsuranceId</span>
+                </div>
+
+                <div class="detail-item">
+                    <label>Payer ID</label>
+                    <span>@Claim.PayerId</span>
+                </div>
+
+                <div class="detail-item">
+                    <label>Provider ID</label>
+                    <span>@Claim.ProviderId</span>
+                </div>
+
+                <div class="detail-item">
+                    <label>Service From</label>
+                    <span>@Claim.ServiceFrom.ToString("MM/dd/yyyy")</span>
+                </div>
+
+                <div class="detail-item">
+                    <label>Service To</label>
+                    <span>@Claim.ServiceTo.ToString("MM/dd/yyyy")</span>
+                </div>
+
+                <div class="detail-item">
+                    <label>Claim Created</label>
+                    <span>@Claim.CreatedAtUtc.ToLocalTime().ToString("MM/dd/yyyy hh:mm tt")</span>
+                </div>
+
+                <div class="detail-item">
+                    <label>Last Updated</label>
+                    <span>
+                        @(Claim.UpdatedAtUtc?.ToLocalTime().ToString("MM/dd/yyyy hh:mm tt") ?? "Not updated")
                     </span>
                 </div>
 
-                <div class="validation-list">
+            </div>
+        </div>
 
-                    @if (Validation.Errors.Count == 0 &&
-                         Validation.Warnings.Count == 0)
-                    {
-                        <div class="validation-item">
-                            <div class="validation-icon">✓</div>
+        <!-- VALIDATION ACTION -->
+        <div class="content-card">
 
-                            <div class="validation-content">
-                                <div class="validation-title">
-                                    <strong>No errors or warnings reported</strong>
-                                    <span class="severity success">PASSED</span>
-                                </div>
-
-                                <p>
-                                    The backend did not report any validation errors
-                                    or warnings for this claim.
-                                </p>
-                            </div>
-                        </div>
-                    }
-
-                    @foreach (var error in Validation.Errors)
-                    {
-                        <div class="validation-item error-item">
-
-                            <div class="validation-icon">!</div>
-
-                            <div class="validation-content">
-                                <div class="validation-title">
-                                    <strong>Validation Error</strong>
-                                    <span class="severity error">ERROR</span>
-                                </div>
-
-                                <p>@error</p>
-                            </div>
-
-                        </div>
-                    }
-
-                    @foreach (var warning in Validation.Warnings)
-                    {
-                        <div class="validation-item warning-item">
-
-                            <div class="validation-icon">!</div>
-
-                            <div class="validation-content">
-                                <div class="validation-title">
-                                    <strong>Validation Warning</strong>
-                                    <span class="severity warning">WARNING</span>
-                                </div>
-
-                                <p>@warning</p>
-                            </div>
-
-                        </div>
-                    }
-
+            <div class="section-header">
+                <div>
+                    <h2>Claim Validation</h2>
+                    <p>
+                        Run validation to check claim completeness and calculate the total charges.
+                    </p>
                 </div>
 
-            </section>
-
-            <section class="content-card">
-
-                <div class="section-heading">
-                    <div>
-                        <h2>Validation Summary</h2>
-                        <p>Claim financial information returned by validation.</p>
-                    </div>
-                </div>
-
-                <div class="detail-grid">
-
-                    <div class="detail-item">
-                        <span>Claim Number</span>
-                        <strong>@Claim.ClaimNumber</strong>
-                    </div>
-
-                    <div class="detail-item">
-                        <span>Claim Charge</span>
-                        <strong>@FormatCurrency(Claim.TotalChargeAmount)</strong>
-                    </div>
-
-                    <div class="detail-item">
-                        <span>Calculated Charge</span>
-                        <strong>
-                            @FormatCurrency(Validation.CalculatedTotalChargeAmount)
-                        </strong>
-                    </div>
-
-                    <div class="detail-item">
-                        <span>Validation Result</span>
-                        <strong>@(Validation.IsValid ? "Valid" : "Invalid")</strong>
-                    </div>
-
-                </div>
-
-            </section>
-        }
-
-        @if (!string.IsNullOrWhiteSpace(ValidationError))
-        {
-            <section class="content-card">
-                <h2>Validation request failed</h2>
-                <p>@ValidationError</p>
-            </section>
-        }
-
-        <div class="validation-footer">
-
-            <a href="@($"/claims/details?id={Claim.Id}")"
-               class="secondary-button">
-                Back to Claim
-            </a>
-
-            <div>
-                <button type="button"
-                        class="primary-button"
+                <button class="btn btn-primary"
+                        type="button"
                         @onclick="RunValidationAsync"
-                        disabled="@(IsValidating || IsLoading)">
-                    @(IsValidating ? "Validating..." : "Run Validation Again")
+                        disabled="@IsValidating">
+
+                    @if (IsValidating)
+                    {
+                        <span>Validating...</span>
+                    }
+                    else
+                    {
+                        <span>Run Validation</span>
+                    }
                 </button>
             </div>
 
+            @if (Validation is null)
+            {
+                <div class="empty-state">
+                    <h3>No Validation Results</h3>
+                    <p>This claim has not been validated yet, or no previous validation result is available.</p>
+                    <p>Select Run Validation to generate the latest result.</p>
+                </div>
+            }
+            else
+            {
+                <!-- VALIDATION SUMMARY -->
+                <div class="validation-summary-grid">
+
+                    <div class="summary-card">
+                        <div class="summary-label">Overall Result</div>
+                        <div class="summary-value">
+                            @if (Validation.IsValid)
+                            {
+                                <span class="status-badge paid">Passed</span>
+                            }
+                            else
+                            {
+                                <span class="status-badge rejected">Failed</span>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="summary-card">
+                        <div class="summary-label">Validation Errors</div>
+                        <div class="summary-value">
+                            @Validation.Errors.Count
+                        </div>
+                    </div>
+
+                    <div class="summary-card">
+                        <div class="summary-label">Warnings</div>
+                        <div class="summary-value">
+                            @Validation.Warnings.Count
+                        </div>
+                    </div>
+
+                    <div class="summary-card">
+                        <div class="summary-label">Calculated Charge</div>
+                        <div class="summary-value">
+                            @FormatCurrency(Validation.CalculatedTotalChargeAmount)
+                        </div>
+                    </div>
+
+                </div>
+
+                <div class="validation-timestamp">
+                    <strong>Last Validated:</strong>
+                    @Validation.ValidatedAtUtc.ToLocalTime().ToString("MM/dd/yyyy hh:mm:ss tt")
+                </div>
+
+                <!-- ERRORS -->
+                <div class="validation-section">
+                    <div class="section-header">
+                        <h3>Validation Errors</h3>
+                        <span class="count-badge">@Validation.Errors.Count</span>
+                    </div>
+
+                    @if (Validation.Errors.Count == 0)
+                    {
+                        <div class="success-message">
+                            No validation errors found.
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="validation-error-list">
+                            @foreach (var error in Validation.Errors)
+                            {
+                                <div class="validation-error-item">
+                                    <span class="validation-icon">!</span>
+                                    <span>@error</span>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+
+                <!-- WARNINGS -->
+                <div class="validation-section">
+                    <div class="section-header">
+                        <h3>Validation Warnings</h3>
+                        <span class="count-badge">@Validation.Warnings.Count</span>
+                    </div>
+
+                    @if (Validation.Warnings.Count == 0)
+                    {
+                        <div class="success-message">
+                            No warnings found.
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="validation-warning-list">
+                            @foreach (var warning in Validation.Warnings)
+                            {
+                                <div class="validation-warning-item">
+                                    <span class="validation-icon">!</span>
+                                    <span>@warning</span>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+
+                <!-- FINANCIAL COMPARISON -->
+                <div class="validation-section">
+                    <h3>Charge Summary</h3>
+
+                    <div class="detail-grid">
+
+                        <div class="detail-item">
+                            <label>Claim Total</label>
+                            <span>@FormatCurrency(Claim.TotalChargeAmount)</span>
+                        </div>
+
+                        <div class="detail-item">
+                            <label>Calculated Total</label>
+                            <span>@FormatCurrency(Validation.CalculatedTotalChargeAmount)</span>
+                        </div>
+
+                        <div class="detail-item">
+                            <label>Difference</label>
+                            <span>
+                                @FormatCurrency(
+                                    Claim.TotalChargeAmount -
+                                    Validation.CalculatedTotalChargeAmount)
+                            </span>
+                        </div>
+
+                    </div>
+                </div>
+            }
+
+        </div>
+
+        <!-- PAGE ACTIONS -->
+        <div class="form-actions">
+
+            <a class="btn btn-secondary"
+               href="@($"/claims/details?id={Claim.Id}")">
+                Back to Claim Details
+            </a>
+
+            <button class="btn btn-primary"
+                    type="button"
+                    @onclick="RunValidationAsync"
+                    disabled="@IsValidating">
+
+                @(IsValidating ? "Validating..." : "Validate Again")
+            </button>
+
         </div>
     }
-
 </div>
 
 @code {
     [SupplyParameterFromQuery(Name = "id")]
     public Guid? Id { get; set; }
 
-    private ClaimDto? Claim { get; set; }
+    private ClaimDto? Claim;
+    private ClaimValidationDto? Validation;
 
-    private ClaimValidationDto? Validation { get; set; }
+    private bool IsLoading;
+    private bool IsValidating;
 
-    private bool IsLoading { get; set; }
-
-    private bool IsValidating { get; set; }
-
-    private string? ErrorMessage { get; set; }
-
-    private string? ValidationError { get; set; }
+    private string? ErrorMessage;
+    private string? SuccessMessage;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -308,13 +397,11 @@
         Claim = null;
         Validation = null;
         ErrorMessage = null;
-        ValidationError = null;
+        SuccessMessage = null;
 
         if (!Id.HasValue || Id.Value == Guid.Empty)
         {
-            ErrorMessage =
-                "A valid claim ID was not supplied. Please open validation from a claim record.";
-
+            ErrorMessage = "A valid claim ID is required. Please open validation from a claim record.";
             return;
         }
 
@@ -326,12 +413,53 @@
 
             if (Claim is null)
             {
-                ErrorMessage = "The requested claim was not found.";
+                ErrorMessage = "Claim not found. Verify the claim ID and try again.";
+                return;
             }
+
+            await LoadPreviousValidationAsync(Id.Value);
         }
-        catch (Exception ex)
+        catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
-            ErrorMessage = $"Unable to retrieve claim information. {ex.Message}";
+            Claim = null;
+            Validation = null;
+
+            ErrorMessage =
+                "Claim not found. The claim may have been deleted, or the supplied claim ID is incorrect.";
+        }
+        catch (ApiException ex) when (
+            ex.StatusCode == HttpStatusCode.Unauthorized ||
+            ex.StatusCode == HttpStatusCode.Forbidden)
+        {
+            Claim = null;
+            Validation = null;
+
+            ErrorMessage =
+                "You do not have permission to access this claim.";
+        }
+        catch (ApiException ex)
+        {
+            Claim = null;
+            Validation = null;
+
+            ErrorMessage =
+                $"Unable to retrieve the claim. API returned HTTP {(int)ex.StatusCode}.";
+        }
+        catch (HttpRequestException)
+        {
+            Claim = null;
+            Validation = null;
+
+            ErrorMessage =
+                "Unable to connect to the InsureFlow API. Check whether the backend is running.";
+        }
+        catch (Exception)
+        {
+            Claim = null;
+            Validation = null;
+
+            ErrorMessage =
+                "An unexpected error occurred while retrieving the claim.";
         }
         finally
         {
@@ -339,30 +467,89 @@
         }
     }
 
+    private async Task LoadPreviousValidationAsync(Guid claimId)
+    {
+        try
+        {
+            Validation = await ClaimService.GetValidationAsync(claimId);
+        }
+        catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            // No previous validation result exists.
+            // The claim itself is still available for a new validation.
+            Validation = null;
+        }
+        catch (ApiException ex) when (
+            ex.StatusCode == HttpStatusCode.Unauthorized ||
+            ex.StatusCode == HttpStatusCode.Forbidden)
+        {
+            ErrorMessage =
+                "The claim was loaded, but you do not have permission to view its previous validation result.";
+        }
+        catch (HttpRequestException)
+        {
+            ErrorMessage =
+                "The claim was loaded, but the previous validation result could not be retrieved because the API is unavailable.";
+        }
+        catch (Exception)
+        {
+            ErrorMessage =
+                "The claim was loaded, but its previous validation result could not be retrieved.";
+        }
+    }
+
     private async Task RunValidationAsync()
     {
-        if (Claim is null || IsValidating)
+        if (Claim is null || !Id.HasValue || IsValidating)
         {
             return;
         }
 
         IsValidating = true;
-        ValidationError = null;
+        ErrorMessage = null;
+        SuccessMessage = null;
 
         try
         {
-            Validation = await ClaimService.ValidateClaimAsync(Claim.Id);
+            Validation = await ClaimService.ValidateClaimAsync(Id.Value);
 
             if (Validation is null)
             {
-                ValidationError =
-                    "The validation endpoint returned an empty response.";
+                ErrorMessage =
+                    "The validation request completed, but no validation result was returned.";
+                return;
             }
+
+            SuccessMessage = Validation.IsValid
+                ? "Claim validation completed successfully. No validation errors were found."
+                : "Claim validation completed. Review the errors and warnings below.";
         }
-        catch (Exception ex)
+        catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
-            Validation = null;
-            ValidationError = ex.Message;
+            ErrorMessage =
+                "The claim could not be found. Refresh the page and verify the claim ID.";
+        }
+        catch (ApiException ex) when (
+            ex.StatusCode == HttpStatusCode.Unauthorized ||
+            ex.StatusCode == HttpStatusCode.Forbidden)
+        {
+            ErrorMessage =
+                "You do not have permission to validate this claim.";
+        }
+        catch (ApiException ex)
+        {
+            ErrorMessage =
+                $"Claim validation failed. API returned HTTP {(int)ex.StatusCode}.";
+        }
+        catch (HttpRequestException)
+        {
+            ErrorMessage =
+                "Unable to connect to the InsureFlow API. Check whether the backend is running.";
+        }
+        catch (Exception)
+        {
+            ErrorMessage =
+                "An unexpected error occurred while validating the claim.";
         }
         finally
         {
@@ -374,6 +561,20 @@
     {
         return amount.ToString(
             "C2",
-            System.Globalization.CultureInfo.GetCultureInfo("en-US"));
+            CultureInfo.GetCultureInfo("en-US"));
+    }
+
+    private static string GetStatusClass(string? status)
+    {
+        return status?.Trim().ToUpperInvariant() switch
+        {
+            "PAID" => "paid",
+            "SUBMITTED" => "submitted",
+            "PENDING" => "pending",
+            "REJECTED" => "rejected",
+            "DENIED" => "rejected",
+            "DRAFT" => "pending",
+            _ => "pending"
+        };
     }
 }

@@ -1,317 +1,593 @@
 @page "/denials/details/{DenialId}"
+@using insureflow_portal.Models.Denials
+@using insureflow_portal.Services.Denials
+@inject IDenialApiService DenialApiService
 
 <div class="denial-details-page">
 
     <div class="page-header">
-
         <div>
-
             <div class="breadcrumb">
                 <a href="/denials">Denials</a>
                 <span>/</span>
-                <span>DEN-2026-00142</span>
+                <span>@(Denial?.DenialNumber ?? "Denial Details")</span>
             </div>
 
             <div class="eyebrow">DENIAL CASE</div>
-
-            <h1>DEN-2026-00142</h1>
-
-            <p>
-                Claim denial investigation and resolution workspace.
-            </p>
-
+            <h1>@(Denial?.DenialNumber ?? "Denial Details")</h1>
+            <p>Claim denial investigation and resolution workspace.</p>
         </div>
 
         <div class="page-actions">
-
-            <a href="/denials/appeal/@DenialId"
-               class="primary-button">
-                Create Appeal
-            </a>
-
-            <a href="/denials"
-               class="secondary-button">
-                Back to Denials
-            </a>
-
-        </div>
-
-    </div>
-
-
-    <!-- STATUS -->
-    <div class="status-banner">
-
-        <div>
-            <span>Current Status</span>
-
-            <strong>
-                In Progress
-            </strong>
-        </div>
-
-        <div>
-            <span>Denial Amount</span>
-
-            <strong>
-                $4,280.00
-            </strong>
-        </div>
-
-        <div>
-            <span>Denial Age</span>
-
-            <strong>
-                34 Days
-            </strong>
-        </div>
-
-        <div>
-            <span>Assigned To</span>
-
-            <strong>
-                Sarah Wilson
-            </strong>
-        </div>
-
-    </div>
-
-
-    <div class="details-grid">
-
-        <!-- CLAIM -->
-        <section class="content-card">
-
-            <div class="card-header">
-                <div>
-                    <h2>Claim Information</h2>
-                    <p>Claim associated with this denial</p>
-                </div>
-            </div>
-
-            <div class="field-grid">
-
-                <div>
-                    <span>Claim Number</span>
-                    <strong>CLM-100482</strong>
-                </div>
-
-                <div>
-                    <span>Claim Type</span>
-                    <strong>Professional</strong>
-                </div>
-
-                <div>
-                    <span>Date of Service</span>
-                    <strong>07/15/2026</strong>
-                </div>
-
-                <div>
-                    <span>Submitted Date</span>
-                    <strong>07/20/2026</strong>
-                </div>
-
-                <div>
-                    <span>Billed Amount</span>
-                    <strong>$5,120.00</strong>
-                </div>
-
-                <div>
-                    <span>Denied Amount</span>
-                    <strong>$4,280.00</strong>
-                </div>
-
-            </div>
-
-        </section>
-
-
-        <!-- PATIENT -->
-        <section class="content-card">
-
-            <div class="card-header">
-
-                <div>
-                    <h2>Patient</h2>
-                    <p>Patient associated with the denied claim</p>
-                </div>
-
-                <a href="/patients">
-                    View Patient
+            @if (Denial is not null)
+            {
+                <a href="@($"/denials/appeal/{Denial.ExternalId}")"
+                   class="primary-button">
+                    Create Appeal
                 </a>
+            }
 
-            </div>
-
-            <div class="patient-info">
-
-                <div class="avatar">
-                    JA
-                </div>
-
-                <div>
-                    <strong>James Anderson</strong>
-                    <small>MRN: MRN-002184</small>
-                    <small>DOB: 04/12/1962</small>
-                </div>
-
-            </div>
-
-        </section>
-
-
-        <!-- DENIAL -->
-        <section class="content-card">
-
-            <div class="card-header">
-
-                <div>
-                    <h2>Denial Information</h2>
-                    <p>Payer response details</p>
-                </div>
-
-            </div>
-
-            <div class="field-grid">
-
-                <div>
-                    <span>Denial Code</span>
-                    <strong>CO-197</strong>
-                </div>
-
-                <div>
-                    <span>Category</span>
-                    <strong>Authorization</strong>
-                </div>
-
-                <div class="wide">
-                    <span>Denial Reason</span>
-                    <strong>
-                        Prior authorization was required for the billed service.
-                    </strong>
-                </div>
-
-                <div class="wide">
-                    <span>Payer Message</span>
-                    <strong>
-                        The submitted claim does not contain a valid authorization
-                        number for the reported service.
-                    </strong>
-                </div>
-
-            </div>
-
-        </section>
-
-
-        <!-- INSURANCE -->
-        <section class="content-card">
-
-            <div class="card-header">
-
-                <div>
-                    <h2>Insurance</h2>
-                    <p>Insurance information related to the claim</p>
-                </div>
-
-            </div>
-
-            <div class="field-grid">
-
-                <div>
-                    <span>Payer</span>
-                    <strong>UnitedHealthcare</strong>
-                </div>
-
-                <div>
-                    <span>Plan</span>
-                    <strong>UHC Choice Plus</strong>
-                </div>
-
-                <div>
-                    <span>Member ID</span>
-                    <strong>UHC4589217</strong>
-                </div>
-
-                <div>
-                    <span>Group Number</span>
-                    <strong>GRP-45821</strong>
-                </div>
-
-            </div>
-
-        </section>
-
-
-        <!-- RESOLUTION -->
-        <section class="content-card full-width">
-
-            <div class="card-header">
-
-                <div>
-                    <h2>Resolution</h2>
-                    <p>Current denial resolution plan</p>
-                </div>
-
-            </div>
-
-            <div class="resolution-grid">
-
-                <div>
-                    <label>Resolution Type</label>
-
-                    <select>
-                        <option>Correct and Resubmit</option>
-                        <option>Appeal</option>
-                        <option>Write Off</option>
-                        <option>Provider Responsibility</option>
-                    </select>
-                </div>
-
-                <div>
-                    <label>Next Action</label>
-
-                    <input value="Obtain authorization documentation" />
-                </div>
-
-                <div>
-                    <label>Due Date</label>
-
-                    <input type="date" value="2026-09-08" />
-                </div>
-
-            </div>
-
-            <div class="notes">
-
-                <label>Internal Notes</label>
-
-                <textarea>
-Contacting payer to determine retroactive authorization availability.
-                </textarea>
-
-            </div>
-
-            <div class="form-actions">
-
-                <button class="secondary-button">
-                    Save
-                </button>
-
-                <button class="primary-button">
-                    Update Resolution
-                </button>
-
-            </div>
-
-        </section>
-
+            <a href="/denials" class="secondary-button">Back to Denials</a>
+        </div>
     </div>
 
+    @if (IsLoading)
+    {
+        <div class="content-card loading-card">
+            <p>Loading denial details and related records...</p>
+        </div>
+    }
+    else if (!string.IsNullOrWhiteSpace(ErrorMessage))
+    {
+        <div class="content-card error-card">
+            <p class="error-message">@ErrorMessage</p>
+            <button class="secondary-button" @onclick="LoadDenialAsync">Retry</button>
+        </div>
+    }
+    else if (Denial is not null)
+    {
+        @if (RelatedDataWarnings.Count > 0)
+        {
+            <div class="warning-message">
+                <strong>Some related information could not be loaded.</strong>
+                @foreach (var warning in RelatedDataWarnings)
+                {
+                    <p>@warning</p>
+                }
+            </div>
+        }
+
+        <div class="status-banner">
+            <div>
+                <span>Current Status</span>
+                <strong>@FormatStatus(Denial.Status)</strong>
+            </div>
+            <div>
+                <span>Denial Amount</span>
+                <strong>@Denial.DeniedAmount.ToString("C")</strong>
+            </div>
+            <div>
+                <span>Denial Age</span>
+                <strong>@GetDenialAge() Days</strong>
+            </div>
+            <div>
+                <span>Assigned To</span>
+                <strong>@(Denial.AssignedToUserId?.ToString() ?? "Unassigned")</strong>
+            </div>
+        </div>
+
+        <div class="details-grid">
+
+            <section class="content-card">
+                <div class="card-header">
+                    <div>
+                        <h2>Claim Information</h2>
+                        <p>Claim associated with this denial</p>
+                    </div>
+                </div>
+
+                <div class="field-grid">
+                    <div class="wide">
+                        <span>Claim Reference</span>
+                        <strong class="break-value">@Denial.ClaimExternalId</strong>
+                    </div>
+                    <div>
+                        <span>Denial Number</span>
+                        <strong>@Denial.DenialNumber</strong>
+                    </div>
+                    <div>
+                        <span>Denial Date</span>
+                        <strong>@Denial.DenialDate.ToString("MM/dd/yyyy")</strong>
+                    </div>
+                    <div>
+                        <span>Denied Amount</span>
+                        <strong>@Denial.DeniedAmount.ToString("C")</strong>
+                    </div>
+                    <div>
+                        <span>Appeal Deadline</span>
+                        <strong>@(Denial.AppealDeadline?.ToString("MM/dd/yyyy") ?? "Not specified")</strong>
+                    </div>
+                </div>
+            </section>
+
+            <section class="content-card">
+                <div class="card-header">
+                    <div>
+                        <h2>Patient</h2>
+                        <p>Patient associated with the denied claim</p>
+                    </div>
+                    <a href="/patients">View Patients</a>
+                </div>
+
+                <div class="unavailable-panel">
+                    <strong>Patient details unavailable</strong>
+                    <p>The current denial API response does not include patient information.</p>
+                    <span>Claim reference: @Denial.ClaimExternalId</span>
+                </div>
+            </section>
+
+            <section class="content-card">
+                <div class="card-header">
+                    <div>
+                        <h2>Denial Information</h2>
+                        <p>Denial details received from the API</p>
+                    </div>
+                </div>
+
+                <div class="field-grid">
+                    <div>
+                        <span>Denial Code</span>
+                        <strong>@Denial.DenialCode</strong>
+                    </div>
+                    <div>
+                        <span>Category</span>
+                        <strong>@FormatStatus(Denial.DenialCategory)</strong>
+                    </div>
+                    <div class="wide">
+                        <span>Denial Reason</span>
+                        <strong>@Denial.DenialReason</strong>
+                    </div>
+                    <div>
+                        <span>Created Date</span>
+                        <strong>@Denial.CreatedAtUtc.ToLocalTime().ToString("MM/dd/yyyy HH:mm")</strong>
+                    </div>
+                    <div>
+                        <span>Last Updated</span>
+                        <strong>@(Denial.UpdatedAtUtc?.ToLocalTime().ToString("MM/dd/yyyy HH:mm") ?? "Not updated")</strong>
+                    </div>
+                </div>
+            </section>
+
+            <section class="content-card">
+                <div class="card-header">
+                    <div>
+                        <h2>Insurance</h2>
+                        <p>Insurance information related to the claim</p>
+                    </div>
+                </div>
+
+                <div class="unavailable-panel">
+                    <strong>Insurance information unavailable</strong>
+                    <p>Payer and insurance plan details are not included in the current denial API response.</p>
+                    <span>Claim reference: @Denial.ClaimExternalId</span>
+                </div>
+            </section>
+
+            <section class="content-card full-width">
+                <div class="card-header">
+                    <div>
+                        <h2>Activities &amp; Timeline</h2>
+                        <p>Recorded activities associated with this denial</p>
+                    </div>
+                    <span class="record-count">@Activities.Count records</span>
+                </div>
+
+                @if (Activities.Count == 0)
+                {
+                    <div class="empty-state">No activity records found for this denial.</div>
+                }
+                else
+                {
+                    <div class="related-list">
+                        @foreach (var activity in Activities.OrderByDescending(x => x.ActivityDateUtc))
+                        {
+                            <div class="related-item">
+                                <div class="related-item-main">
+                                    <strong>@FormatStatus(activity.ActivityType)</strong>
+                                    <p>@activity.Description</p>
+                                    <small>
+                                        Performed by: @(activity.PerformedByUserId?.ToString() ?? "System / Not recorded")
+                                    </small>
+                                </div>
+                                <time>@activity.ActivityDateUtc.ToLocalTime().ToString("MM/dd/yyyy HH:mm")</time>
+                            </div>
+                        }
+                    </div>
+                }
+            </section>
+
+            <section class="content-card full-width">
+                <div class="card-header">
+                    <div>
+                        <h2>Payer Responses</h2>
+                        <p>Responses recorded from the payer for this denial</p>
+                    </div>
+                    <span class="record-count">@PayerResponses.Count records</span>
+                </div>
+
+                @if (PayerResponses.Count == 0)
+                {
+                    <div class="empty-state">No payer responses have been recorded.</div>
+                }
+                else
+                {
+                    <div class="related-list">
+                        @foreach (var response in PayerResponses.OrderByDescending(x => x.ResponseDateUtc))
+                        {
+                            <div class="related-item">
+                                <div class="related-item-main">
+                                    <strong>@FormatStatus(response.ResponseType)</strong>
+                                    <p>@response.ResponseMessage</p>
+                                    <small>
+                                        Response code: @(response.ResponseCode ?? "Not provided")
+                                        <span class="inline-separator">|</span>
+                                        Payer reference: @(response.PayerReferenceNumber ?? "Not provided")
+                                    </small>
+                                    <small>
+                                        Received by: @(response.ReceivedByUserId?.ToString() ?? "Not recorded")
+                                    </small>
+                                </div>
+                                <time>@response.ResponseDateUtc.ToLocalTime().ToString("MM/dd/yyyy")</time>
+                            </div>
+                        }
+                    </div>
+                }
+            </section>
+
+            <section class="content-card full-width">
+                <div class="card-header">
+                    <div>
+                        <h2>Attachments</h2>
+                        <p>Attachment metadata recorded for this denial</p>
+                    </div>
+                    <span class="record-count">@Attachments.Count files</span>
+                </div>
+
+                @if (Attachments.Count == 0)
+                {
+                    <div class="empty-state">No attachment records found.</div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="details-table">
+                            <thead>
+                                <tr>
+                                    <th>File Name</th>
+                                    <th>Content Type</th>
+                                    <th>File Size</th>
+                                    <th>Uploaded By</th>
+                                    <th>Uploaded Date</th>
+                                    <th>Storage Reference</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var attachment in Attachments.OrderByDescending(x => x.UploadedAtUtc))
+                                {
+                                    <tr>
+                                        <td>@attachment.FileName</td>
+                                        <td>@attachment.ContentType</td>
+                                        <td>@FormatFileSize(attachment.FileSizeBytes)</td>
+                                        <td>@(attachment.UploadedByUserId?.ToString() ?? "Not recorded")</td>
+                                        <td>@attachment.UploadedAtUtc.ToLocalTime().ToString("MM/dd/yyyy")</td>
+                                        <td class="break-value">@attachment.StorageReference</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="helper-text">
+                        These records contain attachment metadata. File download is not provided by the current attachment API.
+                    </p>
+                }
+            </section>
+
+            <section class="content-card full-width">
+                <div class="card-header">
+                    <div>
+                        <h2>Resolution</h2>
+                        <p>Record a resolution for this denial</p>
+                    </div>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(ResolutionMessage))
+                {
+                    <p class="success-message">@ResolutionMessage</p>
+                }
+                @if (!string.IsNullOrWhiteSpace(ResolutionError))
+                {
+                    <p class="error-message">@ResolutionError</p>
+                }
+
+                <div class="resolution-grid">
+                    <div>
+                        <label>Resolution Type</label>
+                        <select @bind="ResolutionType">
+                            <option value="PAYMENT_RECOVERED">Payment Recovered</option>
+                            <option value="ADJUSTED">Adjusted</option>
+                            <option value="WRITTEN_OFF">Written Off</option>
+                            <option value="APPEAL_SUCCESSFUL">Appeal Successful</option>
+                            <option value="CORRECTED_CLAIM">Corrected Claim</option>
+                            <option value="OTHER">Other</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label>Resolved Amount</label>
+                        <input type="number" min="0" step="0.01" @bind="ResolvedAmount" />
+                    </div>
+
+                    <div>
+                        <label>Resolution Date</label>
+                        <input type="date" @bind="ResolutionDate" />
+                    </div>
+                </div>
+
+                <div class="notes">
+                    <label>Resolution Notes</label>
+                    <textarea @bind="ResolutionNotes"
+                              rows="4"
+                              placeholder="Enter resolution details..."></textarea>
+                </div>
+
+                <div class="form-actions">
+                    <button class="secondary-button" @onclick="ResetResolution">Clear</button>
+                    <button class="primary-button"
+                            @onclick="SaveResolutionAsync"
+                            disabled="@IsSavingResolution">
+                        @(IsSavingResolution ? "Saving..." : "Save Resolution")
+                    </button>
+                </div>
+
+                <div class="resolution-history">
+                    <h3>Resolution History</h3>
+
+                    @if (Resolutions.Count == 0)
+                    {
+                        <p class="empty-state">No resolution records found.</p>
+                    }
+                    else
+                    {
+                        @foreach (var item in Resolutions.OrderByDescending(x => x.ResolutionDateUtc))
+                        {
+                            <div class="resolution-entry">
+                                <strong>@FormatStatus(item.ResolutionType)</strong>
+                                <span>@item.ResolvedAmount.ToString("C")</span>
+                                <p>@item.ResolutionNotes</p>
+                                <small>
+                                    @item.ResolutionDateUtc.ToLocalTime().ToString("MM/dd/yyyy")
+                                    <span class="inline-separator">|</span>
+                                    Resolved by: @(item.ResolvedByUserId?.ToString() ?? "Not recorded")
+                                </small>
+                            </div>
+                        }
+                    }
+                </div>
+
+                <p class="helper-text">
+                    Saving a resolution records the resolution details. The current backend operation does not automatically change the denial status.
+                </p>
+            </section>
+
+        </div>
+    }
 </div>
 
 @code {
-
     [Parameter]
     public string? DenialId { get; set; }
 
+    private DenialDto? Denial { get; set; }
+
+    private List<DenialActivityDto> Activities { get; set; } = [];
+    private List<DenialPayerResponseDto> PayerResponses { get; set; } = [];
+    private List<DenialAttachmentDto> Attachments { get; set; } = [];
+    private List<DenialResolutionDto> Resolutions { get; set; } = [];
+
+    private List<string> RelatedDataWarnings { get; set; } = [];
+
+    private bool IsLoading { get; set; } = true;
+    private bool IsSavingResolution { get; set; }
+
+    private string? ErrorMessage { get; set; }
+    private string? ResolutionMessage { get; set; }
+    private string? ResolutionError { get; set; }
+
+    private string ResolutionType { get; set; } = "PAYMENT_RECOVERED";
+    private string ResolutionNotes { get; set; } = string.Empty;
+    private decimal ResolvedAmount { get; set; }
+    private DateTime ResolutionDate { get; set; } = DateTime.Today;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadDenialAsync();
+    }
+
+    private async Task LoadDenialAsync()
+    {
+        IsLoading = true;
+        ErrorMessage = null;
+        ResolutionError = null;
+        ResolutionMessage = null;
+        Denial = null;
+
+        Activities = [];
+        PayerResponses = [];
+        Attachments = [];
+        Resolutions = [];
+        RelatedDataWarnings = [];
+
+        if (!Guid.TryParse(DenialId, out var denialGuid))
+        {
+            ErrorMessage = "The supplied denial ID is not a valid ID.";
+            IsLoading = false;
+            return;
+        }
+
+        try
+        {
+            Denial = await DenialApiService.GetDenialByIdAsync(denialGuid);
+
+            if (Denial is null)
+            {
+                ErrorMessage = "The requested denial could not be found.";
+                return;
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Unable to load denial details: {ex.Message}";
+            return;
+        }
+
+        try
+        {
+            Activities = await DenialApiService.GetActivitiesAsync(denialGuid) ?? [];
+        }
+        catch (Exception ex)
+        {
+            RelatedDataWarnings.Add($"Activities: {ex.Message}");
+        }
+
+        try
+        {
+            PayerResponses = await DenialApiService.GetPayerResponsesAsync(denialGuid) ?? [];
+        }
+        catch (Exception ex)
+        {
+            RelatedDataWarnings.Add($"Payer responses: {ex.Message}");
+        }
+
+        try
+        {
+            Attachments = await DenialApiService.GetAttachmentsAsync(denialGuid) ?? [];
+        }
+        catch (Exception ex)
+        {
+            RelatedDataWarnings.Add($"Attachments: {ex.Message}");
+        }
+
+        try
+        {
+            Resolutions = await DenialApiService.GetResolutionsAsync(denialGuid) ?? [];
+        }
+        catch (Exception ex)
+        {
+            RelatedDataWarnings.Add($"Resolution history: {ex.Message}");
+        }
+
+        IsLoading = false;
+    }
+
+    private async Task SaveResolutionAsync()
+    {
+        ResolutionMessage = null;
+        ResolutionError = null;
+
+        if (Denial is null || !Guid.TryParse(DenialId, out var denialGuid))
+        {
+            ResolutionError = "A valid denial must be loaded before saving a resolution.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(ResolutionNotes))
+        {
+            ResolutionError = "Please enter resolution notes.";
+            return;
+        }
+
+        if (ResolvedAmount < 0)
+        {
+            ResolutionError = "Resolved amount cannot be negative.";
+            return;
+        }
+
+        if (ResolutionDate.Date < Denial.DenialDate.Date)
+        {
+            ResolutionError = "Resolution date cannot be earlier than the denial date.";
+            return;
+        }
+
+        IsSavingResolution = true;
+
+        try
+        {
+            var request = new CreateDenialResolutionRequest(
+                ResolutionType,
+                ResolutionNotes.Trim(),
+                ResolvedAmount,
+                DateTime.SpecifyKind(ResolutionDate.Date, DateTimeKind.Utc));
+
+            var created = await DenialApiService.AddResolutionAsync(denialGuid, request);
+
+            if (created is not null)
+            {
+                Resolutions.Insert(0, created);
+                ResolutionMessage = "Resolution record saved successfully.";
+                ResetResolution();
+            }
+            else
+            {
+                ResolutionError = "The API did not return the saved resolution.";
+            }
+        }
+        catch (Exception ex)
+        {
+            ResolutionError = $"Unable to save resolution: {ex.Message}";
+        }
+        finally
+        {
+            IsSavingResolution = false;
+        }
+    }
+
+    private void ResetResolution()
+    {
+        ResolutionType = "PAYMENT_RECOVERED";
+        ResolutionNotes = string.Empty;
+        ResolvedAmount = 0;
+        ResolutionDate = DateTime.Today;
+    }
+
+    private int GetDenialAge()
+    {
+        if (Denial is null)
+            return 0;
+
+        return Math.Max(0, (DateTime.Today - Denial.DenialDate.Date).Days);
+    }
+
+    private static string FormatStatus(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return "Unknown";
+
+        return string.Join(
+            " ",
+            value.Split(['_', '-'], StringSplitOptions.RemoveEmptyEntries)
+                .Select(word =>
+                    char.ToUpperInvariant(word[0]) +
+                    word[1..].ToLowerInvariant()));
+    }
+
+    private static string FormatFileSize(long bytes)
+    {
+        if (bytes < 1024)
+            return $"{bytes} B";
+
+        if (bytes < 1024 * 1024)
+            return $"{bytes / 1024d:N1} KB";
+
+        return $"{bytes / (1024d * 1024d):N1} MB";
+    }
 }

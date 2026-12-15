@@ -44,14 +44,12 @@ public sealed class ClaimApiService : IClaimApiService
             page,
             pageSize);
 
-        // API currently returns a JSON array of ClaimDto.
         var claims = await _apiClient.GetAsync<List<ClaimDto>>(
             endpoint,
             cancellationToken);
 
         var result = claims ?? [];
 
-        // Adapt the API array to the frontend response model.
         return new ClaimPagedResponse
         {
             Value = result,
@@ -148,6 +146,24 @@ public sealed class ClaimApiService : IClaimApiService
         return await _apiClient.PostAsync<object, ClaimDto>(
             $"{BaseEndpoint}/{id}/resubmit",
             new { },
+            cancellationToken);
+    }
+
+    // =========================================================
+    // CLAIM REJECTION
+    // =========================================================
+
+    public async Task<ClaimDto?> RejectAsync(
+        Guid id,
+        RejectClaimRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureValidId(id);
+        ArgumentNullException.ThrowIfNull(request);
+
+        return await _apiClient.PostAsync<RejectClaimRequest, ClaimDto>(
+            $"{BaseEndpoint}/{id}/reject",
+            request,
             cancellationToken);
     }
 
@@ -428,20 +444,8 @@ public sealed class ClaimApiService : IClaimApiService
         int page,
         int pageSize)
     {
-        if (page < 1)
-        {
-            page = 1;
-        }
-
-        if (pageSize < 1)
-        {
-            pageSize = 25;
-        }
-
-        if (pageSize > 100)
-        {
-            pageSize = 100;
-        }
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
 
         var parameters = new List<string>();
 

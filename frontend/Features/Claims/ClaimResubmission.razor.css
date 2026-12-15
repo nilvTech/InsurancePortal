@@ -247,3 +247,53 @@
         flex-direction: column;
     }
 }
+
+/* Button interaction feedback */
+
+.primary-button,
+.secondary-button {
+    cursor: pointer;
+    transition:
+        background-color 0.18s ease,
+        color 0.18s ease,
+        border-color 0.18s ease,
+        box-shadow 0.18s ease,
+        transform 0.12s ease;
+}
+
+/* Mouse hover */
+.primary-button:hover:not(:disabled) {
+    background-color: #117b75;
+    box-shadow: 0 5px 12px rgba(24, 151, 143, 0.25);
+    transform: translateY(-2px);
+}
+
+.secondary-button:hover:not(:disabled) {
+    background-color: #e8f5f4;
+    border-color: #18978f;
+    color: #117b75;
+    transform: translateY(-2px);
+}
+
+/* Mouse click / press */
+.primary-button:active:not(:disabled),
+.secondary-button:active:not(:disabled) {
+    transform: translateY(1px) scale(0.98);
+    box-shadow: none;
+}
+
+/* Keyboard focus */
+.primary-button:focus-visible,
+.secondary-button:focus-visible {
+    outline: 3px solid rgba(24, 151, 143, 0.35);
+    outline-offset: 3px;
+}
+
+/* Disabled state */
+.primary-button:disabled,
+.secondary-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+    transform: none;
+    box-shadow: none;
+}

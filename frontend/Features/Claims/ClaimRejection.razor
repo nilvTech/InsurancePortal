@@ -1,9 +1,16 @@
+﻿
 @page "/claims/rejection"
+
+@using insureflow_portal.Models.Claims
+@using insureflow_portal.Services.Claims
+@using insureflow_portal.Services.Insurance
+
+@inject IClaimApiService ClaimApiService
+@inject IPayerApiService PayerApiService
 
 <div class="claims-page">
 
     <div class="page-header">
-
         <div>
             <div class="eyebrow">CLAIM REJECTION</div>
             <h1>Claim Rejection</h1>
@@ -11,144 +18,476 @@
         </div>
 
         <div class="header-actions">
-            <a href="/claims/details" class="secondary-button">← Claim Details</a>
-            <a href="/claims/resubmission" class="primary-button">Correct & Resubmit</a>
+            <a href="/claims/details" class="secondary-button">
+                &#8592; Claim Details
+            </a>
+
+            @if (ClaimId.HasValue)
+            {
+                <a href="@($"/claims/resubmission?claimId={ClaimId}")"
+                   class="primary-button">
+                    Correct &amp; Resubmit
+                </a>
+            }
         </div>
-
-    </div>
-
-    <div class="rejection-banner">
-
-        <div class="rejection-icon">!</div>
-
-        <div>
-            <span>CLAIM STATUS</span>
-            <strong>Rejected</strong>
-            <small>Correction is required before resubmission.</small>
-        </div>
-
-        <span class="status rejected">Rejected</span>
-
-    </div>
-
-    <div class="summary-grid">
-
-        <div class="summary-card">
-            <span>Claim Number</span>
-            <strong>CLM-2026-001246</strong>
-            <small>Original claim</small>
-        </div>
-
-        <div class="summary-card">
-            <span>Payer</span>
-            <strong>UnitedHealthcare</strong>
-            <small>UHC</small>
-        </div>
-
-        <div class="summary-card">
-            <span>Rejected Amount</span>
-            <strong>$2,450.00</strong>
-            <small>Total submitted charge</small>
-        </div>
-
-        <div class="summary-card">
-            <span>Rejection Date</span>
-            <strong>09/04/2026</strong>
-            <small>10:14 AM</small>
-        </div>
-
     </div>
 
     <section class="content-card">
-
         <div class="section-heading">
             <div>
-                <h2>Rejection Reason</h2>
-                <p>Payer rejection information.</p>
+                <h2>Select Claim</h2>
+                <p>Enter the claim ID to retrieve its actual rejection information.</p>
             </div>
         </div>
 
-        <div class="rejection-detail">
-
-            <div class="reason-code">
-                <span>REJECTION CODE</span>
-                <strong>A7</strong>
-            </div>
-
-            <div class="reason-content">
-                <strong>Invalid or missing provider information</strong>
-                <p>
-                    Rendering provider information could not be validated against
-                    the payer's provider records.
-                </p>
-            </div>
-
-        </div>
-
-    </section>
-
-    <section class="content-card">
-
-        <div class="section-heading">
-            <div>
-                <h2>Recommended Action</h2>
-                <p>Suggested resolution based on the rejection.</p>
+        <div class="form-grid">
+            <div class="field">
+                <label>Claim ID</label>
+                <input @bind="_claimIdText"
+                       placeholder="Enter claim GUID" />
             </div>
         </div>
-
-        <div class="action-list">
-
-            <div class="action-row">
-                <span>1</span>
-                <div>
-                    <strong>Review rendering provider</strong>
-                    <small>Verify provider NPI and payer enrollment.</small>
-                </div>
-            </div>
-
-            <div class="action-row">
-                <span>2</span>
-                <div>
-                    <strong>Update claim information</strong>
-                    <small>Correct the provider information on the claim.</small>
-                </div>
-            </div>
-
-            <div class="action-row">
-                <span>3</span>
-                <div>
-                    <strong>Revalidate the claim</strong>
-                    <small>Run claim validation and scrubbing again.</small>
-                </div>
-            </div>
-
-            <div class="action-row">
-                <span>4</span>
-                <div>
-                    <strong>Resubmit corrected claim</strong>
-                    <small>Create a corrected submission referencing the original claim.</small>
-                </div>
-            </div>
-
-        </div>
-
-    </section>
-
-    <section class="content-card">
-
-        <div class="section-heading">
-            <div>
-                <h2>Internal Notes</h2>
-                <p>Document resolution activity.</p>
-            </div>
-        </div>
-
-        <textarea placeholder="Enter notes about the rejection and resolution..."></textarea>
 
         <div class="notes-footer">
-            <button class="secondary-button">Save Note</button>
+            <button class="primary-button"
+                    @onclick="LoadClaimAsync"
+                    disabled="@_isLoading">
+                Load Claim
+            </button>
         </div>
-
     </section>
 
+    @if (_isLoading)
+    {
+        <section class="content-card">
+            <p>Loading claim information...</p>
+        </section>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(_errorMessage))
+    {
+        <section class="content-card">
+            <p class="danger-text">@_errorMessage</p>
+        </section>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(_successMessage))
+    {
+        <section class="content-card">
+            <p>@_successMessage</p>
+        </section>
+    }
+
+    @if (_claim is not null)
+    {
+        <div class="rejection-banner">
+            <div class="rejection-icon">!</div>
+
+            <div>
+                <span>CLAIM STATUS</span>
+                <strong>@_claim.Status</strong>
+                <small>Current status retrieved from the Claims API.</small>
+            </div>
+
+            <span class="status rejected">@_claim.Status</span>
+        </div>
+
+        <div class="summary-grid">
+            <div class="summary-card">
+                <span>Claim Number</span>
+                <strong>@_claim.ClaimNumber</strong>
+                <small>Original claim</small>
+            </div>
+
+            <div class="summary-card">
+                <span>Payer</span>
+                <strong>@(_payerName ?? _claim.PayerId.ToString())</strong>
+                <small>Associated payer</small>
+            </div>
+
+            <div class="summary-card">
+                <span>Claim Amount</span>
+                <strong>@FormatUsd(_claim.TotalChargeAmount)</strong>
+                <small>Total submitted charge</small>
+            </div>
+
+            <div class="summary-card">
+                <span>Submission Reference</span>
+                <strong>@(_claim.SubmissionReference ?? "Not available")</strong>
+                <small>Latest submission reference</small>
+            </div>
+        </div>
+
+        <section class="content-card">
+            <div class="section-heading">
+                <div>
+                    <h2>Rejection Reason</h2>
+                    <p>Actual rejection records retrieved from the API.</p>
+                </div>
+            </div>
+
+            @if (_rejections.Count == 0)
+            {
+                <p>No rejection records found for this claim.</p>
+            }
+            else
+            {
+                @foreach (var rejection in _rejections)
+                {
+                    <div class="rejection-detail">
+                        <div class="reason-code">
+                            <span>REJECTION CODE</span>
+                            <strong>@rejection.RejectionCode</strong>
+                        </div>
+
+                        <div class="reason-content">
+                            <strong>@rejection.RejectionMessage</strong>
+                            <p>Source: @(rejection.Source ?? "Not specified")</p>
+                            <p>
+                                Rejected:
+                                @rejection.RejectedAt.ToLocalTime().ToString("MM/dd/yyyy hh:mm:ss tt")
+                            </p>
+
+                            @if (!string.IsNullOrWhiteSpace(rejection.ExternalReference))
+                            {
+                                <p>External reference: @rejection.ExternalReference</p>
+                            }
+                        </div>
+                    </div>
+                }
+            }
+        </section>
+
+        <section class="content-card">
+            <div class="section-heading">
+                <div>
+                    <h2>Record Rejection</h2>
+                    <p>Record a rejection against an eligible claim.</p>
+                </div>
+            </div>
+
+            <div class="form-grid">
+                <div class="field">
+                    <label>Rejection Code</label>
+                    <input @bind="_rejectionCode"
+                           placeholder="Example: CO-16" />
+                </div>
+
+                <div class="field">
+                    <label>Source</label>
+                    <select @bind="_rejectionSource">
+                        <option value="PAYER">Payer</option>
+                        <option value="CLEARINGHOUSE">Clearinghouse</option>
+                        <option value="INTERNAL">Internal</option>
+                        <option value="OTHER">Other</option>
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label>Rejection Message</label>
+                    <textarea @bind="_rejectionMessage"
+                              placeholder="Enter the rejection reason..."></textarea>
+                </div>
+            </div>
+
+            <div class="notes-footer">
+                <button class="primary-button"
+                        @onclick="RejectClaimAsync"
+                        disabled="@(_isLoading || !CanReject)">
+                    Record Rejection
+                </button>
+            </div>
+
+            @if (!CanReject)
+            {
+                <p class="danger-text">
+                    Only SUBMITTED, ACCEPTED or PENDING claims can be rejected.
+                </p>
+            }
+        </section>
+
+        <section class="content-card">
+            <div class="section-heading">
+                <div>
+                    <h2>Recommended Action</h2>
+                    <p>Suggested workflow after reviewing the rejection.</p>
+                </div>
+            </div>
+
+            <div class="action-list">
+                <div class="action-row">
+                    <span>1</span>
+                    <div>
+                        <strong>Review rejection reason</strong>
+                        <small>Identify the missing or incorrect claim information.</small>
+                    </div>
+                </div>
+
+                <div class="action-row">
+                    <span>2</span>
+                    <div>
+                        <strong>Correct claim information</strong>
+                        <small>Update the relevant claim data where permitted.</small>
+                    </div>
+                </div>
+
+                <div class="action-row">
+                    <span>3</span>
+                    <div>
+                        <strong>Revalidate the claim</strong>
+                        <small>Run claim validation before resubmission.</small>
+                    </div>
+                </div>
+
+                <div class="action-row">
+                    <span>4</span>
+                    <div>
+                        <strong>Resubmit corrected claim</strong>
+                        <small>Create a new local submission record.</small>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="content-card">
+            <div class="section-heading">
+                <div>
+                    <h2>Claim History</h2>
+                    <p>Recorded claim status transitions and activities.</p>
+                </div>
+            </div>
+
+            @if (_history.Count == 0)
+            {
+                <p>No claim history available.</p>
+            }
+            else
+            {
+                @foreach (var item in _history)
+                {
+                    <div class="action-row">
+                        <span>&#8226;</span>
+                        <div>
+                            <strong>@GetHistoryTitle(item)</strong>
+                            <small>@item.FromStatus -&gt; @item.ToStatus</small>
+                            <small>@FormatHistoryNote(item.Note)</small>
+                            <small>
+                                @item.ChangedAt.ToLocalTime().ToString("MM/dd/yyyy hh:mm:ss tt")
+                            </small>
+                        </div>
+                    </div>
+                }
+            }
+        </section>
+    }
 </div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "claimId")]
+    public Guid? ClaimId { get; set; }
+
+    private string _claimIdText = string.Empty;
+
+    private ClaimDto? _claim;
+    private string? _payerName;
+
+    private List<ClaimRejectionDto> _rejections = [];
+    private List<ClaimHistoryDto> _history = [];
+
+    private string _rejectionCode = string.Empty;
+    private string _rejectionMessage = string.Empty;
+    private string _rejectionSource = "PAYER";
+
+    private string? _errorMessage;
+    private string? _successMessage;
+
+    private bool _isLoading;
+
+    private bool CanReject =>
+        _claim is not null &&
+        (
+            string.Equals(_claim.Status, "SUBMITTED", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(_claim.Status, "ACCEPTED", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(_claim.Status, "PENDING", StringComparison.OrdinalIgnoreCase)
+        );
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (ClaimId.HasValue)
+        {
+            _claimIdText = ClaimId.Value.ToString();
+            await LoadDataAsync(ClaimId.Value);
+        }
+    }
+
+    private async Task LoadClaimAsync()
+    {
+        
+        _errorMessage = null;
+        _successMessage = null;
+
+        if (!Guid.TryParse(_claimIdText, out var claimId))
+        {
+            _errorMessage = "Enter a valid claim ID.";
+            return;
+        }
+
+        ClaimId = claimId;
+        _isLoading = false;
+        await LoadDataAsync(claimId);
+    }
+
+    private async Task LoadDataAsync(Guid claimId)
+    {
+        // Do not add an _isLoading guard here.
+        // This method is also called after saving a rejection.
+
+        _isLoading = true;
+        _errorMessage = null;
+
+        _claim = null;
+        _payerName = null;
+        _rejections = [];
+        _history = [];
+
+        try
+        {
+            _claim = await ClaimApiService.GetClaimByIdAsync(claimId);
+
+            if (_claim is null)
+            {
+                _errorMessage = "Claim was not found.";
+                return;
+            }
+
+            try
+            {
+                var payer = await PayerApiService.GetPayerByIdAsync(_claim.PayerId);
+                _payerName = payer?.Name;
+            }
+            catch
+            {
+                _payerName = null;
+            }
+
+            _rejections =
+                await ClaimApiService.GetRejectionsAsync(claimId) ?? [];
+
+            _history =
+                await ClaimApiService.GetHistoryAsync(claimId) ?? [];
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Unable to load claim information: {ex.Message}";
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task RejectClaimAsync()
+    {
+        if (_isLoading || _claim is null || !CanReject)
+            return;
+
+        if (string.IsNullOrWhiteSpace(_rejectionCode) ||
+            string.IsNullOrWhiteSpace(_rejectionMessage))
+        {
+            _errorMessage = "Rejection code and message are required.";
+            return;
+        }
+
+        var claimId = _claim.Id;
+
+        _isLoading = true;
+        _errorMessage = null;
+        _successMessage = null;
+
+        try
+        {
+            var request = new RejectClaimRequest(
+                _rejectionCode.Trim(),
+                _rejectionMessage.Trim(),
+                _rejectionSource);
+
+            var result = await ClaimApiService.RejectAsync(
+                claimId,
+                request);
+
+            if (result is null)
+            {
+                _errorMessage = "The rejection request returned no claim.";
+                return;
+            }
+
+            _rejectionCode = string.Empty;
+            _rejectionMessage = string.Empty;
+
+            // Release the action loading state before refreshing the claim.
+            _isLoading = false;
+
+            await LoadDataAsync(claimId);
+
+            if (_claim is not null &&
+                string.Equals(_claim.Status, "REJECTED", StringComparison.OrdinalIgnoreCase))
+            {
+                _successMessage = "Claim rejection recorded successfully. Status is now REJECTED.";
+            }
+            else
+            {
+                _errorMessage =
+                    $"The rejection request completed, but the refreshed claim status is '{_claim?.Status ?? "Unknown"}'. Please verify the rejection API response.";
+            }
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Unable to reject claim: {ex.Message}";
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private static string FormatUsd(decimal amount)
+    {
+        return amount.ToString(
+            "C2",
+            System.Globalization.CultureInfo.GetCultureInfo("en-US"));
+    }
+
+    private static string FormatHistoryNote(string? note)
+    {
+        if (string.IsNullOrWhiteSpace(note))
+            return string.Empty;
+
+        return note.Replace('\u20B9', '$');
+    }
+
+    private static string GetHistoryTitle(ClaimHistoryDto item)
+    {
+        if (item.Note?.Contains(
+            "Local resubmission record created",
+            StringComparison.OrdinalIgnoreCase) == true)
+        {
+            return "Resubmission Recorded";
+        }
+
+        if (item.Note?.Contains(
+            "Local submission record created",
+            StringComparison.OrdinalIgnoreCase) == true)
+        {
+            return "Original Submission Recorded";
+        }
+
+        if (item.Note?.Contains(
+            "Claim rejected",
+            StringComparison.OrdinalIgnoreCase) == true)
+        {
+            return "Claim Rejection Recorded";
+        }
+
+        return "Claim Activity";
+    }
+}

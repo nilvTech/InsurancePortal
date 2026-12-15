@@ -1,4 +1,7 @@
 @page "/denials/activity"
+@using insureflow_portal.Models.Denials
+@using insureflow_portal.Services.Denials
+@inject IDenialApiService DenialService
 
 <div class="denial-page">
 
@@ -6,14 +9,117 @@
         <div>
             <div class="eyebrow">DENIAL MANAGEMENT</div>
             <h1>Denial Activity</h1>
-            <p>Track all actions, communications, status changes, and follow-ups.</p>
+            <p>Track actions, communications, status changes, and follow-ups for each denial.</p>
         </div>
 
         <div class="header-actions">
             <a href="/denials" class="secondary-button">← Denials</a>
-            <button class="primary-button">+ Add Activity</button>
+
+            <button type="button"
+                    class="primary-button"
+                    disabled="@(!SelectedDenialId.HasValue || IsLoading)"
+                    @onclick="ToggleAddActivity">
+                @(ShowAddActivity ? "Cancel" : "+ Add Activity")
+            </button>
         </div>
     </div>
+
+    @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+    {
+        <div class="activity-alert error-alert">
+            @ErrorMessage
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(SuccessMessage))
+    {
+        <div class="activity-alert success-alert">
+            @SuccessMessage
+        </div>
+    }
+
+    <div class="activity-selection">
+        <div class="selection-field">
+            <label for="denialSelect">Select Denial</label>
+
+            <select id="denialSelect"
+                    @bind="SelectedDenialValue"
+                    @bind:after="OnDenialChangedAsync"
+                    disabled="@IsLoadingDenials">
+                <option value="">Select a denial</option>
+
+                @foreach (var denial in Denials)
+                {
+                    <option value="@denial.ExternalId">
+                        @denial.DenialNumber - @denial.DenialCode
+                        (@denial.Status)
+                    </option>
+                }
+            </select>
+        </div>
+
+        @if (SelectedDenial is not null)
+        {
+            <div class="selected-denial-info">
+                <span>Denial Number</span>
+                <strong>@SelectedDenial.DenialNumber</strong>
+                <span class="denial-status">@SelectedDenial.Status</span>
+            </div>
+        }
+    </div>
+
+    @if (ShowAddActivity && SelectedDenialId.HasValue)
+    {
+        <div class="activity-form-card">
+            <div class="activity-form-heading">
+                <div>
+                    <h2>Add Activity</h2>
+                    <p>Record a note, payer communication, or follow-up.</p>
+                </div>
+            </div>
+
+            <div class="activity-form-grid">
+                <div class="activity-form-group">
+                    <label for="activityType">Activity Type</label>
+
+                    <select id="activityType" @bind="NewActivityType">
+                        <option value="NOTE">Note</option>
+                        <option value="CALL">Payer Call</option>
+                        <option value="EMAIL">Email</option>
+                        <option value="STATUS_CHANGE">Status Change</option>
+                        <option value="FOLLOW_UP">Follow-up</option>
+                        <option value="OTHER">Other</option>
+                    </select>
+                </div>
+
+                <div class="activity-form-group full-width">
+                    <label for="activityDescription">Description</label>
+
+                    <textarea id="activityDescription"
+                              rows="4"
+                              maxlength="2000"
+                              placeholder="Enter activity details..."
+                              @bind="NewActivityDescription">
+                    </textarea>
+                </div>
+            </div>
+
+            <div class="activity-form-actions">
+                <button type="button"
+                        class="secondary-button"
+                        @onclick="ToggleAddActivity">
+                    Cancel
+                </button>
+
+                <button type="button"
+                        class="primary-button"
+                        disabled="@IsSavingActivity"
+                        @onclick="SaveActivityAsync">
+                    @(IsSavingActivity ? "Saving..." : "Save Activity")
+                </button>
+            </div>
+        </div>
+    }
 
     <div class="activity-layout">
 
@@ -22,57 +128,81 @@
             <div class="card-header">
                 <div>
                     <h2>Activity Timeline</h2>
-                    <p>Recent denial management activity.</p>
+                    <p>
+                        @if (SelectedDenial is not null)
+                        {
+                            <span>Activity history for @SelectedDenial.DenialNumber</span>
+                        }
+                        else
+                        {
+                            <span>Select a denial to view its activity history.</span>
+                        }
+                    </p>
                 </div>
 
-                <select>
-                    <option>All Activities</option>
-                    <option>Notes</option>
-                    <option>Calls</option>
-                    <option>Emails</option>
-                    <option>Status Changes</option>
+                <select @bind="ActivityFilter" disabled="@(!SelectedDenialId.HasValue)">
+                    <option value="ALL">All Activities</option>
+                    <option value="NOTE">Notes</option>
+                    <option value="CALL">Calls</option>
+                    <option value="EMAIL">Emails</option>
+                    <option value="STATUS_CHANGE">Status Changes</option>
+                    <option value="FOLLOW_UP">Follow-ups</option>
+                    <option value="OTHER">Other</option>
                 </select>
             </div>
 
-            <div class="timeline">
-
-                <div class="timeline-item">
-                    <div class="timeline-icon">N</div>
-                    <div>
-                        <strong>Denial note added</strong>
-                        <p>Clinical documentation requested from provider.</p>
-                        <small>Sarah Johnson · 09/07/2026 10:42 AM</small>
-                    </div>
+            @if (IsLoading)
+            {
+                <div class="activity-empty-state">
+                    Loading activity history...
                 </div>
-
-                <div class="timeline-item">
-                    <div class="timeline-icon">C</div>
-                    <div>
-                        <strong>Payer contacted</strong>
-                        <p>Spoke with UnitedHealthcare representative regarding denial.</p>
-                        <small>James Miller · 09/06/2026 03:18 PM</small>
-                    </div>
+            }
+            else if (!SelectedDenialId.HasValue)
+            {
+                <div class="activity-empty-state">
+                    <strong>No denial selected</strong>
+                    <p>Select a denial above to view its activity timeline.</p>
                 </div>
-
-                <div class="timeline-item">
-                    <div class="timeline-icon">S</div>
-                    <div>
-                        <strong>Status changed</strong>
-                        <p>Denial status changed from New to In Progress.</p>
-                        <small>System · 09/06/2026 11:20 AM</small>
-                    </div>
+            }
+            else if (FilteredActivities.Count == 0)
+            {
+                <div class="activity-empty-state">
+                    <strong>No activities found</strong>
+                    <p>
+                        There are no activities matching the selected filter.
+                        Add an activity to start the timeline.
+                    </p>
                 </div>
+            }
+            else
+            {
+                <div class="timeline">
 
-                <div class="timeline-item">
-                    <div class="timeline-icon">A</div>
-                    <div>
-                        <strong>Denial assigned</strong>
-                        <p>Assigned to Sarah Johnson.</p>
-                        <small>Manager · 09/05/2026 09:15 AM</small>
-                    </div>
+                    @foreach (var activity in FilteredActivities)
+                    {
+                        <div class="timeline-item" @key="activity.ExternalId">
+
+                            <div class="timeline-icon">
+                                @GetActivityInitial(activity.ActivityType)
+                            </div>
+
+                            <div class="timeline-content">
+                                <strong>@FormatActivityType(activity.ActivityType)</strong>
+
+                                <p>@activity.Description</p>
+
+                                <small>
+                                    @GetPerformedBy(activity.PerformedByUserId)
+                                    ·
+                                    @FormatDate(activity.ActivityDateUtc)
+                                </small>
+                            </div>
+
+                        </div>
+                    }
+
                 </div>
-
-            </div>
+            }
 
         </div>
 
@@ -81,23 +211,33 @@
             <h2>Activity Summary</h2>
 
             <div class="summary-row">
-                <span>Activities</span>
-                <strong>28</strong>
+                <span>Total Activities</span>
+                <strong>@Activities.Count</strong>
             </div>
 
             <div class="summary-row">
                 <span>Notes</span>
-                <strong>14</strong>
+                <strong>@CountActivities("NOTE")</strong>
             </div>
 
             <div class="summary-row">
-                <span>Payer Contacts</span>
-                <strong>6</strong>
+                <span>Payer Calls</span>
+                <strong>@CountActivities("CALL")</strong>
+            </div>
+
+            <div class="summary-row">
+                <span>Emails</span>
+                <strong>@CountActivities("EMAIL")</strong>
             </div>
 
             <div class="summary-row">
                 <span>Status Changes</span>
-                <strong>8</strong>
+                <strong>@CountActivities("STATUS_CHANGE")</strong>
+            </div>
+
+            <div class="summary-row">
+                <span>Follow-ups</span>
+                <strong>@CountActivities("FOLLOW_UP")</strong>
             </div>
 
         </div>
@@ -105,3 +245,252 @@
     </div>
 
 </div>
+
+@code {
+    private List<DenialDto> Denials { get; set; } = [];
+    private List<DenialActivityDto> Activities { get; set; } = [];
+
+    private Guid? SelectedDenialId { get; set; }
+
+    private string SelectedDenialValue
+    {
+        get => SelectedDenialId?.ToString() ?? string.Empty;
+        set => SelectedDenialId = Guid.TryParse(value, out var id) ? id : null;
+    }
+
+    private DenialDto? SelectedDenial =>
+        Denials.FirstOrDefault(x => x.ExternalId == SelectedDenialId);
+
+    private string ActivityFilter { get; set; } = "ALL";
+
+    private string NewActivityType { get; set; } = "NOTE";
+    private string NewActivityDescription { get; set; } = string.Empty;
+
+    private bool IsLoadingDenials { get; set; }
+    private bool IsLoading { get; set; }
+    private bool IsSavingActivity { get; set; }
+    private bool ShowAddActivity { get; set; }
+
+    private string? ErrorMessage { get; set; }
+    private string? SuccessMessage { get; set; }
+
+    private List<DenialActivityDto> FilteredActivities =>
+        Activities
+            .Where(x =>
+                ActivityFilter == "ALL" ||
+                NormalizeActivityType(x.ActivityType) == ActivityFilter)
+            .OrderByDescending(x => x.ActivityDateUtc)
+            .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDenialsAsync();
+    }
+
+    private async Task LoadDenialsAsync()
+    {
+        try
+        {
+            IsLoadingDenials = true;
+            ErrorMessage = null;
+
+            var result = await DenialService.GetDenialsAsync(
+                page: 1,
+                pageSize: 100);
+
+            Denials = result ?? [];
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Unable to load denials: {ex.Message}";
+        }
+        finally
+        {
+            IsLoadingDenials = false;
+        }
+    }
+
+    private async Task OnDenialChangedAsync()
+    {
+        Activities = [];
+        ShowAddActivity = false;
+        ActivityFilter = "ALL";
+        SuccessMessage = null;
+        ErrorMessage = null;
+
+        if (!SelectedDenialId.HasValue)
+            return;
+
+        await LoadActivitiesAsync();
+    }
+
+    private async Task LoadActivitiesAsync()
+    {
+        if (!SelectedDenialId.HasValue)
+            return;
+
+        try
+        {
+            IsLoading = true;
+            ErrorMessage = null;
+
+            var result = await DenialService.GetActivitiesAsync(
+                SelectedDenialId.Value);
+
+            Activities = result?
+                .OrderByDescending(x => x.ActivityDateUtc)
+                .ToList() ?? [];
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Unable to load activity history: {ex.Message}";
+            Activities = [];
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private void ToggleAddActivity()
+    {
+        ShowAddActivity = !ShowAddActivity;
+
+        if (ShowAddActivity)
+        {
+            NewActivityType = "NOTE";
+            NewActivityDescription = string.Empty;
+        }
+
+        ErrorMessage = null;
+        SuccessMessage = null;
+    }
+
+    private async Task SaveActivityAsync()
+    {
+        if (!SelectedDenialId.HasValue)
+        {
+            ErrorMessage = "Please select a denial.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(NewActivityType))
+        {
+            ErrorMessage = "Please select an activity type.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(NewActivityDescription))
+        {
+            ErrorMessage = "Please enter an activity description.";
+            return;
+        }
+
+        try
+        {
+            IsSavingActivity = true;
+            ErrorMessage = null;
+            SuccessMessage = null;
+
+            var request = new DenialActivityRequest(
+                NewActivityType,
+                NewActivityDescription.Trim());
+
+            var created = await DenialService.AddActivityAsync(
+                SelectedDenialId.Value,
+                request);
+
+            if (created is null)
+            {
+                ErrorMessage = "The activity could not be saved. Please try again.";
+                return;
+            }
+
+            Activities.Insert(0, created);
+
+            Activities = Activities
+                .OrderByDescending(x => x.ActivityDateUtc)
+                .ToList();
+
+            NewActivityDescription = string.Empty;
+            ShowAddActivity = false;
+
+            SuccessMessage = "Activity added successfully.";
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Unable to save activity: {ex.Message}";
+        }
+        finally
+        {
+            IsSavingActivity = false;
+        }
+    }
+
+    private int CountActivities(string activityType)
+    {
+        return Activities.Count(x =>
+            NormalizeActivityType(x.ActivityType) == activityType);
+    }
+
+    private static string NormalizeActivityType(string? activityType)
+    {
+        var value = activityType?.Trim().ToUpperInvariant() ?? string.Empty;
+
+        return value switch
+        {
+            "NOTES" => "NOTE",
+            "PAYER_CALL" => "CALL",
+            "PHONE_CALL" => "CALL",
+            "CALLS" => "CALL",
+            "EMAILS" => "EMAIL",
+            "STATUS" => "STATUS_CHANGE",
+            "STATUS CHANGED" => "STATUS_CHANGE",
+            "STATUS-CHANGE" => "STATUS_CHANGE",
+            "FOLLOWUP" => "FOLLOW_UP",
+            "FOLLOW UP" => "FOLLOW_UP",
+            _ => value
+        };
+    }
+
+    private static string GetActivityInitial(string? activityType)
+    {
+        return NormalizeActivityType(activityType) switch
+        {
+            "NOTE" => "N",
+            "CALL" => "C",
+            "EMAIL" => "E",
+            "STATUS_CHANGE" => "S",
+            "FOLLOW_UP" => "F",
+            _ => "A"
+        };
+    }
+
+    private static string FormatActivityType(string? activityType)
+    {
+        var value = NormalizeActivityType(activityType);
+
+        return value switch
+        {
+            "NOTE" => "Note Added",
+            "CALL" => "Payer Contact",
+            "EMAIL" => "Email Communication",
+            "STATUS_CHANGE" => "Status Changed",
+            "FOLLOW_UP" => "Follow-up",
+            "" => "Activity",
+            _ => value.Replace('_', ' ')
+        };
+    }
+
+    private static string GetPerformedBy(long? userId)
+    {
+        return userId.HasValue
+            ? $"User ID: {userId.Value}"
+            : "System";
+    }
+
+    private static string FormatDate(DateTime date)
+    {
+        return date.ToLocalTime().ToString("dd MMM yyyy hh:mm tt");
+    }
+}

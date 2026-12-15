@@ -1,9 +1,15 @@
+
 @page "/claims/history"
+
+@using insureflow_portal.Models.Claims
+@using insureflow_portal.Services.Claims
+
+@inject IClaimApiService ClaimService
+@inject NavigationManager NavigationManager
 
 <div class="claims-page">
 
     <div class="page-header">
-
         <div>
             <div class="eyebrow">CLAIM AUDIT TRAIL</div>
             <h1>Claim History</h1>
@@ -11,156 +17,270 @@
         </div>
 
         <div class="header-actions">
-            <a href="/claims/details" class="secondary-button">← Claim Details</a>
-            <button class="secondary-button">Export History</button>
+            @if (Id.HasValue)
+            {
+                <a class="secondary-button"
+                   href="@($"/claims/details?id={Id}")">
+                    &larr; Claim Details
+                </a>
+            }
+            else
+            {
+                <a class="secondary-button" href="/claims">
+                    &larr; Claims Dashboard
+                </a>
+            }
         </div>
-
     </div>
 
-    <div class="claim-reference">
-
-        <div>
-            <span>CLAIM</span>
-            <strong>CLM-2026-001248</strong>
-        </div>
-
-        <div>
-            <span>PATIENT</span>
-            <strong>Robert Johnson</strong>
-        </div>
-
-        <div>
-            <span>PAYER</span>
-            <strong>Blue Cross Blue Shield</strong>
-        </div>
-
-        <div>
-            <span>CURRENT STATUS</span>
-            <strong class="success-text">Submitted</strong>
-        </div>
-
-    </div>
-
-    <section class="content-card">
-
-        <div class="section-heading">
+    @if (IsLoading)
+    {
+        <section class="content-card">
+            <div class="empty-state">
+                Loading claim history...
+            </div>
+        </section>
+    }
+    else if (!string.IsNullOrWhiteSpace(ErrorMessage))
+    {
+        <section class="content-card">
+            <div class="error-message">
+                @ErrorMessage
+            </div>
+        </section>
+    }
+    else if (Claim is not null)
+    {
+        <div class="claim-reference">
 
             <div>
-                <h2>Claim Lifecycle</h2>
-                <p>Chronological record of claim events.</p>
+                <span>CLAIM NUMBER</span>
+                <strong>@Claim.ClaimNumber</strong>
             </div>
 
-            <select class="event-filter">
-                <option>All Events</option>
-                <option>Status Changes</option>
-                <option>submission</option>
-                <option>Validation</option>
-                <option>Updates</option>
-            </select>
-
-        </div>
-
-        <div class="timeline">
-
-            <div class="timeline-item">
-
-                <div class="timeline-marker success">✓</div>
-
-                <div class="timeline-content">
-
-                    <div class="timeline-top">
-                        <strong>Claim Submitted</strong>
-                        <span>09/04/2026 09:42 AM</span>
-                    </div>
-
-                    <p>Claim submitted to Blue Cross Blue Shield through clearinghouse.</p>
-
-                    <small>
-                        Submission ID: SUB-2026-009821 • Transaction: 837P
-                    </small>
-
-                </div>
-
+            <div>
+                <span>PATIENT ID</span>
+                <strong>@Claim.PatientId</strong>
             </div>
 
-            <div class="timeline-item">
-
-                <div class="timeline-marker success">✓</div>
-
-                <div class="timeline-content">
-
-                    <div class="timeline-top">
-                        <strong>Claim Validation Passed</strong>
-                        <span>09/04/2026 09:35 AM</span>
-                    </div>
-
-                    <p>All required claim validation and scrubbing rules passed.</p>
-
-                    <small>Performed by: System</small>
-
-                </div>
-
+            <div>
+                <span>PAYER ID</span>
+                <strong>@Claim.PayerId</strong>
             </div>
 
-            <div class="timeline-item">
-
-                <div class="timeline-marker">↻</div>
-
-                <div class="timeline-content">
-
-                    <div class="timeline-top">
-                        <strong>Claim Updated</strong>
-                        <span>09/04/2026 09:31 AM</span>
-                    </div>
-
-                    <p>Rendering provider and diagnosis information updated.</p>
-
-                    <small>Updated by: Sarah Miller</small>
-
-                </div>
-
-            </div>
-
-            <div class="timeline-item">
-
-                <div class="timeline-marker success">✓</div>
-
-                <div class="timeline-content">
-
-                    <div class="timeline-top">
-                        <strong>Eligibility Verified</strong>
-                        <span>09/04/2026 09:15 AM</span>
-                    </div>
-
-                    <p>Primary insurance coverage verified for date of service.</p>
-
-                    <small>Source: Eligibility Service</small>
-
-                </div>
-
-            </div>
-
-            <div class="timeline-item">
-
-                <div class="timeline-marker">+</div>
-
-                <div class="timeline-content">
-
-                    <div class="timeline-top">
-                        <strong>Claim Created</strong>
-                        <span>09/03/2026 04:18 PM</span>
-                    </div>
-
-                    <p>Claim created from encounter ENC-2026-004821.</p>
-
-                    <small>Created by: Billing User</small>
-
-                </div>
-
+            <div>
+                <span>CURRENT STATUS</span>
+                <strong class="@GetStatusClass(Claim.Status)">
+                    @Claim.Status
+                </strong>
             </div>
 
         </div>
 
-    </section>
+        <section class="content-card">
+
+            <div class="section-heading">
+                <div>
+                    <h2>Claim Lifecycle</h2>
+                    <p>
+                        @History.Count recorded lifecycle event(s).
+                        Newest events are displayed first.
+                    </p>
+                </div>
+
+                <select class="event-filter" @bind="SelectedFilter">
+                    <option value="All">All Events</option>
+                    <option value="Status Changes">Status Changes</option>
+                    <option value="Notes">Events With Notes</option>
+                </select>
+            </div>
+
+            @if (FilteredHistory.Count == 0)
+            {
+                <div class="empty-state">
+                    No history events match the selected filter.
+                </div>
+            }
+            else
+            {
+                <div class="timeline">
+
+                    @foreach (var item in FilteredHistory)
+                    {
+                        <div class="timeline-item" @key="item.Id">
+
+                            <div class="timeline-marker @(IsSuccessfulTransition(item) ? "success" : "")">
+                                @if (IsSuccessfulTransition(item))
+                                {
+                                    <span>&#10003;</span>
+                                }
+                                else
+                                {
+                                    <span>&#8635;</span>
+                                }
+                            </div>
+
+                            <div class="timeline-content">
+
+                                <div class="timeline-top">
+                                    <strong>
+                                        @GetEventTitle(item)
+                                    </strong>
+
+                                    <span>
+                                        @item.ChangedAt.ToString(
+                                            "dd MMM yyyy, hh:mm tt",
+                                            System.Globalization.CultureInfo.GetCultureInfo("en-US"))
+                                    </span>
+                                </div>
+
+                                <p>
+                                    @item.FromStatus
+                                    <span>&rarr;</span>
+                                    @item.ToStatus
+                                </p>
+
+                                @if (!string.IsNullOrWhiteSpace(item.Note))
+                                {
+                                    <small>@item.Note</small>
+                                }
+
+                                <small class="history-meta">
+                                    History ID: @item.Id
+                                    @if (item.ChangedByUserId.HasValue)
+                                    {
+                                        <span>
+                                            &bull; User ID: @item.ChangedByUserId
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span>&bull; System or unspecified user</span>
+                                    }
+                                </small>
+
+                            </div>
+                        </div>
+                    }
+
+                </div>
+            }
+
+        </section>
+    }
+    else
+    {
+        <section class="content-card">
+            <div class="empty-state">
+                Claim details could not be loaded.
+            </div>
+        </section>
+    }
 
 </div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "id")]
+    public Guid? Id { get; set; }
+
+    private ClaimDto? Claim;
+    private List<ClaimHistoryDto> History = [];
+
+    private bool IsLoading = true;
+    private string? ErrorMessage;
+    private string SelectedFilter = "All";
+
+    private List<ClaimHistoryDto> FilteredHistory =>
+        History
+            .Where(item =>
+                SelectedFilter switch
+                {
+                    "Status Changes" =>
+                        !string.IsNullOrWhiteSpace(item.FromStatus) ||
+                        !string.IsNullOrWhiteSpace(item.ToStatus),
+
+                    "Notes" =>
+                        !string.IsNullOrWhiteSpace(item.Note),
+
+                    _ => true
+                })
+            .OrderByDescending(item => item.ChangedAt)
+            .ToList();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadHistoryAsync();
+    }
+
+    private async Task LoadHistoryAsync()
+    {
+        IsLoading = true;
+        ErrorMessage = null;
+        Claim = null;
+        History = [];
+
+        try
+        {
+            if (!Id.HasValue || Id.Value == Guid.Empty)
+            {
+                ErrorMessage = "A valid claim ID is required to view claim history.";
+                return;
+            }
+
+            Claim = await ClaimService.GetClaimByIdAsync(Id.Value);
+
+            if (Claim is null)
+            {
+                ErrorMessage = "The requested claim could not be found.";
+                return;
+            }
+
+            var history = await ClaimService.GetHistoryAsync(Id.Value);
+
+            History = history?
+                .OrderByDescending(item => item.ChangedAt)
+                .ToList() ?? [];
+        }
+        catch (Exception)
+        {
+            ErrorMessage =
+                "Unable to load claim history. Please check the API connection and try again.";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private static string GetEventTitle(ClaimHistoryDto item)
+    {
+        if (string.IsNullOrWhiteSpace(item.FromStatus))
+        {
+            return $"Claim status set to {item.ToStatus}";
+        }
+
+        return $"Claim status changed: {item.FromStatus} to {item.ToStatus}";
+    }
+
+    private static bool IsSuccessfulTransition(ClaimHistoryDto item)
+    {
+        return string.Equals(
+                   item.ToStatus,
+                   "PAID",
+                   StringComparison.OrdinalIgnoreCase)
+               || string.Equals(
+                   item.ToStatus,
+                   "SUBMITTED",
+                   StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string GetStatusClass(string? status)
+    {
+        return string.Equals(
+            status,
+            "PAID",
+            StringComparison.OrdinalIgnoreCase)
+            ? "success-text"
+            : "claim-status-text";
+    }
+}

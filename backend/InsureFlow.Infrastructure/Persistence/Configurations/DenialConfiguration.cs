@@ -14,9 +14,9 @@ public sealed class DenialConfiguration : IEntityTypeConfiguration<Denial>
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.Id)
-    .HasColumnName("id")
-    .HasColumnType("bigint unsigned")
-    .ValueGeneratedOnAdd();
+            .HasColumnName("id")
+            .HasColumnType("bigint unsigned")
+            .ValueGeneratedOnAdd();
 
         builder.Property(x => x.ExternalId)
             .HasColumnName("denial_guid")
@@ -31,18 +31,18 @@ public sealed class DenialConfiguration : IEntityTypeConfiguration<Denial>
             .IsRequired();
 
         builder.Property(x => x.ClaimId)
-     .HasColumnName("claim_id")
-     .HasColumnType("bigint unsigned")
-     .IsRequired();
+            .HasColumnName("claim_id")
+            .HasColumnType("bigint unsigned")
+            .IsRequired();
 
         builder.Property(x => x.DenialNumber)
             .HasColumnName("denial_number")
-            .HasMaxLength(100)
+            .HasMaxLength(60)
             .IsRequired();
 
         builder.Property(x => x.DenialCode)
             .HasColumnName("denial_code")
-            .HasMaxLength(50)
+            .HasMaxLength(30)
             .IsRequired();
 
         builder.Property(x => x.DenialReason)
@@ -52,22 +52,22 @@ public sealed class DenialConfiguration : IEntityTypeConfiguration<Denial>
 
         builder.Property(x => x.DenialCategory)
             .HasColumnName("denial_category")
-            .HasMaxLength(100)
+            .HasMaxLength(50)
             .IsRequired();
 
         builder.Property(x => x.DeniedAmount)
             .HasColumnName("denied_amount")
-            .HasPrecision(18, 2)
+            .HasPrecision(12, 2)
             .IsRequired();
 
         builder.Property(x => x.DenialDate)
             .HasColumnName("denial_date")
-            .HasColumnType("datetime(6)")
+            .HasColumnType("date")
             .IsRequired();
 
         builder.Property(x => x.AppealDeadline)
             .HasColumnName("appeal_deadline")
-            .HasColumnType("datetime(6)");
+            .HasColumnType("date");
 
         builder.Property(x => x.Status)
             .HasColumnName("status")
@@ -78,12 +78,12 @@ public sealed class DenialConfiguration : IEntityTypeConfiguration<Denial>
             .HasColumnName("assigned_to_user_id");
 
         builder.Property(x => x.CreatedAtUtc)
-            .HasColumnName("created_at_utc")
+            .HasColumnName("created_at")
             .HasColumnType("datetime(6)")
             .IsRequired();
 
         builder.Property(x => x.UpdatedAtUtc)
-            .HasColumnName("updated_at_utc")
+            .HasColumnName("updated_at")
             .HasColumnType("datetime(6)");
 
         builder.Ignore(x => x.CreatedByUserId);

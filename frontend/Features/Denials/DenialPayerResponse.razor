@@ -1,4 +1,8 @@
+
 @page "/denials/payer-responses"
+@using insureflow_portal.Models.Denials
+@using insureflow_portal.Services.Denials
+@inject IDenialApiService DenialService
 
 <div class="denial-page">
 
@@ -11,9 +15,23 @@
 
         <div class="header-actions">
             <a href="/denials" class="secondary-button">← Denials</a>
-            <button class="primary-button">+ Record Response</button>
+            <button type="button" class="primary-button"
+                    @onclick="OpenResponseForm"
+                    disabled="@(!Denials.Any())">
+                + Record Response
+            </button>
         </div>
     </div>
+
+    @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+    {
+        <div class="response-alert error">@ErrorMessage</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(SuccessMessage))
+    {
+        <div class="response-alert success">@SuccessMessage</div>
+    }
 
     <div class="summary-grid">
 
@@ -21,35 +39,37 @@
             <div class="summary-icon">TR</div>
             <div>
                 <span>Total Responses</span>
-                <strong>126</strong>
-                <small>This reporting period</small>
+                <strong>@Responses.Count</strong>
+                <small>Loaded from denial records</small>
             </div>
         </div>
 
         <div class="summary-card">
-            <div class="summary-icon">AP</div>
+            <div class="summary-icon">DN</div>
             <div>
-                <span>Approved</span>
-                <strong>48</strong>
-                <small>Responses favorable</small>
+                <span>Denials With Responses</span>
+                <strong>@DenialsWithResponses</strong>
+                <small>Distinct denial records</small>
             </div>
         </div>
 
         <div class="summary-card">
-            <div class="summary-icon">PD</div>
+            <div class="summary-icon">TP</div>
             <div>
-                <span>Pending</span>
-                <strong>31</strong>
-                <small>Awaiting payer response</small>
+                <span>Response Types</span>
+                <strong>@ResponseTypeCount</strong>
+                <small>Distinct recorded types</small>
             </div>
         </div>
 
         <div class="summary-card">
-            <div class="summary-icon warning">DN</div>
+            <div class="summary-icon warning">LR</div>
             <div>
-                <span>Denied</span>
-                <strong>47</strong>
-                <small>Unfavorable responses</small>
+                <span>Latest Response</span>
+                <strong class="date-value">
+                    @(LatestResponse?.ResponseDateUtc.ToLocalTime().ToString("dd MMM yyyy") ?? "—")
+                </strong>
+                <small>Most recent response date</small>
             </div>
         </div>
 
@@ -59,99 +79,501 @@
 
         <div class="search-box">
             <span>⌕</span>
-            <input placeholder="Search payer, claim, denial..." />
+            <input placeholder="Search denial, claim, response, reference..."
+                   @bind="SearchText"
+                   @bind:event="oninput" />
         </div>
 
-        <select>
-            <option>All Payers</option>
-            <option>UnitedHealthcare</option>
-            <option>Aetna</option>
-            <option>BCBS</option>
-            <option>Cigna</option>
-            <option>Humana</option>
+        <select @bind="ResponseTypeFilter">
+            <option value="">All Response Types</option>
+            @foreach (var type in AvailableResponseTypes)
+            {
+                <option value="@type">@FormatValue(type)</option>
+            }
         </select>
 
-        <select>
-            <option>All Response Types</option>
-            <option>Approved</option>
-            <option>Denied</option>
-            <option>Partial Payment</option>
-            <option>Additional Information</option>
-        </select>
+        <button type="button" class="secondary-button"
+                @onclick="LoadResponsesAsync">
+            Refresh
+        </button>
 
     </div>
+
+    @if (ShowForm)
+    {
+        <div class="response-form-card">
+
+            <div class="response-form-header">
+                <div>
+                    <h2>Record Payer Response</h2>
+                    <p>Record correspondence received for a specific denial.</p>
+                </div>
+                <button type="button" class="form-close"
+                        @onclick="CloseResponseForm">×</button>
+            </div>
+
+            <div class="response-form-grid">
+
+                <div class="response-field full">
+                    <label for="denial-select">Denial</label>
+                    <select id="denial-select" @bind="SelectedDenialId">
+                        <option value="@Guid.Empty">Select a denial</option>
+                        @foreach (var denial in Denials.OrderByDescending(x => x.DenialDate))
+                        {
+                            <option value="@denial.ExternalId">
+                                @denial.DenialNumber — @denial.DenialCode
+                            </option>
+                        }
+                    </select>
+                </div>
+
+                <div class="response-field">
+                    <label for="response-type">Response Type *</label>
+                    <input id="response-type" @bind="ResponseType"
+                           placeholder="e.g. APPROVED, DENIED, ADDITIONAL_INFORMATION" />
+                </div>
+
+                <div class="response-field">
+                    <label for="response-code">Response Code</label>
+                    <input id="response-code" @bind="ResponseCode"
+                           placeholder="Optional payer response code" />
+                </div>
+
+                <div class="response-field">
+                    <label for="payer-reference">Payer Reference Number</label>
+                    <input id="payer-reference" @bind="PayerReferenceNumber"
+                           placeholder="Optional payer reference" />
+                </div>
+
+                <div class="response-field">
+                    <label for="response-date">Response Date *</label>
+                    <input id="response-date" type="date"
+                           @bind="ResponseDate"
+                           @bind:format="yyyy-MM-dd" />
+                </div>
+
+                <div class="response-field full">
+                    <label for="response-message">Response Message *</label>
+                    <textarea id="response-message" rows="4"
+                              @bind="ResponseMessage"
+                              placeholder="Enter the payer's response or correspondence details"></textarea>
+                </div>
+
+            </div>
+
+            <div class="response-form-actions">
+                <button type="button" class="secondary-button"
+                        @onclick="CloseResponseForm">
+                    Cancel
+                </button>
+                <button type="button" class="primary-button"
+                        @onclick="SaveResponseAsync"
+                        disabled="@IsSaving">
+                    @(IsSaving ? "Saving..." : "Save Response")
+                </button>
+            </div>
+
+        </div>
+    }
 
     <div class="table-card">
 
         <div class="table-header">
             <div>
                 <h2>Payer Response History</h2>
-                <p>Responses received from insurance payers.</p>
+                <p>Actual responses recorded against individual denial cases.</p>
             </div>
+            <span class="record-count">@FilteredResponses.Count records</span>
         </div>
 
-        <div class="table-wrapper">
+        @if (IsLoading)
+        {
+            <div class="response-empty">Loading payer responses...</div>
+        }
+        else if (FilteredResponses.Count == 0)
+        {
+            <div class="response-empty">
+                No payer responses found for the loaded denial records.
+            </div>
+        }
+        else
+        {
+            <div class="table-wrapper">
 
-            <table>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Response</th>
+                            <th>Denial</th>
+                            <th>Claim Reference</th>
+                            <th>Response Type</th>
+                            <th>Response Code</th>
+                            <th>Payer Reference</th>
+                            <th>Received</th>
+                            <th>Received By</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
 
-                <thead>
-                    <tr>
-                        <th>Response</th>
-                        <th>Denial</th>
-                        <th>Claim</th>
-                        <th>Payer</th>
-                        <th>Response Type</th>
-                        <th>Amount</th>
-                        <th>Received</th>
-                        <th>Status</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
+                    <tbody>
+                        @foreach (var item in FilteredResponses)
+                        {
+                            <tr @key="item.Response.ExternalId">
+                                <td>
+                                    <strong>@ShortReference(item.Response.ExternalId)</strong>
+                                    <small>@item.Response.ExternalId</small>
+                                </td>
+                                <td>
+                                    <strong>@item.Denial.DenialNumber</strong>
+                                    <small>@item.Denial.DenialCode</small>
+                                </td>
+                                <td>
+                                    <span class="reference-value">@item.Denial.ClaimExternalId</span>
+                                </td>
+                                <td>
+                                    <span class="@GetResponseTypeClass(item.Response.ResponseType)">
+                                        @FormatValue(item.Response.ResponseType)
+                                    </span>
+                                </td>
+                                <td>@(item.Response.ResponseCode ?? "—")</td>
+                                <td>@(item.Response.PayerReferenceNumber ?? "—")</td>
+                                <td>@item.Response.ResponseDateUtc.ToLocalTime().ToString("dd MMM yyyy")</td>
+                                <td>
+                                    @(item.Response.ReceivedByUserId.HasValue
+                                        ? $"User #{item.Response.ReceivedByUserId.Value}"
+                                        : "—")
+                                </td>
+                                <td class="actions">
+                                    <button type="button"
+                                            @onclick="() => ViewResponse(item)">
+                                        View
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
 
-                <tbody>
+                </table>
 
-                    <tr>
-                        <td><strong>PYR-30021</strong></td>
-                        <td>DEN-10032</td>
-                        <td>CLM-240891</td>
-                        <td>Aetna</td>
-                        <td>Approved</td>
-                        <td>$860.00</td>
-                        <td>09/06/2026</td>
-                        <td><span class="status approved">Approved</span></td>
-                        <td class="actions"><button>View</button></td>
-                    </tr>
-
-                    <tr>
-                        <td><strong>PYR-30022</strong></td>
-                        <td>DEN-10045</td>
-                        <td>CLM-240982</td>
-                        <td>UnitedHealthcare</td>
-                        <td>Additional Information</td>
-                        <td>$1,245.00</td>
-                        <td>09/05/2026</td>
-                        <td><span class="status pending">Pending Action</span></td>
-                        <td class="actions"><button>Respond</button></td>
-                    </tr>
-
-                    <tr>
-                        <td><strong>PYR-30023</strong></td>
-                        <td>DEN-10018</td>
-                        <td>CLM-240821</td>
-                        <td>BCBS</td>
-                        <td>Denied</td>
-                        <td>$2,150.00</td>
-                        <td>09/04/2026</td>
-                        <td><span class="status denied">Denied</span></td>
-                        <td class="actions"><button>Appeal</button></td>
-                    </tr>
-
-                </tbody>
-
-            </table>
-
-        </div>
+            </div>
+        }
 
     </div>
 
+    @if (SelectedResponse is not null)
+    {
+        <div class="response-detail-card">
+
+            <div class="response-form-header">
+                <div>
+                    <h2>Response Details</h2>
+                    <p>@SelectedResponse.Denial.DenialNumber</p>
+                </div>
+                <button type="button" class="form-close"
+                        @onclick="() => SelectedResponse = null">×</button>
+            </div>
+
+            <div class="response-detail-grid">
+                <div>
+                    <label>Response Type</label>
+                    <strong>@FormatValue(SelectedResponse.Response.ResponseType)</strong>
+                </div>
+                <div>
+                    <label>Response Code</label>
+                    <strong>@(SelectedResponse.Response.ResponseCode ?? "—")</strong>
+                </div>
+                <div>
+                    <label>Payer Reference</label>
+                    <strong>@(SelectedResponse.Response.PayerReferenceNumber ?? "—")</strong>
+                </div>
+                <div>
+                    <label>Response Date</label>
+                    <strong>@SelectedResponse.Response.ResponseDateUtc.ToLocalTime().ToString("dd MMM yyyy HH:mm")</strong>
+                </div>
+                <div>
+                    <label>Claim Reference</label>
+                    <strong class="detail-reference">@SelectedResponse.Denial.ClaimExternalId</strong>
+                </div>
+                <div>
+                    <label>Received By</label>
+                    <strong>
+                        @(SelectedResponse.Response.ReceivedByUserId.HasValue
+                            ? $"User #{SelectedResponse.Response.ReceivedByUserId.Value}"
+                            : "Not recorded")
+                    </strong>
+                </div>
+            </div>
+
+            <div class="response-message-detail">
+                <label>Response Message</label>
+                <p>@SelectedResponse.Response.ResponseMessage</p>
+            </div>
+
+        </div>
+    }
+
+    <div class="response-note">
+        Responses are loaded from the first 100 denial records returned by the API.
+        Payer names and response amounts are not part of the current payer-response DTO.
+    </div>
+
 </div>
+
+@code {
+    private sealed record PayerResponseRow(
+        DenialDto Denial,
+        DenialPayerResponseDto Response);
+
+    private List<DenialDto> Denials { get; set; } = [];
+    private List<PayerResponseRow> Responses { get; set; } = [];
+
+    private string SearchText { get; set; } = string.Empty;
+    private string ResponseTypeFilter { get; set; } = string.Empty;
+
+    private bool IsLoading { get; set; }
+    private bool IsSaving { get; set; }
+    private bool ShowForm { get; set; }
+
+    private Guid SelectedDenialId { get; set; } = Guid.Empty;
+
+    private string ResponseType { get; set; } = string.Empty;
+    private string ResponseCode { get; set; } = string.Empty;
+    private string ResponseMessage { get; set; } = string.Empty;
+    private string PayerReferenceNumber { get; set; } = string.Empty;
+    private DateTime ResponseDate { get; set; } = DateTime.Today;
+
+    private string ErrorMessage { get; set; } = string.Empty;
+    private string SuccessMessage { get; set; } = string.Empty;
+
+    private PayerResponseRow? SelectedResponse { get; set; }
+
+    private int DenialsWithResponses =>
+        Responses.Select(x => x.Denial.ExternalId).Distinct().Count();
+
+    private int ResponseTypeCount =>
+        Responses.Select(x => Normalize(x.Response.ResponseType))
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Distinct()
+            .Count();
+
+    private DenialPayerResponseDto? LatestResponse =>
+        Responses.Select(x => x.Response)
+            .OrderByDescending(x => x.ResponseDateUtc)
+            .FirstOrDefault();
+
+    private List<string> AvailableResponseTypes =>
+        Responses.Select(x => x.Response.ResponseType)
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(x => x)
+            .ToList();
+
+    private List<PayerResponseRow> FilteredResponses =>
+        Responses
+            .Where(MatchesSearch)
+            .Where(x => string.IsNullOrWhiteSpace(ResponseTypeFilter)
+                || Normalize(x.Response.ResponseType) == Normalize(ResponseTypeFilter))
+            .OrderByDescending(x => x.Response.ResponseDateUtc)
+            .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadResponsesAsync();
+    }
+
+    private async Task LoadResponsesAsync()
+    {
+        IsLoading = true;
+        ErrorMessage = string.Empty;
+        SuccessMessage = string.Empty;
+
+        try
+        {
+            var denials = await DenialService.GetDenialsAsync(
+                page: 1,
+                pageSize: 100);
+
+            Denials = denials ?? [];
+
+            var responseTasks = Denials.Select(async denial =>
+            {
+                try
+                {
+                    var result = await DenialService.GetPayerResponsesAsync(
+                        denial.ExternalId);
+
+                    return (Denial: denial, Responses: result ?? []);
+                }
+                catch
+                {
+                    return (Denial: denial, Responses: new List<DenialPayerResponseDto>());
+                }
+            });
+
+            var results = await Task.WhenAll(responseTasks);
+
+            Responses = results
+                .SelectMany(x => x.Responses.Select(response =>
+                    new PayerResponseRow(x.Denial, response)))
+                .OrderByDescending(x => x.Response.ResponseDateUtc)
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Unable to load payer responses: {ex.Message}";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private bool MatchesSearch(PayerResponseRow item)
+    {
+        if (string.IsNullOrWhiteSpace(SearchText))
+            return true;
+
+        var search = SearchText.Trim();
+
+        return item.Denial.DenialNumber.Contains(search, StringComparison.OrdinalIgnoreCase)
+            || item.Denial.DenialCode.Contains(search, StringComparison.OrdinalIgnoreCase)
+            || item.Denial.ClaimExternalId.ToString().Contains(search, StringComparison.OrdinalIgnoreCase)
+            || item.Response.ExternalId.ToString().Contains(search, StringComparison.OrdinalIgnoreCase)
+            || item.Response.ResponseType.Contains(search, StringComparison.OrdinalIgnoreCase)
+            || item.Response.ResponseMessage.Contains(search, StringComparison.OrdinalIgnoreCase)
+            || (item.Response.ResponseCode?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false)
+            || (item.Response.PayerReferenceNumber?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false);
+    }
+
+    private void OpenResponseForm()
+    {
+        ErrorMessage = string.Empty;
+        SuccessMessage = string.Empty;
+
+        SelectedDenialId = Denials.FirstOrDefault()?.ExternalId ?? Guid.Empty;
+        ResponseType = string.Empty;
+        ResponseCode = string.Empty;
+        ResponseMessage = string.Empty;
+        PayerReferenceNumber = string.Empty;
+        ResponseDate = DateTime.Today;
+
+        ShowForm = true;
+    }
+
+    private void CloseResponseForm()
+    {
+        ShowForm = false;
+    }
+
+    private async Task SaveResponseAsync()
+    {
+        ErrorMessage = string.Empty;
+        SuccessMessage = string.Empty;
+
+        if (SelectedDenialId == Guid.Empty)
+        {
+            ErrorMessage = "Select a denial before recording a response.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(ResponseType))
+        {
+            ErrorMessage = "Response type is required.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(ResponseMessage))
+        {
+            ErrorMessage = "Response message is required.";
+            return;
+        }
+
+        var selectedDenial = Denials.FirstOrDefault(
+            x => x.ExternalId == SelectedDenialId);
+
+        if (selectedDenial is null)
+        {
+            ErrorMessage = "The selected denial could not be found. Refresh and try again.";
+            return;
+        }
+
+        IsSaving = true;
+
+        try
+        {
+            var request = new CreateDenialPayerResponseRequest(
+                ResponseType.Trim(),
+                string.IsNullOrWhiteSpace(ResponseCode) ? null : ResponseCode.Trim(),
+                ResponseMessage.Trim(),
+                string.IsNullOrWhiteSpace(PayerReferenceNumber)
+                    ? null
+                    : PayerReferenceNumber.Trim(),
+                DateTime.SpecifyKind(ResponseDate.Date, DateTimeKind.Utc));
+
+            var created = await DenialService.AddPayerResponseAsync(
+                SelectedDenialId,
+                request);
+
+            if (created is not null)
+            {
+                Responses.Insert(0, new PayerResponseRow(selectedDenial, created));
+                SuccessMessage = "Payer response recorded successfully.";
+                ShowForm = false;
+            }
+            else
+            {
+                await LoadResponsesAsync();
+                SuccessMessage = "Response submitted. The response list has been refreshed.";
+                ShowForm = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Unable to record payer response: {ex.Message}";
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
+
+    private void ViewResponse(PayerResponseRow item)
+    {
+        SelectedResponse = item;
+    }
+
+    private static string Normalize(string? value)
+    {
+        return (value ?? string.Empty)
+            .Trim()
+            .Replace(" ", "_")
+            .Replace("-", "_")
+            .ToUpperInvariant();
+    }
+
+    private static string FormatValue(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value)
+            ? "Unknown"
+            : value.Replace("_", " ").Replace("-", " ");
+    }
+
+    private static string ShortReference(Guid id)
+    {
+        return $"PYR-{id.ToString("N")[..8].ToUpperInvariant()}";
+    }
+
+    private static string GetResponseTypeClass(string? type)
+    {
+        return Normalize(type) switch
+        {
+            "APPROVED" or "ACCEPTED" or "PAYMENT_APPROVED"
+                => "response-type approved",
+            "DENIED" or "REJECTED"
+                => "response-type denied",
+            "PENDING" or "ADDITIONAL_INFORMATION" or "MORE_INFORMATION_REQUIRED"
+                => "response-type pending",
+            _ => "response-type"
+        };
+    }
+}

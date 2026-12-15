@@ -1,6 +1,5 @@
 
 @page "/claims/details"
-
 @using System.Globalization
 @using insureflow_portal.Models.Claims
 @using insureflow_portal.Services.Claims
@@ -24,21 +23,24 @@
                 <a href="@($"/claims/validation?id={Claim.Id}")"
                    class="secondary-button">Validate</a>
 
-                <a href="@($"/claims/submission?id={Claim.Id}")"
-                   class="primary-button">Submit Claim</a>
+                @if (IsDraftClaim)
+                {
+                    <a href="@($"/claims/submission?id={Claim.Id}")"
+                       class="primary-button">Submit Claim</a>
+                }
             }
         </div>
     </div>
 
     @if (IsLoading)
     {
-        <div class="content-card">
+        <div class="content-card loading-card">
             <p>Loading claim details...</p>
         </div>
     }
     else if (!string.IsNullOrWhiteSpace(ErrorMessage))
     {
-        <div class="content-card">
+        <div class="content-card error-card">
             <h2>Unable to load claim</h2>
             <p>@ErrorMessage</p>
 
@@ -107,9 +109,9 @@
             </div>
 
             <div class="summary-card">
-                <span>Claim Type</span>
-                <strong>@Claim.ClaimType</strong>
-                <small>Claim classification</small>
+                <span>Diagnoses</span>
+                <strong>@Diagnoses.Count</strong>
+                <small>ICD-10 codes</small>
             </div>
 
             <div class="summary-card">
@@ -121,11 +123,24 @@
 
         <div class="tab-bar">
             <a class="active" href="@($"/claims/details?id={Claim.Id}")">Overview</a>
-            <a href="@($"/claims/history?id={Claim.Id}")">History</a>
+            <a href="@($"/claims/history?id={Claim.Id}")">Claim History</a>         
             <a href="@($"/claims/validation?id={Claim.Id}")">Validation</a>
+            <a href="@($"/claims/submission?id={Claim.Id}")">Submission</a>
             <a href="@($"/claims/response?id={Claim.Id}")">Response</a>
             <a href="@($"/claims/rejection?id={Claim.Id}")">Rejections</a>
         </div>
+
+        @if (!IsDraftClaim)
+        {
+            <div class="read-only-notice">
+                <strong>Read-only claim</strong>
+                <p>
+                    This claim is currently @FormatStatus(Claim.Status).
+                    Claim lines, diagnoses and attachment references cannot be modified.
+                    Only draft claims can be modified.
+                </p>
+            </div>
+        }
 
         <section class="content-card">
             <div class="section-heading">
@@ -191,9 +206,11 @@
 
             @if (!string.IsNullOrWhiteSpace(Claim.Notes))
             {
-                <div class="detail-item">
-                    <span>Notes</span>
-                    <strong>@Claim.Notes</strong>
+                <div class="notes-section">
+                    <div class="detail-item">
+                        <span>Notes</span>
+                        <strong>@Claim.Notes</strong>
+                    </div>
                 </div>
             }
         </section>
@@ -275,11 +292,16 @@
                     </strong>
                 </div>
             </div>
+
+            <div class="submission-disclaimer">
+                Submission references shown here represent locally recorded claim submission activity.
+                External payer or clearinghouse transmission is not implied.
+            </div>
         </section>
 
-       
-        <section class="content-card">
+        <!-- CLAIM LINES -->
 
+        <section class="content-card">
             <div class="section-heading">
                 <div>
                     <h2>Claim Lines</h2>
@@ -297,18 +319,6 @@
                 }
             </div>
 
-            @if (!IsDraftClaim)
-            {
-                <div class="line-status-notice">
-                    <strong>Claim is read-only</strong>
-                    <p>
-                        Claim lines cannot be added, edited or deleted because this claim
-                        is currently @FormatStatus(Claim.Status).
-                        Only draft claims can be modified.
-                    </p>
-                </div>
-            }
-
             @if (!string.IsNullOrWhiteSpace(LineMessage))
             {
                 <div class="line-success-message">@LineMessage</div>
@@ -322,7 +332,6 @@
             @if (ShowLineForm && IsDraftClaim)
             {
                 <div class="line-form-card">
-
                     <div class="section-heading">
                         <div>
                             <h2>@(EditingLineId.HasValue ? "Edit Claim Line" : "Add Claim Line")</h2>
@@ -331,7 +340,6 @@
                     </div>
 
                     <div class="form-grid">
-
                         <div class="field">
                             <label for="lineNumber">Line Number *</label>
                             <input id="lineNumber"
@@ -371,7 +379,6 @@
                                    type="number"
                                    min="0"
                                    step="0.01"
-                                   placeholder="0.00"
                                    @bind="LineChargeAmount" />
                         </div>
 
@@ -386,45 +393,31 @@
 
                         <div class="field">
                             <label for="modifier1">Modifier 1</label>
-                            <input id="modifier1"
-                                   maxlength="2"
-                                   placeholder="Modifier"
-                                   @bind="Modifier1" />
+                            <input id="modifier1" maxlength="2" @bind="Modifier1" />
                         </div>
 
                         <div class="field">
                             <label for="modifier2">Modifier 2</label>
-                            <input id="modifier2"
-                                   maxlength="2"
-                                   placeholder="Modifier"
-                                   @bind="Modifier2" />
+                            <input id="modifier2" maxlength="2" @bind="Modifier2" />
                         </div>
 
                         <div class="field">
                             <label for="modifier3">Modifier 3</label>
-                            <input id="modifier3"
-                                   maxlength="2"
-                                   placeholder="Modifier"
-                                   @bind="Modifier3" />
+                            <input id="modifier3" maxlength="2" @bind="Modifier3" />
                         </div>
 
                         <div class="field">
                             <label for="modifier4">Modifier 4</label>
-                            <input id="modifier4"
-                                   maxlength="2"
-                                   placeholder="Modifier"
-                                   @bind="Modifier4" />
+                            <input id="modifier4" maxlength="2" @bind="Modifier4" />
                         </div>
 
                         <div class="field field-wide">
                             <label for="diagnosisPointers">Diagnosis Pointers</label>
                             <input id="diagnosisPointers"
-                                   type="text"
                                    maxlength="50"
                                    placeholder="e.g. A, B"
                                    @bind="DiagnosisPointers" />
                         </div>
-
                     </div>
 
                     <div class="form-footer">
@@ -443,21 +436,17 @@
                                 EditingLineId.HasValue ? "Update Claim Line" : "Save Claim Line")
                         </button>
                     </div>
-
                 </div>
             }
 
             @if (ClaimLines.Count == 0)
             {
-                <div class="empty-state">
-                    No claim lines are available for this claim.
-                </div>
+                <div class="empty-state">No claim lines are available for this claim.</div>
             }
             else
             {
                 <div class="table-wrapper">
                     <table class="data-table">
-
                         <thead>
                             <tr>
                                 <th>Line</th>
@@ -467,14 +456,12 @@
                                 <th>Units</th>
                                 <th>Charge</th>
                                 <th>Diagnosis Pointers</th>
-
                                 @if (IsDraftClaim)
                                 {
                                     <th>Actions</th>
                                 }
                             </tr>
                         </thead>
-
                         <tbody>
                             @foreach (var line in ClaimLines)
                             {
@@ -510,13 +497,281 @@
                                 </tr>
                             }
                         </tbody>
-
                     </table>
                 </div>
             }
-
         </section>
 
+        <!-- DIAGNOSES -->
+
+        <section class="content-card">
+            <div class="section-heading">
+                <div>
+                    <h2>Claim Diagnoses</h2>
+                    <p>Manage ICD-10 diagnosis codes associated with this claim.</p>
+                </div>
+
+                @if (IsDraftClaim)
+                {
+                    <button type="button"
+                            class="primary-button"
+                            disabled="@IsSavingDiagnosis"
+                            @onclick="ShowDiagnosisForm">
+                        + Add Diagnosis
+                    </button>
+                }
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(DiagnosisMessage))
+            {
+                <div class="line-success-message">@DiagnosisMessage</div>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(DiagnosisError))
+            {
+                <div class="line-error-message">@DiagnosisError</div>
+            }
+
+            @if (ShowDiagnosisEditor && IsDraftClaim)
+            {
+                <div class="line-form-card">
+                    <div class="form-grid">
+                        <div class="field">
+                            <label for="icd10Code">ICD-10 Code *</label>
+                            <input id="icd10Code"
+                                   maxlength="20"
+                                   placeholder="e.g. J06.9"
+                                   @bind="DiagnosisCode" />
+                        </div>
+
+                        <div class="field">
+                            <label for="diagnosisSequence">Sequence *</label>
+                            <input id="diagnosisSequence"
+                                   type="number"
+                                   min="1"
+                                   @bind="DiagnosisSequence" />
+                        </div>
+
+                        <div class="field field-wide">
+                            <label for="diagnosisDescription">Description</label>
+                            <input id="diagnosisDescription"
+                                   maxlength="250"
+                                   placeholder="Diagnosis description"
+                                   @bind="DiagnosisDescription" />
+                        </div>
+                    </div>
+
+                    <div class="form-footer">
+                        <button type="button"
+                                class="secondary-button"
+                                disabled="@IsSavingDiagnosis"
+                                @onclick="CancelDiagnosisForm">
+                            Cancel
+                        </button>
+
+                        <button type="button"
+                                class="primary-button"
+                                disabled="@IsSavingDiagnosis"
+                                @onclick="AddDiagnosisAsync">
+                            @(IsSavingDiagnosis ? "Saving..." : "Save Diagnosis")
+                        </button>
+                    </div>
+                </div>
+            }
+
+            @if (Diagnoses.Count == 0)
+            {
+                <div class="empty-state">No diagnoses are recorded for this claim.</div>
+            }
+            else
+            {
+                <div class="table-wrapper">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Sequence</th>
+                                <th>ICD-10 Code</th>
+                                <th>Description</th>
+                                @if (IsDraftClaim)
+                                {
+                                    <th>Actions</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var diagnosis in Diagnoses)
+                            {
+                                <tr @key="diagnosis.Id">
+                                    <td>@diagnosis.Sequence</td>
+                                    <td><strong>@diagnosis.Icd10Code</strong></td>
+                                    <td>@(diagnosis.Description ?? "—")</td>
+
+                                    @if (IsDraftClaim)
+                                    {
+                                        <td>
+                                            <button type="button"
+                                                    class="line-delete-button"
+                                                    disabled="@IsSavingDiagnosis"
+                                                    @onclick="() => DeleteDiagnosisAsync(diagnosis)">
+                                                Delete
+                                            </button>
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+
+        <!-- ATTACHMENTS -->
+
+        <section class="content-card">
+            <div class="section-heading">
+                <div>
+                    <h2>Claim Attachments</h2>
+                    <p>Manage supporting document references associated with this claim.</p>
+                </div>
+
+                @if (IsDraftClaim)
+                {
+                    <button type="button"
+                            class="primary-button"
+                            disabled="@IsSavingAttachment"
+                            @onclick="ShowAttachmentForm">
+                        + Add Attachment
+                    </button>
+                }
+            </div>
+
+            <div class="attachment-info">
+                Attachment records contain document metadata and a storage reference.
+                Adding a reference does not upload a physical file.
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(AttachmentMessage))
+            {
+                <div class="line-success-message">@AttachmentMessage</div>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(AttachmentError))
+            {
+                <div class="line-error-message">@AttachmentError</div>
+            }
+
+            @if (ShowAttachmentEditor && IsDraftClaim)
+            {
+                <div class="line-form-card">
+                    <div class="form-grid">
+                        <div class="field">
+                            <label for="attachmentFileName">File Name *</label>
+                            <input id="attachmentFileName"
+                                   maxlength="255"
+                                   placeholder="medical-record.pdf"
+                                   @bind="AttachmentFileName" />
+                        </div>
+
+                        <div class="field">
+                            <label for="attachmentDocumentType">Document Type *</label>
+                            <input id="attachmentDocumentType"
+                                   maxlength="100"
+                                   placeholder="Medical Record"
+                                   @bind="AttachmentDocumentType" />
+                        </div>
+
+                        <div class="field field-wide">
+                            <label for="attachmentStorageKey">Storage Key *</label>
+                            <input id="attachmentStorageKey"
+                                   maxlength="500"
+                                   placeholder="Document storage reference"
+                                   @bind="AttachmentStorageKey" />
+                        </div>
+
+                        <div class="field">
+                            <label for="attachmentContentType">Content Type</label>
+                            <input id="attachmentContentType"
+                                   maxlength="150"
+                                   placeholder="application/pdf"
+                                   @bind="AttachmentContentType" />
+                        </div>
+
+                        <div class="field">
+                            <label for="attachmentFileSize">File Size (Bytes)</label>
+                            <input id="attachmentFileSize"
+                                   type="number"
+                                   min="0"
+                                   @bind="AttachmentFileSize" />
+                        </div>
+                    </div>
+
+                    <div class="form-footer">
+                        <button type="button"
+                                class="secondary-button"
+                                disabled="@IsSavingAttachment"
+                                @onclick="CancelAttachmentForm">
+                            Cancel
+                        </button>
+
+                        <button type="button"
+                                class="primary-button"
+                                disabled="@IsSavingAttachment"
+                                @onclick="AddAttachmentAsync">
+                            @(IsSavingAttachment ? "Saving..." : "Save Attachment Reference")
+                        </button>
+                    </div>
+                </div>
+            }
+
+            @if (Attachments.Count == 0)
+            {
+                <div class="empty-state">No attachments are recorded for this claim.</div>
+            }
+            else
+            {
+                <div class="table-wrapper">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>File Name</th>
+                                <th>Document Type</th>
+                                <th>Content Type</th>
+                                <th>File Size</th>
+                                <th>Uploaded</th>
+                                @if (IsDraftClaim)
+                                {
+                                    <th>Actions</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var attachment in Attachments)
+                            {
+                                <tr @key="attachment.Id">
+                                    <td><strong>@attachment.FileName</strong></td>
+                                    <td>@attachment.DocumentType</td>
+                                    <td>@(attachment.ContentType ?? "—")</td>
+                                    <td>@FormatFileSize(attachment.FileSize)</td>
+                                    <td>@attachment.UploadedAt.ToLocalTime().ToString("MM/dd/yyyy hh:mm tt")</td>
+
+                                    @if (IsDraftClaim)
+                                    {
+                                        <td>
+                                            <button type="button"
+                                                    class="line-delete-button"
+                                                    disabled="@IsSavingAttachment"
+                                                    @onclick="() => DeleteAttachmentAsync(attachment)">
+                                                Delete
+                                            </button>
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
     }
 </div>
 
@@ -528,17 +783,37 @@
 
     private List<ClaimLineDto> ClaimLines { get; set; } = [];
 
+    private List<ClaimDiagnosisDto> Diagnoses { get; set; } = [];
+
+    private List<ClaimAttachmentDto> Attachments { get; set; } = [];
+
     private bool IsLoading { get; set; }
 
     private bool IsSavingLine { get; set; }
 
+    private bool IsSavingDiagnosis { get; set; }
+
+    private bool IsSavingAttachment { get; set; }
+
     private bool ShowLineForm { get; set; }
+
+    private bool ShowDiagnosisEditor { get; set; }
+
+    private bool ShowAttachmentEditor { get; set; }
 
     private string? ErrorMessage { get; set; }
 
     private string? LineError { get; set; }
 
     private string? LineMessage { get; set; }
+
+    private string? DiagnosisError { get; set; }
+
+    private string? DiagnosisMessage { get; set; }
+
+    private string? AttachmentError { get; set; }
+
+    private string? AttachmentMessage { get; set; }
 
     private Guid? EditingLineId { get; set; }
 
@@ -564,6 +839,25 @@
 
     private string? DiagnosisPointers { get; set; }
 
+    private string DiagnosisCode { get; set; } = string.Empty;
+
+    private string? DiagnosisDescription { get; set; }
+
+    private int DiagnosisSequence { get; set; } = 1;
+
+    private string AttachmentFileName { get; set; } = string.Empty;
+
+    private string AttachmentStorageKey { get; set; } = string.Empty;
+
+    private string AttachmentDocumentType { get; set; } = string.Empty;
+
+    private string? AttachmentContentType { get; set; }
+
+    private long? AttachmentFileSize { get; set; }
+
+    private bool IsDraftClaim =>
+        string.Equals(Claim?.Status, "DRAFT", StringComparison.OrdinalIgnoreCase);
+
     protected override async Task OnParametersSetAsync()
     {
         await LoadClaimAsync();
@@ -573,8 +867,13 @@
     {
         Claim = null;
         ClaimLines = [];
+        Diagnoses = [];
+        Attachments = [];
+
         ErrorMessage = null;
         LineError = null;
+        DiagnosisError = null;
+        AttachmentError = null;
 
         if (!Id.HasValue || Id.Value == Guid.Empty)
         {
@@ -594,12 +893,19 @@
                 return;
             }
 
-            var lines = await ClaimService.GetLinesAsync(Id.Value);
-            ClaimLines = lines ?? [];
+            var linesTask = ClaimService.GetLinesAsync(Id.Value);
+            var diagnosesTask = ClaimService.GetDiagnosesAsync(Id.Value);
+            var attachmentsTask = ClaimService.GetAttachmentsAsync(Id.Value);
+
+            await Task.WhenAll(linesTask, diagnosesTask, attachmentsTask);
+
+            ClaimLines = await linesTask ?? [];
+            Diagnoses = await diagnosesTask ?? [];
+            Attachments = await attachmentsTask ?? [];
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            ErrorMessage = $"Unable to retrieve claim details. {ex.Message}";
+            ErrorMessage = "Unable to retrieve the complete claim details. Please retry.";
         }
         finally
         {
@@ -615,7 +921,7 @@
             ? 1
             : ClaimLines.Max(x => x.LineNumber) + 1;
 
-        LineServiceDate = Claim!.ServiceFrom;
+        LineServiceDate = Claim?.ServiceFrom ?? DateTime.Today;
         ShowLineForm = true;
     }
 
@@ -666,7 +972,7 @@
 
     private async Task SaveLineAsync()
     {
-        if (Claim is null || !Id.HasValue)
+        if (Claim is null || !IsDraftClaim || IsSavingLine)
             return;
 
         LineError = null;
@@ -739,9 +1045,9 @@
 
             LineMessage = "Claim line saved successfully.";
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            LineError = $"Unable to save claim line. {ex.Message}";
+            LineError = "Unable to save the claim line. Please check the information and try again.";
         }
         finally
         {
@@ -751,7 +1057,7 @@
 
     private async Task DeleteLineAsync(ClaimLineDto line)
     {
-        if (Claim is null)
+        if (Claim is null || !IsDraftClaim || IsSavingLine)
             return;
 
         LineError = null;
@@ -766,13 +1072,225 @@
 
             LineMessage = $"Claim line {line.LineNumber} deleted successfully.";
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            LineError = $"Unable to delete claim line. {ex.Message}";
+            LineError = "Unable to delete the claim line. Please try again.";
         }
         finally
         {
             IsSavingLine = false;
+        }
+    }
+
+    private void ShowDiagnosisForm()
+    {
+        DiagnosisError = null;
+        DiagnosisMessage = null;
+
+        DiagnosisCode = string.Empty;
+        DiagnosisDescription = null;
+
+        DiagnosisSequence = Diagnoses.Count == 0
+            ? 1
+            : Diagnoses.Max(x => x.Sequence) + 1;
+
+        ShowDiagnosisEditor = true;
+    }
+
+    private void CancelDiagnosisForm()
+    {
+        ShowDiagnosisEditor = false;
+        DiagnosisError = null;
+    }
+
+    private async Task AddDiagnosisAsync()
+    {
+        if (Claim is null || !IsDraftClaim || IsSavingDiagnosis)
+            return;
+
+        DiagnosisError = null;
+        DiagnosisMessage = null;
+
+        if (string.IsNullOrWhiteSpace(DiagnosisCode))
+        {
+            DiagnosisError = "ICD-10 diagnosis code is required.";
+            return;
+        }
+
+        if (DiagnosisSequence <= 0)
+        {
+            DiagnosisError = "Diagnosis sequence must be greater than zero.";
+            return;
+        }
+
+        if (Diagnoses.Any(x =>
+            x.Sequence == DiagnosisSequence ||
+            string.Equals(
+                x.Icd10Code,
+                DiagnosisCode.Trim(),
+                StringComparison.OrdinalIgnoreCase)))
+        {
+            DiagnosisError = "The diagnosis code or sequence already exists on this claim.";
+            return;
+        }
+
+        IsSavingDiagnosis = true;
+
+        try
+        {
+            var request = new ClaimDiagnosisInput(
+                DiagnosisCode.Trim(),
+                Clean(DiagnosisDescription),
+                DiagnosisSequence);
+
+            await ClaimService.AddDiagnosisAsync(Claim.Id, request);
+
+            Diagnoses = await ClaimService.GetDiagnosesAsync(Claim.Id) ?? [];
+
+            ShowDiagnosisEditor = false;
+            DiagnosisMessage = "Diagnosis added successfully.";
+        }
+        catch (Exception)
+        {
+            DiagnosisError = "Unable to add the diagnosis. Please check the information and try again.";
+        }
+        finally
+        {
+            IsSavingDiagnosis = false;
+        }
+    }
+
+    private async Task DeleteDiagnosisAsync(ClaimDiagnosisDto diagnosis)
+    {
+        if (Claim is null || !IsDraftClaim || IsSavingDiagnosis)
+            return;
+
+        DiagnosisError = null;
+        DiagnosisMessage = null;
+        IsSavingDiagnosis = true;
+
+        try
+        {
+            await ClaimService.DeleteDiagnosisAsync(Claim.Id, diagnosis.Id);
+
+            Diagnoses = await ClaimService.GetDiagnosesAsync(Claim.Id) ?? [];
+
+            DiagnosisMessage = $"Diagnosis {diagnosis.Icd10Code} deleted successfully.";
+        }
+        catch (Exception)
+        {
+            DiagnosisError = "Unable to delete the diagnosis. Please try again.";
+        }
+        finally
+        {
+            IsSavingDiagnosis = false;
+        }
+    }
+
+    private void ShowAttachmentForm()
+    {
+        AttachmentError = null;
+        AttachmentMessage = null;
+
+        AttachmentFileName = string.Empty;
+        AttachmentStorageKey = string.Empty;
+        AttachmentDocumentType = string.Empty;
+        AttachmentContentType = null;
+        AttachmentFileSize = null;
+
+        ShowAttachmentEditor = true;
+    }
+
+    private void CancelAttachmentForm()
+    {
+        ShowAttachmentEditor = false;
+        AttachmentError = null;
+    }
+
+    private async Task AddAttachmentAsync()
+    {
+        if (Claim is null || !IsDraftClaim || IsSavingAttachment)
+            return;
+
+        AttachmentError = null;
+        AttachmentMessage = null;
+
+        if (string.IsNullOrWhiteSpace(AttachmentFileName))
+        {
+            AttachmentError = "File name is required.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(AttachmentStorageKey))
+        {
+            AttachmentError = "Storage key is required.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(AttachmentDocumentType))
+        {
+            AttachmentError = "Document type is required.";
+            return;
+        }
+
+        if (AttachmentFileSize.HasValue && AttachmentFileSize.Value < 0)
+        {
+            AttachmentError = "File size cannot be negative.";
+            return;
+        }
+
+        IsSavingAttachment = true;
+
+        try
+        {
+            var request = new ClaimAttachmentInput(
+                AttachmentFileName.Trim(),
+                AttachmentStorageKey.Trim(),
+                Clean(AttachmentContentType),
+                AttachmentFileSize,
+                AttachmentDocumentType.Trim());
+
+            await ClaimService.AddAttachmentAsync(Claim.Id, request);
+
+            Attachments = await ClaimService.GetAttachmentsAsync(Claim.Id) ?? [];
+
+            ShowAttachmentEditor = false;
+            AttachmentMessage = "Attachment reference added successfully.";
+        }
+        catch (Exception)
+        {
+            AttachmentError = "Unable to add the attachment reference. Please try again.";
+        }
+        finally
+        {
+            IsSavingAttachment = false;
+        }
+    }
+
+    private async Task DeleteAttachmentAsync(ClaimAttachmentDto attachment)
+    {
+        if (Claim is null || !IsDraftClaim || IsSavingAttachment)
+            return;
+
+        AttachmentError = null;
+        AttachmentMessage = null;
+        IsSavingAttachment = true;
+
+        try
+        {
+            await ClaimService.DeleteAttachmentAsync(Claim.Id, attachment.Id);
+
+            Attachments = await ClaimService.GetAttachmentsAsync(Claim.Id) ?? [];
+
+            AttachmentMessage = $"Attachment '{attachment.FileName}' deleted successfully.";
+        }
+        catch (Exception)
+        {
+            AttachmentError = "Unable to delete the attachment. Please try again.";
+        }
+        finally
+        {
+            IsSavingAttachment = false;
         }
     }
 
@@ -784,6 +1302,20 @@
     private static string FormatCurrency(decimal amount)
     {
         return amount.ToString("C2", CultureInfo.GetCultureInfo("en-US"));
+    }
+
+    private static string FormatFileSize(long? fileSize)
+    {
+        if (!fileSize.HasValue)
+            return "—";
+
+        if (fileSize.Value < 1024)
+            return $"{fileSize.Value} B";
+
+        if (fileSize.Value < 1024 * 1024)
+            return $"{fileSize.Value / 1024d:N1} KB";
+
+        return $"{fileSize.Value / (1024d * 1024d):N1} MB";
     }
 
     private static string FormatStatus(string? status)
@@ -822,10 +1354,4 @@
             modifiers.Where(value => !string.IsNullOrWhiteSpace(value))
                      .DefaultIfEmpty("—"));
     }
-
-    private bool IsDraftClaim =>
-    string.Equals(
-        Claim?.Status,
-        "DRAFT",
-        StringComparison.OrdinalIgnoreCase);
 }
