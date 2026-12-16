@@ -83,6 +83,17 @@ public sealed class AppealService : IAppealService
                 "The specified denial was not found.");
         }
 
+        // Retrieve the claim linked to the denial.
+        var claim = await _appealRepository.GetClaimByIdAsync(
+            denial.ClaimId,
+            cancellationToken);
+
+        if (claim is null || claim.TenantId != tenantId)
+        {
+            throw new ArgumentException(
+                "The claim linked to this denial could not be found.");
+        }
+
         if (string.IsNullOrWhiteSpace(request.AppealNumber))
             throw new ArgumentException("Appeal number is required.");
 
@@ -94,9 +105,13 @@ public sealed class AppealService : IAppealService
                 "An appeal with this appeal number already exists.");
         }
 
+        // Derive claim, patient and payer IDs from the linked claim.
         var appeal = new Appeal(
             tenantId,
             denial.Id,
+            claim.Id,
+            claim.PatientId,
+            claim.PayerId,
             request.AppealNumber,
             request.AppealLevel,
             request.AppealReason,
@@ -107,6 +122,10 @@ public sealed class AppealService : IAppealService
             appeal,
             cancellationToken);
 
+        // Save first to generate the appeal database ID.
+        await _appealRepository.SaveChangesAsync(cancellationToken);
+
+        // The generated ID is now available for history.
         await AddHistoryAsync(
             appeal,
             "CREATED",

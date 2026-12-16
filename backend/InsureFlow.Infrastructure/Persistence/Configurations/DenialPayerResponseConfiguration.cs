@@ -14,13 +14,16 @@ public sealed class DenialPayerResponseConfiguration
 
         builder.HasKey(x => x.Id);
 
-        builder.Property(x => x.ExternalId)
-            .HasColumnName("response_guid")
-            .HasColumnType("char(36)")
-            .IsRequired();
+        builder.Property(x => x.Id)
+            .HasColumnName("id");
 
-        builder.HasIndex(x => x.ExternalId)
-            .IsUnique();
+        builder.Ignore(x => x.ExternalId);
+        builder.Ignore(x => x.ResponseType);
+        builder.Ignore(x => x.ReceivedByUserId);
+        builder.Ignore(x => x.CreatedAtUtc);
+        builder.Ignore(x => x.UpdatedAtUtc);
+        builder.Ignore(x => x.CreatedByUserId);
+        builder.Ignore(x => x.UpdatedByUserId);
 
         builder.Property(x => x.TenantId)
             .HasColumnName("tenant_id")
@@ -30,40 +33,24 @@ public sealed class DenialPayerResponseConfiguration
             .HasColumnName("denial_id")
             .IsRequired();
 
-        builder.Property(x => x.ResponseType)
-            .HasColumnName("response_type")
+        builder.Property(x => x.ResponseCode)
+            .HasColumnName("response_code")
             .HasMaxLength(50)
             .IsRequired();
 
-        builder.Property(x => x.ResponseCode)
-            .HasColumnName("response_code")
-            .HasMaxLength(100);
-
         builder.Property(x => x.ResponseMessage)
-            .HasColumnName("response_message")
-            .HasColumnType("text")
+            .HasColumnName("response_text")
+            .HasMaxLength(1000)
             .IsRequired();
 
         builder.Property(x => x.PayerReferenceNumber)
-            .HasColumnName("payer_reference_number")
-            .HasMaxLength(150);
+            .HasColumnName("payer_reference")
+            .HasMaxLength(100);
 
         builder.Property(x => x.ResponseDateUtc)
-            .HasColumnName("response_date_utc")
+            .HasColumnName("received_at")
             .HasColumnType("datetime(6)")
             .IsRequired();
-
-        builder.Property(x => x.ReceivedByUserId)
-            .HasColumnName("received_by_user_id");
-
-        builder.Property(x => x.CreatedAtUtc)
-            .HasColumnName("created_at_utc")
-            .HasColumnType("datetime(6)")
-            .IsRequired();
-
-        builder.Property(x => x.UpdatedAtUtc)
-            .HasColumnName("updated_at_utc")
-            .HasColumnType("datetime(6)");
 
         builder.HasOne<Denial>()
             .WithMany()
@@ -76,7 +63,6 @@ public sealed class DenialPayerResponseConfiguration
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(x => new { x.TenantId, x.DenialId });
-
         builder.HasIndex(x => new { x.DenialId, x.ResponseDateUtc });
     }
 }

@@ -1,4 +1,3 @@
-
 using InsureFlow.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -40,35 +39,27 @@ public sealed class DenialAttachmentConfiguration
 
         builder.Property(x => x.ContentType)
             .HasColumnName("content_type")
-            .HasMaxLength(150)
-            .IsRequired();
+            .HasMaxLength(100)
+            .IsRequired(false);
 
         builder.Property(x => x.FileSizeBytes)
-            .HasColumnName("file_size_bytes")
-            .IsRequired();
+      .HasColumnName("file_size")
+      .IsRequired();
 
         builder.Property(x => x.StorageReference)
-            .HasColumnName("storage_reference")
-            .HasMaxLength(1000)
+            .HasColumnName("storage_key")
+            .HasMaxLength(500)
             .IsRequired();
 
-        builder.Property(x => x.UploadedByUserId)
-            .HasColumnName("uploaded_by_user_id");
+        builder.Ignore(x => x.UploadedByUserId);
 
         builder.Property(x => x.UploadedAtUtc)
-            .HasColumnName("uploaded_at_utc")
+            .HasColumnName("uploaded_at")
             .HasColumnType("datetime(6)")
             .IsRequired();
 
-        builder.Property(x => x.CreatedAtUtc)
-            .HasColumnName("created_at_utc")
-            .HasColumnType("datetime(6)")
-            .IsRequired();
-
-        builder.Property(x => x.UpdatedAtUtc)
-            .HasColumnName("updated_at_utc")
-            .HasColumnType("datetime(6)");
-
+        builder.Ignore(x => x.CreatedAtUtc);
+        builder.Ignore(x => x.UpdatedAtUtc);
         builder.Ignore(x => x.CreatedByUserId);
         builder.Ignore(x => x.UpdatedByUserId);
 

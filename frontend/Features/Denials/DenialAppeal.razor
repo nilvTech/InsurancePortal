@@ -121,6 +121,51 @@
             </div>
         </section>
 
+        @if (AppealActivities.Count > 0 || IsLoadingActivities || !string.IsNullOrWhiteSpace(ActivityError))
+        {
+            <section class="appeal-history-card">
+                <div class="appeal-history-heading">
+                    <div>
+                        <span class="appeal-section-label">APPEAL RECORD</span>
+                        <h2>Submitted Appeal Notes</h2>
+                        <p>Appeal submissions recorded in the denial activity history.</p>
+                    </div>
+                </div>
+
+                @if (IsLoadingActivities)
+                {
+                    <p class="appeal-history-message">Loading appeal history...</p>
+                }
+                else if (!string.IsNullOrWhiteSpace(ActivityError))
+                {
+                    <div class="appeal-history-warning">
+                        @ActivityError
+                    </div>
+                }
+                else
+                {
+                    <div class="appeal-history-list">
+                        @foreach (var activity in AppealActivities)
+                        {
+                            <article class="appeal-history-item" @key="activity.ExternalId">
+                                <div class="appeal-history-item-heading">
+                                    <strong>Appeal Submitted</strong>
+                                    <span>@activity.ActivityDateUtc.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt")</span>
+                                </div>
+
+                                <p>@GetAppealNotes(activity.Description)</p>
+
+                                <div class="appeal-history-meta">
+                                    Submitted by:
+                                    @(activity.PerformedByUserId?.ToString() ?? "System")
+                                </div>
+                            </article>
+                        }
+                    </div>
+                }
+            </section>
+        }
+
         <section class="appeal-form-card">
             <div class="appeal-form-heading">
                 <div>
@@ -215,12 +260,16 @@
 
     private DenialDto? Denial;
 
+    private List<DenialActivityDto> AppealActivities = [];
+
     private string AppealNotes = string.Empty;
     private string? ErrorMessage;
     private string? SuccessMessage;
+    private string? ActivityError;
 
     private bool IsLoading = true;
     private bool IsSubmitting;
+    private bool IsLoadingActivities;
 
     private bool CanSubmit =>
         Denial is not null &&
@@ -239,6 +288,8 @@
         IsLoading = true;
         ErrorMessage = null;
         SuccessMessage = null;
+        ActivityError = null;
+        AppealActivities.Clear();
         Denial = null;
 
         if (!Guid.TryParse(DenialId, out var denialGuid))
@@ -255,7 +306,10 @@
             if (Denial is null)
             {
                 ErrorMessage = "The requested denial could not be found.";
+                return;
             }
+
+            await LoadAppealActivitiesAsync();
         }
         catch (Exception ex)
         {
@@ -264,6 +318,37 @@
         finally
         {
             IsLoading = false;
+        }
+    }
+
+    private async Task LoadAppealActivitiesAsync()
+    {
+        if (Denial is null)
+            return;
+
+        IsLoadingActivities = true;
+        ActivityError = null;
+
+        try
+        {
+            var activities = await DenialService.GetActivitiesAsync(
+                Denial.ExternalId);
+
+            AppealActivities = activities?
+                .Where(x => string.Equals(
+                    x.ActivityType,
+                    "APPEAL_SUBMITTED",
+                    StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(x => x.ActivityDateUtc)
+                .ToList() ?? [];
+        }
+        catch (Exception ex)
+        {
+            ActivityError = $"Unable to load submitted appeal notes: {ex.Message}";
+        }
+        finally
+        {
+            IsLoadingActivities = false;
         }
     }
 
@@ -297,6 +382,8 @@
                 "Appeal submitted successfully. The denial status has been updated to APPEALED.";
 
             AppealNotes = string.Empty;
+
+            await LoadAppealActivitiesAsync();
         }
         catch (Exception ex)
         {
@@ -306,6 +393,25 @@
         {
             IsSubmitting = false;
         }
+    }
+
+    private static string GetAppealNotes(string? description)
+    {
+        const string prefix = "Denial appeal submitted. Notes:";
+
+        if (string.IsNullOrWhiteSpace(description))
+            return "No appeal notes were recorded.";
+
+        if (description.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        {
+            var notes = description[prefix.Length..].Trim();
+
+            return string.IsNullOrWhiteSpace(notes)
+                ? "No appeal notes were provided."
+                : notes;
+        }
+
+        return description;
     }
 
     private void GoBack()

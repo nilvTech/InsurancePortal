@@ -19,7 +19,7 @@ public sealed class AppealConfiguration
             .ValueGeneratedOnAdd();
 
         builder.Property(x => x.ExternalId)
-            .HasColumnName("external_id")
+            .HasColumnName("appeal_guid")
             .HasColumnType("char(36)")
             .IsRequired();
 
@@ -34,24 +34,36 @@ public sealed class AppealConfiguration
             .HasColumnName("denial_id")
             .IsRequired();
 
+        builder.Property(x => x.ClaimId)
+            .HasColumnName("claim_id")
+            .IsRequired();
+
+        builder.Property(x => x.PatientId)
+            .HasColumnName("patient_id")
+            .IsRequired();
+
+        builder.Property(x => x.PayerId)
+            .HasColumnName("payer_id")
+            .IsRequired();
+
         builder.Property(x => x.AppealNumber)
             .HasColumnName("appeal_number")
-            .HasMaxLength(50)
+            .HasMaxLength(60)
             .IsRequired();
 
         builder.Property(x => x.AppealLevel)
             .HasColumnName("appeal_level")
-            .HasMaxLength(50)
+            .HasMaxLength(30)
             .IsRequired();
 
         builder.Property(x => x.AppealReason)
-            .HasColumnName("appeal_reason")
-            .HasMaxLength(2000)
+            .HasColumnName("reason")
+            .HasMaxLength(50)
             .IsRequired();
 
         builder.Property(x => x.AppealNotes)
-            .HasColumnName("appeal_notes")
-            .HasMaxLength(4000);
+            .HasColumnName("rationale")
+            .HasColumnType("text");
 
         builder.Property(x => x.Status)
             .HasColumnName("status")
@@ -59,43 +71,39 @@ public sealed class AppealConfiguration
             .IsRequired();
 
         builder.Property(x => x.AppealDeadlineUtc)
-            .HasColumnName("appeal_deadline_utc")
-            .HasColumnType("datetime(6)");
+            .HasColumnName("deadline")
+            .HasColumnType("date");
 
         builder.Property(x => x.SubmittedAtUtc)
-            .HasColumnName("submitted_at_utc")
-            .HasColumnType("datetime(6)");
+            .HasColumnName("submission_date")
+            .HasColumnType("date");
 
-        builder.Property(x => x.WithdrawnAtUtc)
-            .HasColumnName("withdrawn_at_utc")
-            .HasColumnType("datetime(6)");
+        builder.Ignore(x => x.WithdrawnAtUtc);
 
         builder.Property(x => x.Decision)
             .HasColumnName("decision")
             .HasMaxLength(30);
 
         builder.Property(x => x.DecisionNotes)
-            .HasColumnName("decision_notes")
-            .HasMaxLength(4000);
+            .HasColumnName("decision_reason")
+            .HasMaxLength(1000);
 
         builder.Property(x => x.DecisionAtUtc)
-            .HasColumnName("decision_at_utc")
-            .HasColumnType("datetime(6)");
+            .HasColumnName("decision_date")
+            .HasColumnType("date");
 
         builder.Property(x => x.CreatedAtUtc)
-            .HasColumnName("created_at_utc")
+            .HasColumnName("created_at")
             .HasColumnType("datetime(6)")
             .IsRequired();
 
         builder.Property(x => x.UpdatedAtUtc)
-            .HasColumnName("updated_at_utc")
-            .HasColumnType("datetime(6)");
+            .HasColumnName("updated_at")
+            .HasColumnType("datetime(6)")
+            .IsRequired();
 
-        builder.Property(x => x.CreatedByUserId)
-            .HasColumnName("created_by_user_id");
-
-        builder.Property(x => x.UpdatedByUserId)
-            .HasColumnName("updated_by_user_id");
+        builder.Ignore(x => x.CreatedByUserId);
+        builder.Ignore(x => x.UpdatedByUserId);
 
         builder.HasIndex(x => new
         {
@@ -118,6 +126,21 @@ public sealed class AppealConfiguration
         builder.HasOne<Denial>()
             .WithMany()
             .HasForeignKey(x => x.DenialId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<Claim>()
+            .WithMany()
+            .HasForeignKey(x => x.ClaimId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<Patient>()
+            .WithMany()
+            .HasForeignKey(x => x.PatientId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<Payer>()
+            .WithMany()
+            .HasForeignKey(x => x.PayerId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

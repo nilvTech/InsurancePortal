@@ -1,4 +1,4 @@
-﻿
+
 using insureflow_portal.Components;
 using insureflow_portal.Configuration;
 using insureflow_portal.Services.Api;
@@ -10,6 +10,7 @@ using insureflow_portal.Services.Authorizations;
 using insureflow_portal.Services.Providers;
 using insureflow_portal.Services.Claims;
 using insureflow_portal.Services.Denials;
+using insureflow_portal.Services.Appeals;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -63,6 +64,7 @@ builder.Services.AddScoped<IAuthorizationApiService, AuthorizationApiService>();
 builder.Services.AddScoped<IProviderApiService, ProviderApiService>();
 builder.Services.AddScoped<IClaimApiService, ClaimApiService>();
 builder.Services.AddScoped<IDenialApiService, DenialApiService>();
+builder.Services.AddScoped<IAppealApiService, AppealApiService>();
 
 
 
@@ -92,3 +94,4 @@ app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
 app.Run();
+

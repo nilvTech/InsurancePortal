@@ -1,3 +1,4 @@
+
 using InsureFlow.Domain.Entities;
 
 namespace InsureFlow.Application.Persistence;
@@ -5,6 +6,7 @@ namespace InsureFlow.Application.Persistence;
 public interface IAppealRepository
 {
     // Main appeals
+
     Task<IReadOnlyList<Appeal>> GetPagedAsync(
         string? search,
         string? status,
@@ -26,6 +28,7 @@ public interface IAppealRepository
         CancellationToken cancellationToken);
 
     // Denial lookup
+
     Task<Denial?> GetDenialByExternalIdAsync(
         Guid externalId,
         CancellationToken cancellationToken);
@@ -38,7 +41,14 @@ public interface IAppealRepository
         long denialId,
         CancellationToken cancellationToken);
 
+    // Claim lookup
+
+    Task<Claim?> GetClaimByIdAsync(
+        long claimId,
+        CancellationToken cancellationToken);
+
     // Documentation
+
     Task<IReadOnlyList<AppealDocumentation>> GetDocumentationAsync(
         long appealId,
         CancellationToken cancellationToken);
@@ -48,6 +58,7 @@ public interface IAppealRepository
         CancellationToken cancellationToken);
 
     // Attachments
+
     Task<IReadOnlyList<AppealAttachment>> GetAttachmentsAsync(
         long appealId,
         CancellationToken cancellationToken);
@@ -64,6 +75,7 @@ public interface IAppealRepository
     void RemoveAttachment(AppealAttachment attachment);
 
     // External reviews
+
     Task<IReadOnlyList<AppealExternalReview>> GetExternalReviewsAsync(
         long? appealId,
         string? status,
@@ -76,6 +88,7 @@ public interface IAppealRepository
         CancellationToken cancellationToken);
 
     // History
+
     Task<IReadOnlyList<AppealHistory>> GetHistoryAsync(
         long appealId,
         CancellationToken cancellationToken);
@@ -85,18 +98,19 @@ public interface IAppealRepository
         CancellationToken cancellationToken);
 
     // Notifications
+
     Task<IReadOnlyList<AppealNotification>> GetNotificationsAsync(
         long appealId,
+        CancellationToken cancellationToken);
+
+    Task AddNotificationAsync(
+        AppealNotification notification,
         CancellationToken cancellationToken);
 
     Task SaveChangesAsync(
         CancellationToken cancellationToken);
 
     Task<Guid?> GetAppealExternalIdAsync(
-long appealId,
-CancellationToken cancellationToken);
-
-    Task AddNotificationAsync(
-        AppealNotification notification,
+        long appealId,
         CancellationToken cancellationToken);
 }

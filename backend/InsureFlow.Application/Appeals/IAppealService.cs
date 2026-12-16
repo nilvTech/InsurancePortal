@@ -100,4 +100,6 @@ public interface IAppealService
         Guid appealExternalId,
         MarkAppealNotificationsReadRequest request,
         CancellationToken cancellationToken = default);
+
+        
 }

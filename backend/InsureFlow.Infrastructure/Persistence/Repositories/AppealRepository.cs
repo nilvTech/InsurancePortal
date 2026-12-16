@@ -118,6 +118,18 @@ public sealed class AppealRepository : IAppealRepository
             .FirstOrDefaultAsync(cancellationToken);
     }
 
+    // Claim lookup
+
+    public Task<Claim?> GetClaimByIdAsync(
+        long claimId,
+        CancellationToken cancellationToken)
+    {
+        return _dbContext.Claims
+            .FirstOrDefaultAsync(
+                x => x.Id == claimId,
+                cancellationToken);
+    }
+
     // Documentation
 
     public async Task<IReadOnlyList<AppealDocumentation>>
@@ -255,6 +267,15 @@ public sealed class AppealRepository : IAppealRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task AddNotificationAsync(
+        AppealNotification notification,
+        CancellationToken cancellationToken)
+    {
+        await _dbContext.AppealNotifications.AddAsync(
+            notification,
+            cancellationToken);
+    }
+
     // Save changes
 
     public Task SaveChangesAsync(
@@ -264,21 +285,12 @@ public sealed class AppealRepository : IAppealRepository
     }
 
     public async Task<Guid?> GetAppealExternalIdAsync(
-    long appealId,
-    CancellationToken cancellationToken)
+        long appealId,
+        CancellationToken cancellationToken)
     {
         return await _dbContext.Appeals
             .Where(x => x.Id == appealId)
             .Select(x => (Guid?)x.ExternalId)
             .FirstOrDefaultAsync(cancellationToken);
-    }
-
-    public async Task AddNotificationAsync(
-    AppealNotification notification,
-    CancellationToken cancellationToken)
-    {
-        await _dbContext.AppealNotifications.AddAsync(
-            notification,
-            cancellationToken);
     }
 }

@@ -12,6 +12,9 @@ public sealed class Appeal : AuditableEntity
     public Appeal(
         long tenantId,
         long denialId,
+        long claimId,
+        long patientId,
+        long payerId,
         string appealNumber,
         string appealLevel,
         string appealReason,
@@ -23,6 +26,15 @@ public sealed class Appeal : AuditableEntity
 
         if (denialId <= 0)
             throw new ArgumentOutOfRangeException(nameof(denialId));
+
+        if (claimId <= 0)
+            throw new ArgumentOutOfRangeException(nameof(claimId));
+
+        if (patientId <= 0)
+            throw new ArgumentOutOfRangeException(nameof(patientId));
+
+        if (payerId <= 0)
+            throw new ArgumentOutOfRangeException(nameof(payerId));
 
         if (string.IsNullOrWhiteSpace(appealNumber))
             throw new ArgumentException(
@@ -41,17 +53,28 @@ public sealed class Appeal : AuditableEntity
 
         TenantId = tenantId;
         DenialId = denialId;
+        ClaimId = claimId;
+        PatientId = patientId;
+        PayerId = payerId;
+
         AppealNumber = appealNumber.Trim();
         AppealLevel = appealLevel.Trim();
         AppealReason = appealReason.Trim();
         AppealNotes = NormalizeOptionalText(appealNotes);
         AppealDeadlineUtc = appealDeadlineUtc;
+
         Status = "DRAFT";
     }
 
     public long TenantId { get; private set; }
 
     public long DenialId { get; private set; }
+
+    public long ClaimId { get; private set; }
+
+    public long PatientId { get; private set; }
+
+    public long PayerId { get; private set; }
 
     public string AppealNumber { get; private set; } = string.Empty;
 

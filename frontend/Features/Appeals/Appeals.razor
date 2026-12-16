@@ -1,4 +1,8 @@
+
 @page "/appeals"
+@using insureflow_portal.Models.Appeals
+@using insureflow_portal.Services.Appeals
+@inject IAppealApiService AppealApiService
 
 <PageTitle>Appeals Management</PageTitle>
 
@@ -22,9 +26,9 @@
         <div class="summary-card">
             <div class="summary-icon">A</div>
             <div>
-                <span>Total Appeals</span>
-                <strong>248</strong>
-                <small>Active and closed</small>
+                <span>Total AppealRecords</span>
+                <strong>@AppealRecords.Count</strong>
+                <small>Loaded appeals</small>
             </div>
         </div>
 
@@ -32,8 +36,8 @@
             <div class="summary-icon warning">1</div>
             <div>
                 <span>First Level</span>
-                <strong>156</strong>
-                <small>Current appeals</small>
+                <strong>@FirstLevelCount</strong>
+                <small>First-level appeals</small>
             </div>
         </div>
 
@@ -41,7 +45,7 @@
             <div class="summary-icon">2</div>
             <div>
                 <span>Second Level</span>
-                <strong>62</strong>
+                <strong>@SecondLevelCount</strong>
                 <small>Escalated appeals</small>
             </div>
         </div>
@@ -50,8 +54,8 @@
             <div class="summary-icon">E</div>
             <div>
                 <span>External Review</span>
-                <strong>30</strong>
-                <small>Under external review</small>
+                <strong>@ExternalReviewCount</strong>
+                <small>External review cases</small>
             </div>
         </div>
 
@@ -71,7 +75,7 @@
             <span>P</span>
             <div>
                 <strong>Pending Review</strong>
-                <small>74 appeals</small>
+                <small>@PendingCount appeals</small>
             </div>
         </a>
 
@@ -79,7 +83,7 @@
             <span>!</span>
             <div>
                 <strong>Due Soon</strong>
-                <small>18 deadlines</small>
+                <small>@DueSoonCount deadlines</small>
             </div>
         </a>
 
@@ -87,7 +91,7 @@
             <span>E</span>
             <div>
                 <strong>External Review</strong>
-                <small>30 cases</small>
+                <small>@ExternalReviewCount cases</small>
             </div>
         </a>
 
@@ -105,32 +109,31 @@
 
         <div class="search-box">
             <span>⌕</span>
-            <input placeholder="Search appeal, patient, claim or payer..." />
+            <input placeholder="Search appeal number or reason..."
+                   @bind="SearchText"
+                   @bind:event="oninput" />
         </div>
 
-        <select>
-            <option>All Statuses</option>
-            <option>Draft</option>
-            <option>Submitted</option>
-            <option>Pending Review</option>
-            <option>Approved</option>
-            <option>Denied</option>
+        <select @bind="SelectedStatus">
+            <option value="">All Statuses</option>
+            <option value="Draft">Draft</option>
+            <option value="Submitted">Submitted</option>
+            <option value="Pending Review">Pending Review</option>
+            <option value="Approved">Approved</option>
+            <option value="Denied">Denied</option>
         </select>
 
-        <select>
-            <option>All Levels</option>
-            <option>First Level</option>
-            <option>Second Level</option>
-            <option>External Review</option>
+        <select @bind="SelectedLevel">
+            <option value="">All Levels</option>
+            <option value="First">First Level</option>
+            <option value="Second">Second Level</option>
+            <option value="External">External Review</option>
         </select>
 
-        <select>
-            <option>All Payers</option>
-            <option>Aetna</option>
-            <option>UnitedHealthcare</option>
-            <option>Cigna</option>
-            <option>BCBS</option>
-        </select>
+        <button type="button" class="secondary-button"
+                @onclick="LoadAppealRecordsAsync">
+            Apply Filters
+        </button>
 
     </div>
 
@@ -138,114 +141,203 @@
 
         <div class="table-header">
             <div>
-                <h2>Appeals</h2>
-                <p>Active appeal cases requiring RCM action.</p>
+                <h2>AppealRecords</h2>
+                <p>Appeal cases requiring RCM action.</p>
             </div>
 
             <a href="/appeals/history">View History →</a>
         </div>
 
-        <div class="table-wrapper">
-
-            <table>
-
-                <thead>
-                    <tr>
-                        <th>Appeal</th>
-                        <th>Patient</th>
-                        <th>Claim</th>
-                        <th>Payer</th>
-                        <th>Level</th>
-                        <th>Reason</th>
-                        <th>Deadline</th>
-                        <th>Status</th>
-                        <th>Decision</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-
-                    <tr>
-                        <td><strong>APL-100245</strong><small>Created Sep 08</small></td>
-                        <td><strong>John Smith</strong><small>DOB 04/12/1981</small></td>
-                        <td>CLM-100245</td>
-                        <td>Aetna</td>
-                        <td>First Level</td>
-                        <td>Medical Necessity</td>
-                        <td>Sep 20, 2026</td>
-                        <td><span class="status pending">Pending Review</span></td>
-                        <td>Pending</td>
-                        <td class="actions">
-                            <a href="/appeals/details/100245">View</a>
-                            <a href="/appeals/history/100245">History</a>
-                        </td>
-                    </tr>
-
-                    <tr>
-                        <td><strong>APL-100244</strong><small>Created Sep 07</small></td>
-                        <td><strong>Mary Johnson</strong><small>DOB 11/09/1975</small></td>
-                        <td>CLM-100244</td>
-                        <td>UnitedHealthcare</td>
-                        <td>Second Level</td>
-                        <td>Authorization</td>
-                        <td>Sep 18, 2026</td>
-                        <td><span class="status submitted">Submitted</span></td>
-                        <td>Pending</td>
-                        <td class="actions">
-                            <a href="/appeals/details/100244">View</a>
-                            <a href="/appeals/history/100244">History</a>
-                        </td>
-                    </tr>
-
-                    <tr>
-                        <td><strong>APL-100243</strong><small>Created Sep 06</small></td>
-                        <td><strong>Robert Lee</strong><small>DOB 02/22/1968</small></td>
-                        <td>CLM-100243</td>
-                        <td>Cigna</td>
-                        <td>First Level</td>
-                        <td>Timely Filing</td>
-                        <td>Sep 15, 2026</td>
-                        <td><span class="status approved">Approved</span></td>
-                        <td>Approved</td>
-                        <td class="actions">
-                            <a href="/appeals/details/100243">View</a>
-                        </td>
-                    </tr>
-
-                    <tr>
-                        <td><strong>APL-100242</strong><small>Created Sep 05</small></td>
-                        <td><strong>Sarah Williams</strong><small>DOB 07/15/1984</small></td>
-                        <td>CLM-100242</td>
-                        <td>BCBS</td>
-                        <td>External Review</td>
-                        <td>Coverage</td>
-                        <td>Sep 22, 2026</td>
-                        <td><span class="status external">External Review</span></td>
-                        <td>Pending</td>
-                        <td class="actions">
-                            <a href="/appeals/external-review/100242">View</a>
-                        </td>
-                    </tr>
-
-                </tbody>
-
-            </table>
-
-        </div>
-
-        <div class="table-footer">
-            <span>Showing 1–4 of 248 appeals</span>
-
-            <div class="pagination">
-                <button>‹</button>
-                <button class="active">1</button>
-                <button>2</button>
-                <button>3</button>
-                <button>›</button>
+        @if (IsLoading)
+        {
+            <div class="empty-state">
+                Loading appeals...
             </div>
-        </div>
+        }
+        else if (!string.IsNullOrWhiteSpace(ErrorMessage))
+        {
+            <div class="empty-state">
+                <p>@ErrorMessage</p>
+                <button type="button" class="secondary-button"
+                        @onclick="LoadAppealRecordsAsync">
+                    Retry
+                </button>
+            </div>
+        }
+        else
+        {
+            <div class="table-wrapper">
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Appeal</th>
+                            <th>Denial Reference</th>
+                            <th>Level</th>
+                            <th>Reason</th>
+                            <th>Deadline</th>
+                            <th>Status</th>
+                            <th>Decision</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        @if (FilteredAppealRecords.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="8" class="empty-state">
+                                    No appeals found.
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var appeal in FilteredAppealRecords)
+                            {
+                                <tr>
+                                    <td>
+                                        <strong>@appeal.AppealNumber</strong>
+                                        <small>
+                                            Created @appeal.CreatedAtUtc.ToString("dd MMM yyyy")
+                                        </small>
+                                    </td>
+
+                                    <td>
+                                        @appeal.DenialExternalId
+                                    </td>
+
+                                    <td>@appeal.AppealLevel</td>
+
+                                    <td>@appeal.AppealReason</td>
+
+                                    <td>
+                                        @(appeal.AppealDeadlineUtc?.ToString("dd MMM yyyy") ?? "—")
+                                    </td>
+
+                                    <td>
+                                        <span class="status @GetStatusClass(appeal.Status)">
+                                            @appeal.Status
+                                        </span>
+                                    </td>
+
+                                    <td>
+                                        @(string.IsNullOrWhiteSpace(appeal.Decision)
+                                            ? "Pending"
+                                            : appeal.Decision)
+                                    </td>
+
+                                    <td class="actions">
+                                        <a href="@($"/appeals/details/{appeal.ExternalId}")">
+                                            View
+                                        </a>
+                                        <a href="@($"/appeals/history/{appeal.ExternalId}")">
+                                            History
+                                        </a>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+
+            </div>
+
+            <div class="table-footer">
+                <span>Showing @FilteredAppealRecords.Count of @AppealRecords.Count loaded appeals</span>
+            </div>
+        }
 
     </div>
 
 </div>
+
+@code {
+    private List<AppealDto> AppealRecords = [];
+
+    private string SearchText { get; set; } = string.Empty;
+    private string SelectedStatus { get; set; } = string.Empty;
+    private string SelectedLevel { get; set; } = string.Empty;
+
+    private bool IsLoading { get; set; }
+    private string? ErrorMessage { get; set; }
+
+    private List<AppealDto> FilteredAppealRecords =>
+        AppealRecords
+            .Where(appeal =>
+                string.IsNullOrWhiteSpace(SelectedLevel) ||
+                appeal.AppealLevel.Contains(
+                    SelectedLevel,
+                    StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+    private int FirstLevelCount =>
+        AppealRecords.Count(x => x.AppealLevel.Contains(
+            "First", StringComparison.OrdinalIgnoreCase));
+
+    private int SecondLevelCount =>
+        AppealRecords.Count(x => x.AppealLevel.Contains(
+            "Second", StringComparison.OrdinalIgnoreCase));
+
+    private int ExternalReviewCount =>
+        AppealRecords.Count(x =>
+            x.AppealLevel.Contains("External", StringComparison.OrdinalIgnoreCase) ||
+            x.Status.Contains("External", StringComparison.OrdinalIgnoreCase));
+
+    private int PendingCount =>
+        AppealRecords.Count(x =>
+            x.Status.Contains("Pending", StringComparison.OrdinalIgnoreCase));
+
+    private int DueSoonCount =>
+        AppealRecords.Count(x =>
+            x.AppealDeadlineUtc.HasValue &&
+            x.AppealDeadlineUtc.Value >= DateTime.UtcNow &&
+            x.AppealDeadlineUtc.Value <= DateTime.UtcNow.AddDays(7));
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAppealRecordsAsync();
+    }
+
+    private async Task LoadAppealRecordsAsync()
+    {
+        IsLoading = true;
+        ErrorMessage = null;
+
+        try
+        {
+            var result = await AppealApiService.GetAppealsAsync(
+                search: SearchText,
+                status: SelectedStatus,
+                page: 1,
+                pageSize: 100);
+
+            AppealRecords = result ?? [];
+        }
+        catch (Exception ex)
+        {
+            AppealRecords = [];
+            ErrorMessage = $"Unable to load appeals: {ex.Message}";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private static string GetStatusClass(string status)
+    {
+        return status.ToLowerInvariant() switch
+        {
+            var value when value.Contains("approved") => "approved",
+            var value when value.Contains("denied") => "denied",
+            var value when value.Contains("submitted") => "submitted",
+            var value when value.Contains("external") => "external",
+            var value when value.Contains("pending") => "pending",
+            _ => "pending"
+        };
+    }
+}
+
+
+
