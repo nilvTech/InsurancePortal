@@ -5,8 +5,6 @@ namespace InsureFlow.Application.Persistence;
 
 public interface IAppealRepository
 {
-    // Main appeals
-
     Task<IReadOnlyList<Appeal>> GetPagedAsync(
         string? search,
         string? status,
@@ -27,8 +25,6 @@ public interface IAppealRepository
         Appeal appeal,
         CancellationToken cancellationToken);
 
-    // Denial lookup
-
     Task<Denial?> GetDenialByExternalIdAsync(
         Guid externalId,
         CancellationToken cancellationToken);
@@ -41,13 +37,9 @@ public interface IAppealRepository
         long denialId,
         CancellationToken cancellationToken);
 
-    // Claim lookup
-
     Task<Claim?> GetClaimByIdAsync(
         long claimId,
         CancellationToken cancellationToken);
-
-    // Documentation
 
     Task<IReadOnlyList<AppealDocumentation>> GetDocumentationAsync(
         long appealId,
@@ -57,15 +49,13 @@ public interface IAppealRepository
         AppealDocumentation documentation,
         CancellationToken cancellationToken);
 
-    // Attachments
-
     Task<IReadOnlyList<AppealAttachment>> GetAttachmentsAsync(
         long appealId,
         CancellationToken cancellationToken);
 
-    Task<AppealAttachment?> GetAttachmentByExternalIdAsync(
+    Task<AppealAttachment?> GetAttachmentByIdAsync(
         long appealId,
-        Guid attachmentExternalId,
+        long attachmentId,
         CancellationToken cancellationToken);
 
     Task AddAttachmentAsync(
@@ -73,8 +63,6 @@ public interface IAppealRepository
         CancellationToken cancellationToken);
 
     void RemoveAttachment(AppealAttachment attachment);
-
-    // External reviews
 
     Task<IReadOnlyList<AppealExternalReview>> GetExternalReviewsAsync(
         long? appealId,
@@ -87,8 +75,6 @@ public interface IAppealRepository
         AppealExternalReview externalReview,
         CancellationToken cancellationToken);
 
-    // History
-
     Task<IReadOnlyList<AppealHistory>> GetHistoryAsync(
         long appealId,
         CancellationToken cancellationToken);
@@ -96,8 +82,6 @@ public interface IAppealRepository
     Task AddHistoryAsync(
         AppealHistory history,
         CancellationToken cancellationToken);
-
-    // Notifications
 
     Task<IReadOnlyList<AppealNotification>> GetNotificationsAsync(
         long appealId,

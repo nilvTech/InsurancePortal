@@ -25,7 +25,7 @@ public sealed class InsureFlowDbContext : DbContext
 
     public DbSet<Tenant> Tenants =>
         Set<Tenant>();
-
+    public DbSet<User> Users => Set<User>();
     public DbSet<Organization> Organizations =>
         Set<Organization>();
 
@@ -199,6 +199,10 @@ public DbSet<AppealNotification> AppealNotifications =>
         modelBuilder.Entity<Organization>()
             .HasQueryFilter(x =>
                 x.TenantId == CurrentTenantId);
+
+        modelBuilder.Entity<User>()
+.HasQueryFilter(x =>
+CurrentTenantId == null || x.TenantId == CurrentTenantId);
 
         modelBuilder.Entity<Provider>()
             .HasQueryFilter(x =>
@@ -469,7 +473,8 @@ modelBuilder.Entity<AppealNotification>()
             or Refund
             or Role
             or Permission
-            or RolePermission;
+            or RolePermission
+            or User;
 
     }
 }

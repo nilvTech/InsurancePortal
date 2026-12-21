@@ -15,8 +15,6 @@ public sealed class AppealRepository : IAppealRepository
         _dbContext = dbContext;
     }
 
-    // Main appeals
-
     public async Task<IReadOnlyList<Appeal>> GetPagedAsync(
         string? search,
         string? status,
@@ -25,8 +23,7 @@ public sealed class AppealRepository : IAppealRepository
         int pageSize,
         CancellationToken cancellationToken)
     {
-        IQueryable<Appeal> query = _dbContext.Appeals
-            .AsNoTracking();
+        IQueryable<Appeal> query = _dbContext.Appeals.AsNoTracking();
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -38,9 +35,7 @@ public sealed class AppealRepository : IAppealRepository
         }
 
         if (!string.IsNullOrWhiteSpace(status))
-        {
             query = query.Where(x => x.Status == status.Trim());
-        }
 
         if (denialExternalId.HasValue)
         {
@@ -61,51 +56,43 @@ public sealed class AppealRepository : IAppealRepository
         Guid externalId,
         CancellationToken cancellationToken)
     {
-        return _dbContext.Appeals
-            .FirstOrDefaultAsync(
-                x => x.ExternalId == externalId,
-                cancellationToken);
+        return _dbContext.Appeals.FirstOrDefaultAsync(
+            x => x.ExternalId == externalId,
+            cancellationToken);
     }
 
     public Task<bool> ExistsAppealNumberAsync(
         string appealNumber,
         CancellationToken cancellationToken)
     {
-        return _dbContext.Appeals
-            .AnyAsync(
-                x => x.AppealNumber == appealNumber,
-                cancellationToken);
+        return _dbContext.Appeals.AnyAsync(
+            x => x.AppealNumber == appealNumber,
+            cancellationToken);
     }
 
     public async Task AddAsync(
         Appeal appeal,
         CancellationToken cancellationToken)
     {
-        await _dbContext.Appeals.AddAsync(
-            appeal,
-            cancellationToken);
+        await _dbContext.Appeals.AddAsync(appeal, cancellationToken);
     }
-
-    // Denial lookup
 
     public Task<Denial?> GetDenialByExternalIdAsync(
         Guid externalId,
         CancellationToken cancellationToken)
     {
-        return _dbContext.Denials
-            .FirstOrDefaultAsync(
-                x => x.ExternalId == externalId,
-                cancellationToken);
+        return _dbContext.Denials.FirstOrDefaultAsync(
+            x => x.ExternalId == externalId,
+            cancellationToken);
     }
 
     public Task<Denial?> GetDenialByIdAsync(
         long denialId,
         CancellationToken cancellationToken)
     {
-        return _dbContext.Denials
-            .FirstOrDefaultAsync(
-                x => x.Id == denialId,
-                cancellationToken);
+        return _dbContext.Denials.FirstOrDefaultAsync(
+            x => x.Id == denialId,
+            cancellationToken);
     }
 
     public async Task<Guid?> GetDenialExternalIdAsync(
@@ -118,19 +105,14 @@ public sealed class AppealRepository : IAppealRepository
             .FirstOrDefaultAsync(cancellationToken);
     }
 
-    // Claim lookup
-
     public Task<Claim?> GetClaimByIdAsync(
         long claimId,
         CancellationToken cancellationToken)
     {
-        return _dbContext.Claims
-            .FirstOrDefaultAsync(
-                x => x.Id == claimId,
-                cancellationToken);
+        return _dbContext.Claims.FirstOrDefaultAsync(
+            x => x.Id == claimId,
+            cancellationToken);
     }
-
-    // Documentation
 
     public async Task<IReadOnlyList<AppealDocumentation>>
         GetDocumentationAsync(
@@ -149,11 +131,8 @@ public sealed class AppealRepository : IAppealRepository
         CancellationToken cancellationToken)
     {
         await _dbContext.AppealDocumentation.AddAsync(
-            documentation,
-            cancellationToken);
+            documentation, cancellationToken);
     }
-
-    // Attachments
 
     public async Task<IReadOnlyList<AppealAttachment>>
         GetAttachmentsAsync(
@@ -167,16 +146,14 @@ public sealed class AppealRepository : IAppealRepository
             .ToListAsync(cancellationToken);
     }
 
-    public Task<AppealAttachment?> GetAttachmentByExternalIdAsync(
+    public Task<AppealAttachment?> GetAttachmentByIdAsync(
         long appealId,
-        Guid attachmentExternalId,
+        long attachmentId,
         CancellationToken cancellationToken)
     {
-        return _dbContext.AppealAttachments
-            .FirstOrDefaultAsync(
-                x => x.AppealId == appealId &&
-                     x.ExternalId == attachmentExternalId,
-                cancellationToken);
+        return _dbContext.AppealAttachments.FirstOrDefaultAsync(
+            x => x.AppealId == appealId && x.Id == attachmentId,
+            cancellationToken);
     }
 
     public async Task AddAttachmentAsync(
@@ -184,16 +161,13 @@ public sealed class AppealRepository : IAppealRepository
         CancellationToken cancellationToken)
     {
         await _dbContext.AppealAttachments.AddAsync(
-            attachment,
-            cancellationToken);
+            attachment, cancellationToken);
     }
 
     public void RemoveAttachment(AppealAttachment attachment)
     {
         _dbContext.AppealAttachments.Remove(attachment);
     }
-
-    // External reviews
 
     public async Task<IReadOnlyList<AppealExternalReview>>
         GetExternalReviewsAsync(
@@ -207,14 +181,10 @@ public sealed class AppealRepository : IAppealRepository
             _dbContext.AppealExternalReviews.AsNoTracking();
 
         if (appealId.HasValue)
-        {
             query = query.Where(x => x.AppealId == appealId.Value);
-        }
 
         if (!string.IsNullOrWhiteSpace(status))
-        {
             query = query.Where(x => x.Status == status.Trim());
-        }
 
         return await query
             .OrderByDescending(x => x.RequestedAtUtc)
@@ -228,15 +198,13 @@ public sealed class AppealRepository : IAppealRepository
         CancellationToken cancellationToken)
     {
         await _dbContext.AppealExternalReviews.AddAsync(
-            externalReview,
-            cancellationToken);
+            externalReview, cancellationToken);
     }
 
-    // History
-
-    public async Task<IReadOnlyList<AppealHistory>> GetHistoryAsync(
-        long appealId,
-        CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<AppealHistory>>
+        GetHistoryAsync(
+            long appealId,
+            CancellationToken cancellationToken)
     {
         return await _dbContext.AppealHistory
             .AsNoTracking()
@@ -250,11 +218,8 @@ public sealed class AppealRepository : IAppealRepository
         CancellationToken cancellationToken)
     {
         await _dbContext.AppealHistory.AddAsync(
-            history,
-            cancellationToken);
+            history, cancellationToken);
     }
-
-    // Notifications
 
     public async Task<IReadOnlyList<AppealNotification>>
         GetNotificationsAsync(
@@ -272,14 +237,10 @@ public sealed class AppealRepository : IAppealRepository
         CancellationToken cancellationToken)
     {
         await _dbContext.AppealNotifications.AddAsync(
-            notification,
-            cancellationToken);
+            notification, cancellationToken);
     }
 
-    // Save changes
-
-    public Task SaveChangesAsync(
-        CancellationToken cancellationToken)
+    public Task SaveChangesAsync(CancellationToken cancellationToken)
     {
         return _dbContext.SaveChangesAsync(cancellationToken);
     }

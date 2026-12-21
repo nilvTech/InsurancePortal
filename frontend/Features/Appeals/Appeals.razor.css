@@ -1,4 +1,4 @@
-.appeal-page {
+﻿.appeal-page {
     padding: 28px 32px;
     min-height: 100vh;
     background: #f5f7fa;
@@ -60,7 +60,7 @@
 
 .summary-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(3, 1fr);
     gap: 14px;
     margin-bottom: 15px;
 }

@@ -1,108 +1,230 @@
-@page "/appeals/decision/{AppealId}"
-
-@code {
-    [Parameter]
-    public string? AppealId { get; set; }
-}
+﻿
+@page "/appeals/decision/{AppealId:guid}"
+@using insureflow_portal.Models.Appeals
+@using insureflow_portal.Services.Appeals
+@inject IAppealApiService AppealApi
 
 <PageTitle>Appeal Decision</PageTitle>
 
 <div class="appeal-page">
-
     <div class="page-header">
         <div>
             <div class="eyebrow">PAYER DECISION</div>
             <h1>Appeal Decision</h1>
-            <p>Record and manage the payer's decision for APL-100245.</p>
+            <p>Record the payer's decision for this appeal.</p>
         </div>
-
-        <a href="/appeals/details/100245" class="secondary-button">Back to Appeal</a>
+        <a href="@($"/appeals/{AppealId}")" class="secondary-button">
+            Back to Appeal
+        </a>
     </div>
 
-    <div class="decision-banner">
-        <div>
-            <span>Current Appeal Status</span>
-            <strong>Pending Decision</strong>
+    @if (IsLoading)
+    {
+        <div class="empty-state">Loading appeal...</div>
+    }
+    else if (!string.IsNullOrWhiteSpace(ErrorMessage))
+    {
+        <div class="empty-state">
+            @ErrorMessage
+            <button class="secondary-button" @onclick="LoadAsync">
+                Retry
+            </button>
+        </div>
+    }
+    else if (Appeal is not null)
+    {
+        <div class="decision-banner">
+            <div>
+                <span>Appeal Number</span>
+                <strong>@Appeal.AppealNumber</strong>
+            </div>
+            <div>
+                <span>Current Status</span>
+                <strong>@Appeal.Status</strong>
+            </div>
+            <div>
+                <span>Submitted</span>
+                <strong>
+                    @(Appeal.SubmittedAtUtc?.ToString("dd MMM yyyy") ?? "Not submitted")
+                </strong>
+            </div>
         </div>
 
-        <div>
-            <span>Submitted</span>
-            <strong>Sep 09, 2026</strong>
-        </div>
-
-        <div>
-            <span>Payer</span>
-            <strong>Aetna</strong>
-        </div>
-    </div>
-
-    <div class="content-card">
-
-        <div class="card-header">
-            <h2>Decision Information</h2>
-            <p>Record the payer's final determination.</p>
-        </div>
-
-        <div class="form-grid">
-
-            <div class="form-group">
-                <label>Decision</label>
-                <select>
-                    <option>Pending</option>
-                    <option>Approved</option>
-                    <option>Partially Approved</option>
-                    <option>Denied</option>
-                    <option>Withdrawn</option>
-                </select>
+        <div class="content-card">
+            <div class="card-header">
+                <h2>Decision Information</h2>
+                <p>Record the payer's final determination.</p>
             </div>
 
-            <div class="form-group">
-                <label>Decision Date</label>
-                <input type="date" />
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>Decision</label>
+                    <select @bind="Decision" disabled="@IsSaving">
+                        <option value="">Select decision</option>
+                        <option value="Approved">Approved</option>
+                        <option value="Partially Approved">Partially Approved</option>
+                        <option value="Denied">Denied</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>Appeal Deadline</label>
+                    <input value="@(Appeal.AppealDeadlineUtc?.ToString("dd MMM yyyy") ?? "Not specified")"
+                           readonly />
+                </div>
+
+                <div class="form-group">
+                    <label>Decision Date</label>
+                    <input value="@(Appeal.DecisionAtUtc?.ToString("dd MMM yyyy HH:mm") ?? "Not recorded")"
+                           readonly />
+                </div>
+            </div>
+        </div>
+
+        <div class="content-card">
+            <div class="card-header">
+                <h2>Decision Notes</h2>
+                <p>Capture payer comments and rationale.</p>
             </div>
 
-            <div class="form-group">
-                <label>Approved Amount</label>
-                <input value="$0.00" />
-            </div>
-
-            <div class="form-group">
-                <label>Payer Reference</label>
-                <input placeholder="Enter payer decision reference" />
-            </div>
-
+            <textarea rows="7"
+                      @bind="DecisionNotes"
+                      disabled="@IsSaving"
+                      placeholder="Enter payer decision notes..."></textarea>
         </div>
 
-    </div>
+        @if (!string.IsNullOrWhiteSpace(Message))
+        {
+            <p>@Message</p>
+        }
 
-    <div class="content-card">
+        <div class="form-actions">
+            <a href="@($"/appeals/{AppealId}")" class="secondary-button">
+                Cancel
+            </a>
 
-        <div class="card-header">
-            <h2>Decision Notes</h2>
-            <p>Capture payer comments and rationale.</p>
+            <button class="primary-button"
+                    disabled="@IsSaving || !CanSaveDecision"
+                    @onclick="SaveDecisionAsync">
+                @(IsSaving ? "Saving..." : "Save Decision")
+            </button>
         </div>
-
-        <textarea rows="7" placeholder="Enter payer decision notes..."></textarea>
-
-    </div>
-
-    <div class="next-action">
-
-        <div>
-            <strong>Next Action</strong>
-            <p>If the appeal is denied, a second-level appeal or external review may be initiated.</p>
-        </div>
-
-        <div class="action-buttons">
-            <a href="/appeals/create" class="secondary-button">Create Second-Level Appeal</a>
-            <a href="/appeals/external-review/100245" class="primary-button">External Review</a>
-        </div>
-
-    </div>
-
-    <div class="form-actions">
-        <button class="secondary-button">Cancel</button>
-        <button class="primary-button">Save Decision</button>
-    </div>
-
+    }
 </div>
+
+@code {
+    [Parameter]
+    public Guid AppealId { get; set; }
+
+    private AppealDto? Appeal;
+
+    private string Decision = "";
+    private string? DecisionNotes;
+
+    private bool IsLoading;
+    private bool IsSaving;
+
+    private string? ErrorMessage;
+    private string? Message;
+
+    private bool CanSaveDecision =>
+        Appeal is not null &&
+        !string.IsNullOrWhiteSpace(Decision) &&
+        Appeal.SubmittedAtUtc is not null &&
+        Appeal.WithdrawnAtUtc is null;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        IsLoading = true;
+        ErrorMessage = null;
+        Message = null;
+
+        try
+        {
+            Appeal = await AppealApi.GetAppealAsync(AppealId);
+
+            if (Appeal is null)
+            {
+                ErrorMessage = "Appeal was not found.";
+                return;
+            }
+
+            Decision = Appeal.Decision ?? "";
+            DecisionNotes = Appeal.DecisionNotes;
+        }
+        catch (Exception ex)
+        {
+            Appeal = null;
+            ErrorMessage = $"Unable to load appeal: {ex.Message}";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private async Task SaveDecisionAsync()
+    {
+        if (IsSaving || !CanSaveDecision)
+            return;
+
+        Message = null;
+
+        if (string.IsNullOrWhiteSpace(Decision))
+        {
+            Message = "Select a decision.";
+            return;
+        }
+
+        IsSaving = true;
+
+        try
+        {
+            var updatedAppeal = await AppealApi.RecordDecisionAsync(
+                AppealId,
+                new RecordAppealDecisionRequestDto(
+                    Decision,
+                    string.IsNullOrWhiteSpace(DecisionNotes)
+                        ? null
+                        : DecisionNotes.Trim()));
+
+            if (updatedAppeal is null)
+            {
+                Message = "The API did not return the updated appeal.";
+                await RefreshAppealAsync();
+                return;
+            }
+
+            Appeal = updatedAppeal;
+            Decision = updatedAppeal.Decision ?? Decision;
+            DecisionNotes = updatedAppeal.DecisionNotes;
+
+            Message = "Decision recorded successfully.";
+        }
+        catch (Exception ex)
+        {
+            Message = $"Unable to record decision: {ex.Message}";
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
+
+    private async Task RefreshAppealAsync()
+    {
+        try
+        {
+            Appeal = await AppealApi.GetAppealAsync(AppealId);
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Unable to refresh appeal: {ex.Message}";
+        }
+    }
+}

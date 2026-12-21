@@ -11,6 +11,8 @@ using insureflow_portal.Services.Providers;
 using insureflow_portal.Services.Claims;
 using insureflow_portal.Services.Denials;
 using insureflow_portal.Services.Appeals;
+using insureflow_portal.Services.Payments;
+
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -65,7 +67,7 @@ builder.Services.AddScoped<IProviderApiService, ProviderApiService>();
 builder.Services.AddScoped<IClaimApiService, ClaimApiService>();
 builder.Services.AddScoped<IDenialApiService, DenialApiService>();
 builder.Services.AddScoped<IAppealApiService, AppealApiService>();
-
+builder.Services.AddScoped<IPaymentApiService, PaymentApiService>();
 
 
 // Blazor services

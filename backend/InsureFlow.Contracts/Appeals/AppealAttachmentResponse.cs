@@ -2,7 +2,7 @@
 namespace InsureFlow.Contracts.Appeals;
 
 public sealed record AppealAttachmentResponse(
-    Guid ExternalId,
+    long Id,
     Guid AppealExternalId,
     string FileName,
     string ContentType,

@@ -5,8 +5,6 @@ namespace InsureFlow.Application.Appeals;
 
 public interface IAppealService
 {
-    // Main appeals
-
     Task<IReadOnlyList<AppealResponse>> GetPagedAsync(
         string? search,
         string? status,
@@ -41,19 +39,14 @@ public interface IAppealService
         RecordAppealDecisionRequest request,
         CancellationToken cancellationToken = default);
 
-    // Documentation
-
-    Task<IReadOnlyList<AppealDocumentationResponse>>
-        GetDocumentationAsync(
-            Guid appealExternalId,
-            CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<AppealDocumentationResponse>> GetDocumentationAsync(
+        Guid appealExternalId,
+        CancellationToken cancellationToken = default);
 
     Task<AppealDocumentationResponse?> AddDocumentationAsync(
         Guid appealExternalId,
         AppealDocumentationRequest request,
         CancellationToken cancellationToken = default);
-
-    // Attachments
 
     Task<IReadOnlyList<AppealAttachmentResponse>> GetAttachmentsAsync(
         Guid appealExternalId,
@@ -66,40 +59,30 @@ public interface IAppealService
 
     Task<bool> DeleteAttachmentAsync(
         Guid appealExternalId,
-        Guid attachmentExternalId,
+        long attachmentId,
         CancellationToken cancellationToken = default);
-
-    // External reviews
 
     Task<AppealExternalReviewResponse?> CreateExternalReviewAsync(
         Guid appealExternalId,
         AppealExternalReviewRequest request,
         CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<AppealExternalReviewResponse>>
-        GetExternalReviewsAsync(
-            string? status,
-            int page,
-            int pageSize,
-            CancellationToken cancellationToken = default);
-
-    // History
+    Task<IReadOnlyList<AppealExternalReviewResponse>> GetExternalReviewsAsync(
+        string? status,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<AppealHistoryResponse>> GetHistoryAsync(
         Guid appealExternalId,
         CancellationToken cancellationToken = default);
 
-    // Notifications
-
-    Task<IReadOnlyList<AppealNotificationResponse>>
-        GetNotificationsAsync(
-            Guid appealExternalId,
-            CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<AppealNotificationResponse>> GetNotificationsAsync(
+        Guid appealExternalId,
+        CancellationToken cancellationToken = default);
 
     Task<int> MarkNotificationsReadAsync(
         Guid appealExternalId,
         MarkAppealNotificationsReadRequest request,
         CancellationToken cancellationToken = default);
-
-        
 }

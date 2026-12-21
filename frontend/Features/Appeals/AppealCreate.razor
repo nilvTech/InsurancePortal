@@ -1,4 +1,14 @@
+
 @page "/appeals/create"
+
+@using insureflow_portal.Models.Appeals
+@using insureflow_portal.Models.Denials
+@using insureflow_portal.Services.Appeals
+@using insureflow_portal.Services.Denials
+
+@inject IAppealApiService AppealApi
+@inject IDenialApiService DenialApi
+@inject NavigationManager Navigation
 
 <PageTitle>Create Appeal</PageTitle>
 
@@ -16,160 +26,414 @@
         </div>
     </div>
 
-    <div class="form-card">
-
-        <div class="section-header">
-            <div>
-                <h2>Appeal Information</h2>
-                <p>Identify the denial and payer associated with the appeal.</p>
-            </div>
+    @if (IsLoading)
+    {
+        <div class="form-card">
+            <p>Loading available denials...</p>
         </div>
+    }
+    else if (!string.IsNullOrWhiteSpace(ErrorMessage))
+    {
+        <div class="form-card">
+            <p role="alert">@ErrorMessage</p>
 
-        <div class="form-grid">
-
-            <div class="form-group">
-                <label>Denial Number</label>
-                <input value="DN-100245" />
-            </div>
-
-            <div class="form-group">
-                <label>Claim Number</label>
-                <input value="CLM-100245" />
-            </div>
-
-            <div class="form-group">
-                <label>Patient</label>
-                <input value="John Smith" />
-            </div>
-
-            <div class="form-group">
-                <label>Payer</label>
-                <select>
-                    <option>Aetna</option>
-                    <option>UnitedHealthcare</option>
-                    <option>Cigna</option>
-                    <option>BCBS</option>
-                </select>
-            </div>
-
-            <div class="form-group">
-                <label>Insurance Member ID</label>
-                <input value="AET4589217" />
-            </div>
-
-            <div class="form-group">
-                <label>Provider</label>
-                <input value="Dr. Michael Brown" />
-            </div>
-
+            <button type="button"
+                    class="secondary-button"
+                    @onclick="LoadDenialsAsync"
+                    disabled="@IsLoading">
+                Retry
+            </button>
         </div>
-
-    </div>
-
-    <div class="form-card">
-
-        <div class="section-header">
-            <div>
-                <h2>Appeal Classification</h2>
-                <p>Select the appeal level and reason.</p>
+    }
+    else
+    {
+        @if (!string.IsNullOrWhiteSpace(SuccessMessage))
+        {
+            <div class="form-card">
+                <p role="status">@SuccessMessage</p>
             </div>
-        </div>
+        }
 
-        <div class="form-grid">
+        <form @onsubmit="CreateAppealAsync"
+              @onsubmit:preventDefault="true">
 
-            <div class="form-group">
-                <label>Appeal Level</label>
-                <select>
-                    <option>First Level</option>
-                    <option>Second Level</option>
-                    <option>External Review</option>
-                </select>
+            <div class="form-card">
+
+                <div class="section-header">
+                    <div>
+                        <h2>Appeal Information</h2>
+                        <p>Select the actual denial associated with this appeal.</p>
+                    </div>
+                </div>
+
+                <div class="form-grid">
+
+                    <div class="form-group">
+                        <label for="denialSelect">Denial Number *</label>
+
+                        <select id="denialSelect"
+                                value="@SelectedDenialId"
+                                @onchange="OnDenialChanged"
+                                required>
+                            <option value="@Guid.Empty">Select a denial</option>
+
+                            @foreach (var denial in Denials)
+                            {
+                                <option value="@denial.ExternalId">
+                                    @denial.DenialNumber - @denial.Status
+                                </option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Denial Category</label>
+                        <input value="@(SelectedDenial?.DenialCategory ?? string.Empty)"
+                               readonly />
+                    </div>
+
+                    <div class="form-group">
+                        <label>Denial Reason</label>
+                        <input value="@(SelectedDenial?.DenialReason ?? string.Empty)"
+                               readonly />
+                    </div>
+
+                    <div class="form-group">
+                        <label>Denied Amount</label>
+                        <input value="@(SelectedDenial is null
+                            ? string.Empty
+                            : SelectedDenial.DeniedAmount.ToString("C"))"
+                               readonly />
+                    </div>
+
+                    <div class="form-group">
+                        <label>Denial Date</label>
+                        <input value="@(SelectedDenial?.DenialDate.ToString("yyyy-MM-dd") ?? string.Empty)"
+                               readonly />
+                    </div>
+
+                    <div class="form-group">
+                        <label>Denial Status</label>
+                        <input value="@(SelectedDenial?.Status ?? string.Empty)"
+                               readonly />
+                    </div>
+
+                </div>
+
+                @if (Denials.Count == 0)
+                {
+                    <p>No denials are currently available for appeal creation.</p>
+                }
+
             </div>
 
-            <div class="form-group">
-                <label>Reason</label>
-                <select>
-                    <option>Medical Necessity</option>
-                    <option>Authorization</option>
-                    <option>Timely Filing</option>
-                    <option>Coverage</option>
-                    <option>Incorrect Denial</option>
-                    <option>Eligibility</option>
-                </select>
+            <div class="form-card">
+
+                <div class="section-header">
+                    <div>
+                        <h2>Appeal Classification</h2>
+                        <p>Enter the appeal level, reason and deadline.</p>
+                    </div>
+                </div>
+
+                <div class="form-grid">
+
+                    <div class="form-group">
+                        <label for="appealNumber">Appeal Number *</label>
+
+                        <input id="appealNumber"
+                               @bind="AppealNumber"
+                               maxlength="100"
+                               required />
+                    </div>
+
+                    <div class="form-group">
+                        <label for="appealLevel">Appeal Level *</label>
+
+                        <select id="appealLevel"
+                                @bind="AppealLevel">
+                            <option value="First Level">First Level</option>
+                            <option value="Second Level">Second Level</option>
+                            <option value="External Review">External Review</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="appealReason">Reason *</label>
+
+                        <select id="appealReason"
+                                @bind="AppealReason">
+                            <option value="Medical Necessity">Medical Necessity</option>
+                            <option value="Authorization">Authorization</option>
+                            <option value="Timely Filing">Timely Filing</option>
+                            <option value="Coverage">Coverage</option>
+                            <option value="Incorrect Denial">Incorrect Denial</option>
+                            <option value="Eligibility">Eligibility</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="appealDeadline">Appeal Deadline</label>
+
+                        <input id="appealDeadline"
+                               type="date"
+                               @bind="AppealDeadline" />
+                    </div>
+
+                </div>
+
             </div>
 
-            <div class="form-group">
-                <label>Submission Date</label>
-                <input type="date" value="2026-09-08" />
+            <div class="form-card">
+
+                <div class="section-header">
+                    <div>
+                        <h2>Claim Services</h2>
+                        <p>
+                            Denial-linked claim service details are not currently
+                            exposed by the denial API response.
+                        </p>
+                    </div>
+                </div>
+
+                @if (SelectedDenial is not null)
+                {
+                    <p>
+                        Selected denial:
+                        <strong>@SelectedDenial.DenialNumber</strong>
+                    </p>
+
+                    <p>
+                        Denied amount:
+                        <strong>@SelectedDenial.DeniedAmount.ToString("C")</strong>
+                    </p>
+                }
+                else
+                {
+                    <p>Select a denial to view its available summary.</p>
+                }
+
             </div>
 
-            <div class="form-group">
-                <label>Appeal Deadline</label>
-                <input type="date" value="2026-09-20" />
+            <div class="form-card">
+
+                <div class="section-header">
+                    <div>
+                        <h2>Appeal Notes</h2>
+                        <p>Provide the initial rationale for the appeal.</p>
+                    </div>
+                </div>
+
+                <textarea rows="6"
+                          @bind="AppealNotes"
+                          maxlength="4000"
+                          placeholder="Enter the initial appeal rationale...">
+                </textarea>
+
             </div>
 
-        </div>
+            @if (!string.IsNullOrWhiteSpace(ValidationMessage))
+            {
+                <div class="form-card">
+                    <p role="alert">@ValidationMessage</p>
+                </div>
+            }
 
-    </div>
+            <div class="form-actions">
 
-    <div class="form-card">
+                <a href="/appeals" class="secondary-button">
+                    Cancel
+                </a>
 
-        <div class="section-header">
-            <div>
-                <h2>Claim Services</h2>
-                <p>Services and diagnoses associated with the appeal.</p>
+                <button type="submit"
+                        class="primary-button"
+                        disabled="@(IsSaving || Denials.Count == 0)">
+                    @(IsSaving ? "Creating..." : "Create Appeal")
+                </button>
+
             </div>
-        </div>
 
-        <div class="service-table">
-
-            <table>
-                <thead>
-                    <tr>
-                        <th>CPT / HCPCS</th>
-                        <th>ICD-10</th>
-                        <th>Units</th>
-                        <th>Denied Amount</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-                    <tr>
-                        <td>99214</td>
-                        <td>E11.9</td>
-                        <td>1</td>
-                        <td>$450.00</td>
-                    </tr>
-                    <tr>
-                        <td>83036</td>
-                        <td>E11.9</td>
-                        <td>1</td>
-                        <td>$125.00</td>
-                    </tr>
-                </tbody>
-            </table>
-
-        </div>
-
-    </div>
-
-    <div class="form-card">
-
-        <div class="section-header">
-            <div>
-                <h2>Appeal Notes</h2>
-                <p>Provide the initial rationale for the appeal.</p>
-            </div>
-        </div>
-
-        <textarea rows="6">The services were medically necessary based on the patient's documented clinical condition. Supporting clinical documentation will be submitted with the appeal.</textarea>
-
-    </div>
-
-    <div class="form-actions">
-        <a href="/appeals" class="secondary-button">Cancel</a>
-        <button class="secondary-button">Save Draft</button>
-        <button class="primary-button">Create Appeal</button>
-    </div>
+        </form>
+    }
 
 </div>
+
+@code {
+
+    private List<DenialDto> Denials { get; set; } = [];
+
+    private Guid SelectedDenialId { get; set; } = Guid.Empty;
+
+    private DenialDto? SelectedDenial =>
+        Denials.FirstOrDefault(x => x.ExternalId == SelectedDenialId);
+
+    private string AppealNumber { get; set; } = string.Empty;
+    private string AppealLevel { get; set; } = "First Level";
+    private string AppealReason { get; set; } = "Medical Necessity";
+    private string AppealNotes { get; set; } = string.Empty;
+
+    private DateTime? AppealDeadline { get; set; }
+
+    private bool IsLoading { get; set; } = true;
+    private bool IsSaving { get; set; }
+
+    private string? ErrorMessage { get; set; }
+    private string? ValidationMessage { get; set; }
+    private string? SuccessMessage { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        AppealNumber = $"APL-{DateTime.UtcNow:yyyyMMddHHmmss}";
+
+        await LoadDenialsAsync();
+    }
+
+    private async Task LoadDenialsAsync()
+    {
+        if (IsLoading && Denials.Count > 0)
+            return;
+
+        IsLoading = true;
+        ErrorMessage = null;
+        ValidationMessage = null;
+
+        try
+        {
+            var previousSelection = SelectedDenialId;
+
+            var result = await DenialApi.GetDenialsAsync(
+                status: "OPEN",
+                page: 1,
+                pageSize: 100);
+
+            Denials = result?.ToList() ?? [];
+
+            // Fallback when the API uses another open-denial status.
+            if (Denials.Count == 0)
+            {
+                result = await DenialApi.GetDenialsAsync(
+                    page: 1,
+                    pageSize: 100);
+
+                Denials = result?.ToList() ?? [];
+            }
+
+            if (Denials.Any(x => x.ExternalId == previousSelection))
+            {
+                SelectedDenialId = previousSelection;
+            }
+            else if (Denials.Count > 0)
+            {
+                SelectedDenialId = Denials[0].ExternalId;
+            }
+            else
+            {
+                SelectedDenialId = Guid.Empty;
+            }
+
+            AppealDeadline = SelectedDenial?.AppealDeadline?.Date;
+        }
+        catch (Exception ex)
+        {
+            Denials = [];
+            SelectedDenialId = Guid.Empty;
+
+            ErrorMessage = $"Unable to load denials: {ex.Message}";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private void OnDenialChanged(ChangeEventArgs args)
+    {
+        if (Guid.TryParse(args.Value?.ToString(), out var denialId))
+        {
+            SelectedDenialId = denialId;
+        }
+        else
+        {
+            SelectedDenialId = Guid.Empty;
+        }
+
+        AppealDeadline = SelectedDenial?.AppealDeadline?.Date;
+
+        ValidationMessage = null;
+        SuccessMessage = null;
+    }
+
+    private async Task CreateAppealAsync()
+    {
+        if (IsSaving)
+            return;
+
+        ValidationMessage = null;
+        SuccessMessage = null;
+
+        if (SelectedDenial is null)
+        {
+            ValidationMessage = "Please select a valid denial.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(AppealNumber))
+        {
+            ValidationMessage = "Appeal number is required.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(AppealLevel) ||
+            string.IsNullOrWhiteSpace(AppealReason))
+        {
+            ValidationMessage = "Appeal level and reason are required.";
+            return;
+        }
+
+        if (AppealDeadline.HasValue &&
+            AppealDeadline.Value.Date < SelectedDenial.DenialDate.Date)
+        {
+            ValidationMessage =
+                "Appeal deadline cannot be earlier than the denial date.";
+
+            return;
+        }
+
+        IsSaving = true;
+
+        try
+        {
+            var request = new CreateAppealRequestDto(
+                SelectedDenial.ExternalId,
+                AppealNumber.Trim(),
+                AppealLevel,
+                AppealReason,
+                string.IsNullOrWhiteSpace(AppealNotes)
+                    ? null
+                    : AppealNotes.Trim(),
+                AppealDeadline);
+
+            var created = await AppealApi.CreateAppealAsync(request);
+
+            if (created is null)
+            {
+                ValidationMessage =
+                    "The API did not return the created appeal.";
+
+                return;
+            }
+
+            SuccessMessage = "Appeal created successfully.";
+
+            Navigation.NavigateTo($"/appeals/{created.ExternalId}");
+        }
+        catch (Exception ex)
+        {
+            ValidationMessage = $"Unable to create appeal: {ex.Message}";
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
+}

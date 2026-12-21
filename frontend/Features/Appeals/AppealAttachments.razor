@@ -1,113 +1,288 @@
-@page "/appeals/attachments/{AppealId}"
-
-@code {
-    [Parameter]
-    public string? AppealId { get; set; }
-}
+﻿
+@page "/appeals/attachments/{AppealId:guid}"
+@using insureflow_portal.Models.Appeals
+@using insureflow_portal.Services.Appeals
+@inject IAppealApiService AppealApi
 
 <PageTitle>Appeal Attachments</PageTitle>
 
 <div class="appeal-page">
-
     <div class="page-header">
         <div>
             <div class="eyebrow">APPEAL WORKSPACE</div>
             <h1>Attachments</h1>
-            <p>Manage documents attached to appeal APL-100245.</p>
+            <p>Manage attachment references for this appeal.</p>
         </div>
-
         <div class="header-actions">
-            <a href="/appeals/details/100245" class="secondary-button">Back</a>
-            <button class="primary-button">+ Upload Document</button>
+            <a href="@($"/appeals/{AppealId}")" class="secondary-button">
+                Back to Appeal
+            </a>
         </div>
     </div>
 
     <div class="upload-card">
-
         <div class="upload-icon">↑</div>
-
         <div>
-            <h2>Upload Supporting Documentation</h2>
-            <p>PDF, DOCX, JPG and PNG files up to 25 MB.</p>
+            <h2>Register Attachment Reference</h2>
+            <p>
+                This API currently registers file metadata and a storage
+                reference. It does not upload binary file contents.
+            </p>
         </div>
-
-        <button class="primary-button">Choose File</button>
-
     </div>
 
     <div class="content-card">
-
         <div class="card-header">
             <div>
-                <h2>Appeal Documents</h2>
-                <p>Supporting documents submitted for this appeal.</p>
+                <h2>Register Attachment</h2>
+                <p>Enter the metadata for a file already stored in your document storage.</p>
             </div>
         </div>
 
-        <div class="table-wrapper">
+        <div class="form-grid">
+            <div class="form-group">
+                <label>File Name</label>
+                <input @bind="FileName"
+                       disabled="@IsSaving"
+                       placeholder="Clinical_Notes.pdf" />
+            </div>
 
-            <table>
+            <div class="form-group">
+                <label>Content Type</label>
+                <input @bind="ContentType"
+                       disabled="@IsSaving"
+                       placeholder="application/pdf" />
+            </div>
 
-                <thead>
-                    <tr>
-                        <th>Document</th>
-                        <th>Type</th>
-                        <th>Uploaded By</th>
-                        <th>Date</th>
-                        <th>Size</th>
-                        <th>Status</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
+            <div class="form-group">
+                <label>File Size (bytes)</label>
+                <input type="number"
+                       min="1"
+                       @bind="FileSizeBytes"
+                       disabled="@IsSaving" />
+            </div>
 
-                <tbody>
-
-                    <tr>
-                        <td><strong>Clinical_Notes.pdf</strong></td>
-                        <td>Clinical Notes</td>
-                        <td>Sarah Wilson</td>
-                        <td>Sep 08, 2026</td>
-                        <td>1.8 MB</td>
-                        <td><span class="status verified">Verified</span></td>
-                        <td><a href="#">View</a> <a href="#">Download</a></td>
-                    </tr>
-
-                    <tr>
-                        <td><strong>Medical_Record.pdf</strong></td>
-                        <td>Medical Record</td>
-                        <td>Sarah Wilson</td>
-                        <td>Sep 08, 2026</td>
-                        <td>2.4 MB</td>
-                        <td><span class="status verified">Verified</span></td>
-                        <td><a href="#">View</a> <a href="#">Download</a></td>
-                    </tr>
-
-                    <tr>
-                        <td><strong>EOB.pdf</strong></td>
-                        <td>EOB</td>
-                        <td>Sarah Wilson</td>
-                        <td>Sep 08, 2026</td>
-                        <td>480 KB</td>
-                        <td><span class="status verified">Verified</span></td>
-                        <td><a href="#">View</a> <a href="#">Download</a></td>
-                    </tr>
-
-                    <tr>
-                        <td><strong>Appeal_Letter.pdf</strong></td>
-                        <td>Appeal Letter</td>
-                        <td>Michael Brown</td>
-                        <td>Sep 08, 2026</td>
-                        <td>720 KB</td>
-                        <td><span class="status ready">Ready</span></td>
-                        <td><a href="#">View</a> <a href="#">Download</a></td>
-                    </tr>
-
-                </tbody>
-
-            </table>
-
+            <div class="form-group">
+                <label>Storage Reference</label>
+                <input @bind="StorageReference"
+                       disabled="@IsSaving"
+                       placeholder="Storage key or document URI" />
+            </div>
         </div>
 
+        <div class="form-actions">
+            <button class="primary-button"
+                    disabled="@IsSaving || !CanRegister"
+                    @onclick="AddAttachmentAsync">
+                @(IsSaving ? "Saving..." : "Register Attachment")
+            </button>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(Message))
+        {
+            <p>@Message</p>
+        }
     </div>
 
+    <div class="content-card">
+        <div class="card-header">
+            <div>
+                <h2>Appeal Attachments</h2>
+                <p>@Attachments.Count registered attachment(s).</p>
+            </div>
+        </div>
+
+        @if (IsLoading)
+        {
+            <div class="empty-state">Loading attachments...</div>
+        }
+        else if (!string.IsNullOrWhiteSpace(ErrorMessage))
+        {
+            <div class="empty-state">
+                @ErrorMessage
+                <button class="secondary-button" @onclick="LoadAsync">
+                    Retry
+                </button>
+            </div>
+        }
+        else if (Attachments.Count == 0)
+        {
+            <div class="empty-state">
+                No attachments have been registered for this appeal.
+            </div>
+        }
+        else
+        {
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>File</th>
+                            <th>Content Type</th>
+                            <th>Uploaded</th>
+                            <th>Size</th>
+                            <th>Storage Reference</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Attachments)
+                        {
+                            <tr>
+                                <td><strong>@item.FileName</strong></td>
+                                <td>@item.ContentType</td>
+                                <td>@item.UploadedAtUtc.ToString("dd MMM yyyy HH:mm")</td>
+                                <td>@FormatSize(item.FileSizeBytes)</td>
+                                <td>@item.StorageReference</td>
+                                <td>
+                                    <button class="secondary-button"
+                                            disabled="@IsSaving"
+                                            @onclick="() => DeleteAsync(item.Id)">
+                                        Delete
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
 </div>
+
+@code {
+    [Parameter]
+    public Guid AppealId { get; set; }
+
+    private List<AppealAttachmentDto> Attachments = [];
+
+    private string FileName = "";
+    private string ContentType = "application/pdf";
+    private long FileSizeBytes;
+    private string StorageReference = "";
+
+    private bool IsLoading;
+    private bool IsSaving;
+
+    private string? ErrorMessage;
+    private string? Message;
+
+    private bool CanRegister =>
+        !string.IsNullOrWhiteSpace(FileName) &&
+        !string.IsNullOrWhiteSpace(ContentType) &&
+        !string.IsNullOrWhiteSpace(StorageReference) &&
+        FileSizeBytes > 0;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        IsLoading = true;
+        ErrorMessage = null;
+
+        try
+        {
+            var result = await AppealApi.GetAttachmentsAsync(AppealId);
+            Attachments = result?.ToList() ?? [];
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Unable to load attachments: {ex.Message}";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private async Task AddAttachmentAsync()
+    {
+        if (IsSaving || !CanRegister)
+            return;
+
+        Message = null;
+
+        if (string.IsNullOrWhiteSpace(FileName) ||
+            string.IsNullOrWhiteSpace(ContentType) ||
+            string.IsNullOrWhiteSpace(StorageReference) ||
+            FileSizeBytes <= 0)
+        {
+            Message = "Enter a file name, content type, positive file size and storage reference.";
+            return;
+        }
+
+        IsSaving = true;
+
+        try
+        {
+            var request = new AppealAttachmentRequestDto(
+                FileName.Trim(),
+                ContentType.Trim(),
+                FileSizeBytes,
+                StorageReference.Trim());
+
+            var result = await AppealApi.AddAttachmentAsync(
+                AppealId,
+                request);
+
+            if (result is null)
+            {
+                Message = "The API did not return the created attachment.";
+                return;
+            }
+
+            FileName = "";
+            ContentType = "application/pdf";
+            StorageReference = "";
+            FileSizeBytes = 0;
+
+            Message = "Attachment metadata registered successfully.";
+
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Message = $"Unable to register attachment: {ex.Message}";
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
+
+    private async Task DeleteAsync(long id)
+    {
+        if (IsSaving)
+            return;
+
+        IsSaving = true;
+        Message = null;
+
+        try
+        {
+            await AppealApi.DeleteAttachmentAsync(AppealId, id);
+
+            Message = "Attachment deleted successfully.";
+
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Message = $"Unable to delete attachment: {ex.Message}";
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
+
+    private static string FormatSize(long bytes) =>
+        bytes >= 1024 * 1024
+            ? $"{bytes / 1024d / 1024d:0.##} MB"
+            : bytes >= 1024
+                ? $"{bytes / 1024d:0.##} KB"
+                : $"{bytes} bytes";
+}

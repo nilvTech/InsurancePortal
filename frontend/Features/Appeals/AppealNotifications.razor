@@ -1,128 +1,289 @@
+﻿
 @page "/appeals/notifications"
-@page "/appeals/notifications/{AppealId}"
+@page "/appeals/notifications/{AppealId:guid}"
 
-@code {
-    [Parameter]
-    public string? AppealId { get; set; }
-}
+@using insureflow_portal.Models.Appeals
+@using insureflow_portal.Services.Appeals
+
+@inject IAppealApiService AppealApi
 
 <PageTitle>Appeal Notifications</PageTitle>
 
 <div class="appeal-page">
-
     <div class="page-header">
         <div>
             <div class="eyebrow">APPEAL WORKFLOW</div>
             <h1>Notifications</h1>
-            <p>Monitor appeal deadlines, payer responses and required actions.</p>
+            <p>Review notifications recorded for individual appeals.</p>
         </div>
-
         <a href="/appeals" class="secondary-button">Back to Appeals</a>
     </div>
 
-    <div class="summary-grid">
-
-        <div class="summary-card">
-            <span>Open Notifications</span>
-            <strong>24</strong>
-            <small>Require attention</small>
-        </div>
-
-        <div class="summary-card warning-card">
-            <span>Deadline Alerts</span>
-            <strong>18</strong>
-            <small>Due within 7 days</small>
-        </div>
-
-        <div class="summary-card">
-            <span>Missing Documents</span>
-            <strong>7</strong>
-            <small>Documentation required</small>
-        </div>
-
-        <div class="summary-card">
-            <span>Payer Responses</span>
-            <strong>5</strong>
-            <small>New responses</small>
-        </div>
-
-    </div>
-
-    <div class="content-card">
-
-        <div class="card-header">
-            <div>
-                <h2>Appeal Notifications</h2>
-                <p>Notifications requiring action by the RCM team.</p>
+    @if (!AppealId.HasValue)
+    {
+        <div class="content-card">
+            <div class="card-header">
+                <h2>Select an Appeal</h2>
+                <p>Notifications are retrieved for a specific appeal.</p>
             </div>
 
-            <button class="secondary-button">Mark All Read</button>
+            @if (IsLoading)
+            {
+                <div class="empty-state">Loading appeals...</div>
+            }
+            else if (!string.IsNullOrWhiteSpace(ErrorMessage))
+            {
+                <div class="empty-state">
+                    @ErrorMessage
+                    <button class="secondary-button"
+                            @onclick="LoadAppealsAsync">
+                        Retry
+                    </button>
+                </div>
+            }
+            else if (Appeals.Count == 0)
+            {
+                <div class="empty-state">No appeals found.</div>
+            }
+            else
+            {
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Appeal</th>
+                                <th>Level</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in Appeals)
+                            {
+                                <tr @key="item.ExternalId">
+                                    <td>@item.AppealNumber</td>
+                                    <td>@item.AppealLevel</td>
+                                    <td>@item.Status</td>
+                                    <td>
+                                        <a href="@($"/appeals/notifications/{item.ExternalId}")">
+                                            View Notifications
+                                        </a>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="summary-grid">
+            <div class="summary-card">
+                <span>Total Notifications</span>
+                <strong>@Notifications.Count</strong>
+                <small>Returned by API</small>
+            </div>
+
+            <div class="summary-card warning-card">
+                <span>Unread</span>
+                <strong>@UnreadCount</strong>
+                <small>Require attention</small>
+            </div>
+
+            <div class="summary-card">
+                <span>Read</span>
+                <strong>@ReadCount</strong>
+                <small>Already read</small>
+            </div>
         </div>
 
-        <div class="notification-list">
-
-            <div class="notification urgent">
-                <div class="notification-icon">!</div>
-
-                <div class="notification-content">
-                    <strong>Appeal deadline approaching</strong>
-                    <p>APL-100245 must be submitted to Aetna by Sep 20, 2026.</p>
-                    <small>Today · 09:15 AM</small>
+        <div class="content-card">
+            <div class="card-header">
+                <div>
+                    <h2>Appeal Notifications</h2>
+                    <p>@(Appeal?.AppealNumber ?? AppealId.ToString())</p>
                 </div>
 
-                <a href="/appeals/submission/100245">Open</a>
+                <button class="secondary-button"
+                        disabled="@(IsSaving || IsLoading || UnreadCount == 0)"
+                        @onclick="MarkAllReadAsync">
+                    @(IsSaving ? "Updating..." : "Mark All Read")
+                </button>
             </div>
 
-            <div class="notification warning">
-                <div class="notification-icon">D</div>
-
-                <div class="notification-content">
-                    <strong>Required documentation missing</strong>
-                    <p>Authorization document is missing for APL-100245.</p>
-                    <small>Today · 08:42 AM</small>
+            @if (IsLoading)
+            {
+                <div class="empty-state">Loading notifications...</div>
+            }
+            else if (!string.IsNullOrWhiteSpace(ErrorMessage))
+            {
+                <div class="empty-state">
+                    @ErrorMessage
+                    <button class="secondary-button"
+                            @onclick="LoadNotificationsAsync">
+                        Retry
+                    </button>
                 </div>
-
-                <a href="/appeals/documentation/100245">Review</a>
-            </div>
-
-            <div class="notification">
-                <div class="notification-icon">P</div>
-
-                <div class="notification-content">
-                    <strong>Payer response received</strong>
-                    <p>Aetna acknowledged appeal APL-100244.</p>
-                    <small>Yesterday · 04:20 PM</small>
+            }
+            else if (Notifications.Count == 0)
+            {
+                <div class="empty-state">
+                    No notifications found for this appeal.
                 </div>
+            }
+            else
+            {
+                <div class="notification-list">
+                    @foreach (var item in Notifications.OrderByDescending(x => x.CreatedAtUtc))
+                    {
+                        <div class="notification @(item.IsRead ? "" : "warning")"
+                             @key="item">
+                            <div class="notification-icon">
+                                @(item.IsRead ? "✓" : "!")
+                            </div>
 
-                <a href="/appeals/details/100244">View</a>
-            </div>
+                            <div class="notification-content">
+                                <strong>@item.Title</strong>
+                                <p>@item.Message</p>
+                                <small>
+                                    @item.NotificationType
+                                    · @item.CreatedAtUtc.ToString("dd MMM yyyy HH:mm")
+                                    · @(item.IsRead ? "Read" : "Unread")
+                                </small>
+                            </div>
 
-            <div class="notification">
-                <div class="notification-icon">E</div>
-
-                <div class="notification-content">
-                    <strong>External review update</strong>
-                    <p>External review EXT-88421 is currently under review.</p>
-                    <small>Yesterday · 01:30 PM</small>
+                            <a href="@($"/appeals/{item.AppealExternalId}")">
+                                Open
+                            </a>
+                        </div>
+                    }
                 </div>
+            }
 
-                <a href="/appeals/external-review/100242">View</a>
-            </div>
-
-            <div class="notification">
-                <div class="notification-icon">✓</div>
-
-                <div class="notification-content">
-                    <strong>Appeal approved</strong>
-                    <p>Cigna approved appeal APL-100243 for $575.</p>
-                    <small>Sep 06, 2026 · 03:10 PM</small>
-                </div>
-
-                <a href="/appeals/decision/100243">View</a>
-            </div>
-
+            @if (!string.IsNullOrWhiteSpace(Message))
+            {
+                <p>@Message</p>
+            }
         </div>
-
-    </div>
-
+    }
 </div>
+
+@code {
+    [Parameter]
+    public Guid? AppealId { get; set; }
+
+    private AppealDto? Appeal;
+    private List<AppealDto> Appeals = [];
+    private List<AppealNotificationDto> Notifications = [];
+
+    private bool IsLoading;
+    private bool IsSaving;
+
+    private string? ErrorMessage;
+    private string? Message;
+
+    private int UnreadCount =>
+        Notifications.Count(x => !x.IsRead);
+
+    private int ReadCount =>
+        Notifications.Count(x => x.IsRead);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        Message = null;
+        ErrorMessage = null;
+
+        if (AppealId.HasValue)
+        {
+            await LoadNotificationsAsync();
+        }
+        else
+        {
+            Appeal = null;
+            Notifications.Clear();
+            await LoadAppealsAsync();
+        }
+    }
+
+    private async Task LoadAppealsAsync()
+    {
+        IsLoading = true;
+        ErrorMessage = null;
+
+        try
+        {
+            var result = await AppealApi.GetAppealsAsync(
+                page: 1,
+                pageSize: 100);
+
+            Appeals = result?.ToList() ?? [];
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private async Task LoadNotificationsAsync()
+    {
+        if (!AppealId.HasValue)
+            return;
+
+        IsLoading = true;
+        ErrorMessage = null;
+
+        try
+        {
+            var appealId = AppealId.Value;
+
+            Appeal = await AppealApi.GetAppealAsync(appealId);
+
+            var result = await AppealApi.GetNotificationsAsync(appealId);
+
+            Notifications = result?.ToList() ?? [];
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private async Task MarkAllReadAsync()
+    {
+        if (!AppealId.HasValue || IsSaving || UnreadCount == 0)
+            return;
+
+        IsSaving = true;
+        Message = null;
+        ErrorMessage = null;
+
+        try
+        {
+            var count = await AppealApi.MarkNotificationsReadAsync(
+                AppealId.Value,
+                new MarkAppealNotificationsReadRequestDto(null));
+
+            await LoadNotificationsAsync();
+
+            Message = $"Mark-as-read request completed. API result: {count?.ToString() ?? "No count returned"}.";
+        }
+        catch (Exception ex)
+        {
+            Message = $"Unable to mark notifications read: {ex.Message}";
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
+}

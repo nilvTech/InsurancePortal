@@ -19,8 +19,6 @@ public sealed class AppealService : IAppealService
         _tenantContext = tenantContext;
     }
 
-    // Main appeals
-
     public async Task<IReadOnlyList<AppealResponse>> GetPagedAsync(
         string? search,
         string? status,
@@ -33,19 +31,13 @@ public sealed class AppealService : IAppealService
         ValidatePaging(page, pageSize);
 
         var appeals = await _appealRepository.GetPagedAsync(
-            search,
-            status,
-            denialExternalId,
-            page,
-            pageSize,
+            search, status, denialExternalId, page, pageSize,
             cancellationToken);
 
         var responses = new List<AppealResponse>(appeals.Count);
 
         foreach (var appeal in appeals)
-        {
             responses.Add(await MapAsync(appeal, cancellationToken));
-        }
 
         return responses;
     }
@@ -56,9 +48,7 @@ public sealed class AppealService : IAppealService
     {
         RequireTenant();
 
-        var appeal = await _appealRepository.GetByExternalIdAsync(
-            externalId,
-            cancellationToken);
+        var appeal = await GetAppealAsync(externalId, cancellationToken);
 
         return appeal is null
             ? null
@@ -70,42 +60,31 @@ public sealed class AppealService : IAppealService
         CancellationToken cancellationToken = default)
     {
         var tenantId = RequireTenant();
-
         ArgumentNullException.ThrowIfNull(request);
 
         var denial = await _appealRepository.GetDenialByExternalIdAsync(
-            request.DenialExternalId,
-            cancellationToken);
+            request.DenialExternalId, cancellationToken);
 
         if (denial is null || denial.TenantId != tenantId)
-        {
-            throw new ArgumentException(
-                "The specified denial was not found.");
-        }
+            throw new ArgumentException("The specified denial was not found.");
 
-        // Retrieve the claim linked to the denial.
         var claim = await _appealRepository.GetClaimByIdAsync(
-            denial.ClaimId,
-            cancellationToken);
+            denial.ClaimId, cancellationToken);
 
         if (claim is null || claim.TenantId != tenantId)
-        {
             throw new ArgumentException(
                 "The claim linked to this denial could not be found.");
-        }
 
         if (string.IsNullOrWhiteSpace(request.AppealNumber))
             throw new ArgumentException("Appeal number is required.");
 
         if (await _appealRepository.ExistsAppealNumberAsync(
-                request.AppealNumber.Trim(),
-                cancellationToken))
+                request.AppealNumber.Trim(), cancellationToken))
         {
             throw new InvalidOperationException(
                 "An appeal with this appeal number already exists.");
         }
 
-        // Derive claim, patient and payer IDs from the linked claim.
         var appeal = new Appeal(
             tenantId,
             denial.Id,
@@ -118,19 +97,11 @@ public sealed class AppealService : IAppealService
             request.AppealNotes,
             request.AppealDeadlineUtc);
 
-        await _appealRepository.AddAsync(
-            appeal,
-            cancellationToken);
-
-        // Save first to generate the appeal database ID.
+        await _appealRepository.AddAsync(appeal, cancellationToken);
         await _appealRepository.SaveChangesAsync(cancellationToken);
 
-        // The generated ID is now available for history.
         await AddHistoryAsync(
-            appeal,
-            "CREATED",
-            "Appeal was created.",
-            cancellationToken);
+            appeal, "CREATED", "Appeal was created.", cancellationToken);
 
         await _appealRepository.SaveChangesAsync(cancellationToken);
 
@@ -145,10 +116,7 @@ public sealed class AppealService : IAppealService
         RequireTenant();
         ArgumentNullException.ThrowIfNull(request);
 
-        var appeal = await GetAppealAsync(
-            externalId,
-            cancellationToken);
-
+        var appeal = await GetAppealAsync(externalId, cancellationToken);
         if (appeal is null)
             return null;
 
@@ -159,9 +127,7 @@ public sealed class AppealService : IAppealService
             request.AppealDeadlineUtc);
 
         await AddHistoryAsync(
-            appeal,
-            "UPDATED",
-            "Appeal details were updated.",
+            appeal, "UPDATED", "Appeal details were updated.",
             cancellationToken);
 
         await _appealRepository.SaveChangesAsync(cancellationToken);
@@ -175,48 +141,32 @@ public sealed class AppealService : IAppealService
     {
         var tenantId = RequireTenant();
 
-        var appeal = await GetAppealAsync(
-            externalId,
-            cancellationToken);
-
+        var appeal = await GetAppealAsync(externalId, cancellationToken);
         if (appeal is null)
             return null;
 
         var denial = await _appealRepository.GetDenialByIdAsync(
-            appeal.DenialId,
-            cancellationToken);
+            appeal.DenialId, cancellationToken);
 
         if (denial is null || denial.TenantId != tenantId)
-        {
             throw new InvalidOperationException(
                 "The denial linked to this appeal could not be found.");
-        }
 
         if (denial.Status == "OPEN")
-        {
             denial.MarkAppealed();
-        }
         else if (denial.Status != "APPEALED")
-        {
             throw new InvalidOperationException(
                 "Only open or already appealed denials can be submitted.");
-        }
 
+        var previousStatus = appeal.Status;
         appeal.Submit();
 
         await AddHistoryAsync(
-            appeal,
-            "SUBMITTED",
-            "Appeal was submitted.",
-            cancellationToken);
+            appeal, "SUBMITTED", "Appeal was submitted.",
+            cancellationToken, previousStatus);
 
-        await AddNotificationAsync(
-            appeal,
-            "APPEAL_SUBMITTED",
-            "Appeal submitted",
-            $"Appeal {appeal.AppealNumber} was submitted.",
-            cancellationToken);
-
+        // Notification writes remain excluded until their table mapping
+        // is aligned with the actual database schema.
         await _appealRepository.SaveChangesAsync(cancellationToken);
 
         return await MapAsync(appeal, cancellationToken);
@@ -226,27 +176,18 @@ public sealed class AppealService : IAppealService
         Guid externalId,
         CancellationToken cancellationToken = default)
     {
-        var appeal = await GetAppealAsync(
-            externalId,
-            cancellationToken);
+        RequireTenant();
 
+        var appeal = await GetAppealAsync(externalId, cancellationToken);
         if (appeal is null)
             return null;
 
+        var previousStatus = appeal.Status;
         appeal.Withdraw();
 
         await AddHistoryAsync(
-            appeal,
-            "WITHDRAWN",
-            "Appeal was withdrawn.",
-            cancellationToken);
-
-        await AddNotificationAsync(
-            appeal,
-            "APPEAL_WITHDRAWN",
-            "Appeal withdrawn",
-            $"Appeal {appeal.AppealNumber} was withdrawn.",
-            cancellationToken);
+            appeal, "WITHDRAWN", "Appeal was withdrawn.",
+            cancellationToken, previousStatus);
 
         await _appealRepository.SaveChangesAsync(cancellationToken);
 
@@ -261,29 +202,20 @@ public sealed class AppealService : IAppealService
         RequireTenant();
         ArgumentNullException.ThrowIfNull(request);
 
-        var appeal = await GetAppealAsync(
-            externalId,
-            cancellationToken);
-
+        var appeal = await GetAppealAsync(externalId, cancellationToken);
         if (appeal is null)
             return null;
 
-        appeal.RecordDecision(
-            request.Decision,
-            request.DecisionNotes);
+        var previousStatus = appeal.Status;
+
+        appeal.RecordDecision(request.Decision, request.DecisionNotes);
 
         await AddHistoryAsync(
             appeal,
             "DECISION_RECORDED",
             $"Appeal decision recorded: {appeal.Decision}.",
-            cancellationToken);
-
-        await AddNotificationAsync(
-            appeal,
-            "APPEAL_DECISION",
-            "Appeal decision recorded",
-            $"A decision was recorded for appeal {appeal.AppealNumber}.",
-            cancellationToken);
+            cancellationToken,
+            previousStatus);
 
         await _appealRepository.SaveChangesAsync(cancellationToken);
 
@@ -300,15 +232,13 @@ public sealed class AppealService : IAppealService
         RequireTenant();
 
         var appeal = await GetAppealAsync(
-            appealExternalId,
-            cancellationToken);
+            appealExternalId, cancellationToken);
 
         if (appeal is null)
             return Array.Empty<AppealDocumentationResponse>();
 
         var documents = await _appealRepository.GetDocumentationAsync(
-            appeal.Id,
-            cancellationToken);
+            appeal.Id, cancellationToken);
 
         return documents.Select(x => new AppealDocumentationResponse(
             x.ExternalId,
@@ -329,8 +259,7 @@ public sealed class AppealService : IAppealService
         ArgumentNullException.ThrowIfNull(request);
 
         var appeal = await GetAppealAsync(
-            appealExternalId,
-            cancellationToken);
+            appealExternalId, cancellationToken);
 
         if (appeal is null)
             return null;
@@ -344,8 +273,7 @@ public sealed class AppealService : IAppealService
             request.StorageReference);
 
         await _appealRepository.AddDocumentationAsync(
-            documentation,
-            cancellationToken);
+            documentation, cancellationToken);
 
         await AddHistoryAsync(
             appeal,
@@ -375,15 +303,13 @@ public sealed class AppealService : IAppealService
         RequireTenant();
 
         var appeal = await GetAppealAsync(
-            appealExternalId,
-            cancellationToken);
+            appealExternalId, cancellationToken);
 
         if (appeal is null)
             return Array.Empty<AppealAttachmentResponse>();
 
         var attachments = await _appealRepository.GetAttachmentsAsync(
-            appeal.Id,
-            cancellationToken);
+            appeal.Id, cancellationToken);
 
         return attachments
             .Select(x => MapAttachment(x, appeal.ExternalId))
@@ -399,8 +325,7 @@ public sealed class AppealService : IAppealService
         ArgumentNullException.ThrowIfNull(request);
 
         var appeal = await GetAppealAsync(
-            appealExternalId,
-            cancellationToken);
+            appealExternalId, cancellationToken);
 
         if (appeal is null)
             return null;
@@ -414,8 +339,7 @@ public sealed class AppealService : IAppealService
             request.StorageReference);
 
         await _appealRepository.AddAttachmentAsync(
-            attachment,
-            cancellationToken);
+            attachment, cancellationToken);
 
         await AddHistoryAsync(
             appeal,
@@ -430,23 +354,22 @@ public sealed class AppealService : IAppealService
 
     public async Task<bool> DeleteAttachmentAsync(
         Guid appealExternalId,
-        Guid attachmentExternalId,
+        long attachmentId,
         CancellationToken cancellationToken = default)
     {
         RequireTenant();
 
+        if (attachmentId <= 0)
+            return false;
+
         var appeal = await GetAppealAsync(
-            appealExternalId,
-            cancellationToken);
+            appealExternalId, cancellationToken);
 
         if (appeal is null)
             return false;
 
-        var attachment =
-            await _appealRepository.GetAttachmentByExternalIdAsync(
-                appeal.Id,
-                attachmentExternalId,
-                cancellationToken);
+        var attachment = await _appealRepository.GetAttachmentByIdAsync(
+            appeal.Id, attachmentId, cancellationToken);
 
         if (attachment is null)
             return false;
@@ -476,8 +399,7 @@ public sealed class AppealService : IAppealService
         ArgumentNullException.ThrowIfNull(request);
 
         var appeal = await GetAppealAsync(
-            appealExternalId,
-            cancellationToken);
+            appealExternalId, cancellationToken);
 
         if (appeal is null)
             return null;
@@ -491,8 +413,7 @@ public sealed class AppealService : IAppealService
             request.ReviewNotes);
 
         await _appealRepository.AddExternalReviewAsync(
-            externalReview,
-            cancellationToken);
+            externalReview, cancellationToken);
 
         await AddHistoryAsync(
             appeal,
@@ -500,18 +421,9 @@ public sealed class AppealService : IAppealService
             $"External review was recorded for {externalReview.ReviewingOrganization}.",
             cancellationToken);
 
-        await AddNotificationAsync(
-            appeal,
-            "EXTERNAL_REVIEW_REQUESTED",
-            "External review recorded",
-            $"An external review was recorded for appeal {appeal.AppealNumber}.",
-            cancellationToken);
-
         await _appealRepository.SaveChangesAsync(cancellationToken);
 
-        return MapExternalReview(
-            externalReview,
-            appeal.ExternalId);
+        return MapExternalReview(externalReview, appeal.ExternalId);
     }
 
     public async Task<IReadOnlyList<AppealExternalReviewResponse>>
@@ -525,11 +437,7 @@ public sealed class AppealService : IAppealService
         ValidatePaging(page, pageSize);
 
         var reviews = await _appealRepository.GetExternalReviewsAsync(
-            null,
-            status,
-            page,
-            pageSize,
-            cancellationToken);
+            null, status, page, pageSize, cancellationToken);
 
         var responses =
             new List<AppealExternalReviewResponse>(reviews.Count);
@@ -538,15 +446,11 @@ public sealed class AppealService : IAppealService
         {
             var appealExternalId =
                 await _appealRepository.GetAppealExternalIdAsync(
-                    review.AppealId,
-                    cancellationToken);
+                    review.AppealId, cancellationToken);
 
             if (appealExternalId.HasValue)
-            {
                 responses.Add(MapExternalReview(
-                    review,
-                    appealExternalId.Value));
-            }
+                    review, appealExternalId.Value));
         }
 
         return responses;
@@ -561,21 +465,19 @@ public sealed class AppealService : IAppealService
         RequireTenant();
 
         var appeal = await GetAppealAsync(
-            appealExternalId,
-            cancellationToken);
+            appealExternalId, cancellationToken);
 
         if (appeal is null)
             return Array.Empty<AppealHistoryResponse>();
 
         var history = await _appealRepository.GetHistoryAsync(
-            appeal.Id,
-            cancellationToken);
+            appeal.Id, cancellationToken);
 
         return history.Select(x => new AppealHistoryResponse(
             x.ExternalId,
             appeal.ExternalId,
             x.ActivityType,
-            x.Description,
+            x.Description ?? string.Empty,
             x.PerformedByUserId,
             x.ActivityDateUtc)).ToList();
     }
@@ -590,15 +492,13 @@ public sealed class AppealService : IAppealService
         RequireTenant();
 
         var appeal = await GetAppealAsync(
-            appealExternalId,
-            cancellationToken);
+            appealExternalId, cancellationToken);
 
         if (appeal is null)
             return Array.Empty<AppealNotificationResponse>();
 
         var notifications = await _appealRepository.GetNotificationsAsync(
-            appeal.Id,
-            cancellationToken);
+            appeal.Id, cancellationToken);
 
         return notifications.Select(x => new AppealNotificationResponse(
             x.ExternalId,
@@ -621,19 +521,15 @@ public sealed class AppealService : IAppealService
         ArgumentNullException.ThrowIfNull(request);
 
         var appeal = await GetAppealAsync(
-            appealExternalId,
-            cancellationToken);
+            appealExternalId, cancellationToken);
 
         if (appeal is null)
             return -1;
 
-        var notifications =
-            await _appealRepository.GetNotificationsAsync(
-                appeal.Id,
-                cancellationToken);
+        var notifications = await _appealRepository.GetNotificationsAsync(
+            appeal.Id, cancellationToken);
 
-        var selectedIds = request.NotificationExternalIds?
-            .ToHashSet();
+        var selectedIds = request.NotificationExternalIds?.ToHashSet();
 
         var unreadNotifications = notifications
             .Where(x => !x.IsRead)
@@ -644,9 +540,7 @@ public sealed class AppealService : IAppealService
             .ToList();
 
         foreach (var notification in unreadNotifications)
-        {
             notification.MarkAsRead();
-        }
 
         if (unreadNotifications.Count > 0)
         {
@@ -676,8 +570,7 @@ public sealed class AppealService : IAppealService
         CancellationToken cancellationToken)
     {
         return _appealRepository.GetByExternalIdAsync(
-            externalId,
-            cancellationToken);
+            externalId, cancellationToken);
     }
 
     private async Task<AppealResponse> MapAsync(
@@ -686,8 +579,7 @@ public sealed class AppealService : IAppealService
     {
         var denialExternalId =
             await _appealRepository.GetDenialExternalIdAsync(
-                appeal.DenialId,
-                cancellationToken);
+                appeal.DenialId, cancellationToken);
 
         return new AppealResponse(
             appeal.ExternalId,
@@ -711,36 +603,18 @@ public sealed class AppealService : IAppealService
         Appeal appeal,
         string activityType,
         string description,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? fromStatus = null)
     {
         var history = new AppealHistory(
             RequireTenant(),
             appeal.Id,
-            activityType,
+            fromStatus ?? appeal.Status,
+            appeal.Status,
             description);
 
         await _appealRepository.AddHistoryAsync(
-            history,
-            cancellationToken);
-    }
-
-    private async Task AddNotificationAsync(
-        Appeal appeal,
-        string notificationType,
-        string title,
-        string message,
-        CancellationToken cancellationToken)
-    {
-        var notification = new AppealNotification(
-            RequireTenant(),
-            appeal.Id,
-            notificationType,
-            title,
-            message);
-
-        await _appealRepository.AddNotificationAsync(
-            notification,
-            cancellationToken);
+            history, cancellationToken);
     }
 
     private static AppealAttachmentResponse MapAttachment(
@@ -748,7 +622,7 @@ public sealed class AppealService : IAppealService
         Guid appealExternalId)
     {
         return new AppealAttachmentResponse(
-            attachment.ExternalId,
+            attachment.Id,
             appealExternalId,
             attachment.FileName,
             attachment.ContentType,
@@ -778,12 +652,10 @@ public sealed class AppealService : IAppealService
     {
         if (page < 1)
             throw new ArgumentOutOfRangeException(
-                nameof(page),
-                "Page must be greater than zero.");
+                nameof(page), "Page must be greater than zero.");
 
         if (pageSize < 1 || pageSize > 100)
             throw new ArgumentOutOfRangeException(
-                nameof(pageSize),
-                "Page size must be between 1 and 100.");
+                nameof(pageSize), "Page size must be between 1 and 100.");
     }
 }

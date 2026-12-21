@@ -1,99 +1,225 @@
+﻿
 @page "/appeals/history"
-@page "/appeals/history/{AppealId}"
-
-@code {
-    [Parameter]
-    public string? AppealId { get; set; }
-}
+@page "/appeals/history/{AppealId:guid}"
+@using insureflow_portal.Models.Appeals
+@using insureflow_portal.Services.Appeals
+@inject IAppealApiService AppealApi
 
 <PageTitle>Appeal History</PageTitle>
 
 <div class="appeal-page">
-
     <div class="page-header">
         <div>
             <div class="eyebrow">APPEAL AUDIT TRAIL</div>
             <h1>Appeal History</h1>
-            <p>Track every significant action performed against an appeal.</p>
+            <p>Review recorded activities for an appeal.</p>
         </div>
-
         <a href="/appeals" class="secondary-button">Back to Appeals</a>
     </div>
 
-    <div class="content-card">
-
-        <div class="card-header">
-            <div>
-                <h2>APL-100245</h2>
-                <p>John Smith · Aetna · CLM-100245</p>
+    @if (!AppealId.HasValue)
+    {
+        <div class="content-card">
+            <div class="card-header">
+                <h2>Select an Appeal</h2>
+                <p>History is available per appeal.</p>
             </div>
 
-            <span class="status pending">Pending Review</span>
+            @if (IsLoading)
+            {
+                <div class="empty-state">Loading appeals...</div>
+            }
+            else if (!string.IsNullOrWhiteSpace(ErrorMessage))
+            {
+                <div class="empty-state">
+                    @ErrorMessage
+                    <button class="secondary-button" @onclick="LoadAppealsAsync">
+                        Retry
+                    </button>
+                </div>
+            }
+            else if (Appeals.Count == 0)
+            {
+                <div class="empty-state">No appeals found.</div>
+            }
+            else
+            {
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Appeal Number</th>
+                                <th>Level</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in Appeals)
+                            {
+                                <tr>
+                                    <td><strong>@item.AppealNumber</strong></td>
+                                    <td>@item.AppealLevel</td>
+                                    <td>@item.Status</td>
+                                    <td>
+                                        <a href="@($"/appeals/history/{item.ExternalId}")">
+                                            View History
+                                        </a>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
         </div>
-
-        <div class="timeline">
-
-            <div class="timeline-item">
-                <div class="timeline-dot">1</div>
-                <div class="timeline-content">
-                    <span>Sep 08, 2026 · 09:12 AM</span>
-                    <h3>Appeal Created</h3>
-                    <p>Appeal APL-100245 was created from denial DN-100245.</p>
-                    <small>Performed by: Sarah Wilson</small>
+    }
+    else
+    {
+        <div class="content-card">
+            <div class="card-header">
+                <div>
+                    <h2>@(Appeal?.AppealNumber ?? "Appeal Activity")</h2>
+                    <p>@(Appeal?.AppealReason ?? "Recorded appeal activities")</p>
                 </div>
+                <a href="@($"/appeals/{AppealId}")">View Appeal</a>
             </div>
 
-            <div class="timeline-item">
-                <div class="timeline-dot">2</div>
-                <div class="timeline-content">
-                    <span>Sep 08, 2026 · 09:25 AM</span>
-                    <h3>Documentation Added</h3>
-                    <p>Clinical notes and medical records were attached.</p>
-                    <small>Performed by: Sarah Wilson</small>
+            @if (IsLoading)
+            {
+                <div class="empty-state">Loading history...</div>
+            }
+            else if (!string.IsNullOrWhiteSpace(ErrorMessage))
+            {
+                <div class="empty-state">
+                    @ErrorMessage
+                    <button class="secondary-button" @onclick="LoadHistoryAsync">
+                        Retry
+                    </button>
                 </div>
-            </div>
-
-            <div class="timeline-item">
-                <div class="timeline-dot">3</div>
-                <div class="timeline-content">
-                    <span>Sep 08, 2026 · 10:05 AM</span>
-                    <h3>Appeal Assigned</h3>
-                    <p>Appeal assigned to the RCM Appeals Team.</p>
-                    <small>Performed by: RCM Administrator</small>
+            }
+            else if (History.Count == 0)
+            {
+                <div class="empty-state">
+                    No history records are available for this appeal.
                 </div>
-            </div>
+            }
+            else
+            {
+                <div class="timeline">
+                    @foreach (var item in History.OrderByDescending(x => x.ActivityDateUtc))
+                    {
+                        <div class="timeline-item">
+                            <div class="timeline-dot">•</div>
 
-            <div class="timeline-item">
-                <div class="timeline-dot">4</div>
-                <div class="timeline-content">
-                    <span>Sep 09, 2026 · 11:15 AM</span>
-                    <h3>Submission Prepared</h3>
-                    <p>Appeal package passed the submission readiness checklist.</p>
-                    <small>Performed by: Sarah Wilson</small>
+                            <div class="timeline-content">
+                                <span>
+                                    @item.ActivityDateUtc.ToString("dd MMM yyyy HH:mm")
+                                </span>
+
+                                <h3>@item.ActivityType</h3>
+
+                                <p>@item.Description</p>
+
+                                <small>
+                                    Performed by:
+                                    @(item.PerformedByUserId?.ToString() ?? "Not specified")
+                                </small>
+                            </div>
+                        </div>
+                    }
                 </div>
-            </div>
-
-            <div class="timeline-item">
-                <div class="timeline-dot">5</div>
-                <div class="timeline-content">
-                    <span>Sep 09, 2026 · 11:32 AM</span>
-                    <h3>Payer Acknowledgement</h3>
-                    <p>Aetna acknowledged receipt of the appeal package.</p>
-                    <small>Payer Reference: AET-AP-88221</small>
-                </div>
-            </div>
-
-            <div class="timeline-item">
-                <div class="timeline-dot current">6</div>
-                <div class="timeline-content">
-                    <span>Current Status</span>
-                    <h3>Pending Payer Review</h3>
-                    <p>The appeal is currently under payer review.</p>
-                </div>
-            </div>
-
+            }
         </div>
-
-    </div>
-
+    }
 </div>
+
+@code {
+    [Parameter]
+    public Guid? AppealId { get; set; }
+
+    private AppealDto? Appeal;
+
+    private List<AppealDto> Appeals = [];
+    private List<AppealHistoryDto> History = [];
+
+    private bool IsLoading;
+    private string? ErrorMessage;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        Appeal = null;
+        History = [];
+        Appeals = [];
+        ErrorMessage = null;
+
+        if (AppealId.HasValue)
+        {
+            await LoadHistoryAsync();
+        }
+        else
+        {
+            await LoadAppealsAsync();
+        }
+    }
+
+    private async Task LoadAppealsAsync()
+    {
+        IsLoading = true;
+        ErrorMessage = null;
+
+        try
+        {
+            var result = await AppealApi.GetAppealsAsync(
+                page: 1,
+                pageSize: 100);
+
+            Appeals = result?.ToList() ?? [];
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Unable to load appeals: {ex.Message}";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private async Task LoadHistoryAsync()
+    {
+        if (!AppealId.HasValue)
+            return;
+
+        IsLoading = true;
+        ErrorMessage = null;
+
+        try
+        {
+            var appealId = AppealId.Value;
+
+            Appeal = await AppealApi.GetAppealAsync(appealId);
+
+            if (Appeal is null)
+            {
+                ErrorMessage = "Appeal was not found.";
+                History = [];
+                return;
+            }
+
+            var result = await AppealApi.GetHistoryAsync(appealId);
+
+            History = result?
+                .OrderByDescending(x => x.ActivityDateUtc)
+                .ToList() ?? [];
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Unable to load appeal history: {ex.Message}";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+}

@@ -1,10 +1,14 @@
 
+using System.Text.Json;
 using InsureFlow.Domain.Common;
 
 namespace InsureFlow.Domain.Entities;
 
 public sealed class AppealDocumentation : AuditableEntity
 {
+    private static readonly JsonSerializerOptions JsonOptions =
+        new(JsonSerializerDefaults.Web);
+
     private AppealDocumentation()
     {
     }
@@ -35,23 +39,57 @@ public sealed class AppealDocumentation : AuditableEntity
 
         TenantId = tenantId;
         AppealId = appealId;
-        DocumentTitle = documentTitle.Trim();
+
         DocumentType = documentType.Trim();
-        Description = NormalizeOptionalText(description);
-        StorageReference = NormalizeOptionalText(storageReference);
+
+        DocumentText = JsonSerializer.Serialize(
+            new DocumentationContent(
+                documentTitle.Trim(),
+                NormalizeOptionalText(description),
+                NormalizeOptionalText(storageReference)),
+            JsonOptions);
+
+        CreatedAtUtc = DateTime.UtcNow;
     }
 
     public long TenantId { get; private set; }
 
     public long AppealId { get; private set; }
 
-    public string DocumentTitle { get; private set; } = string.Empty;
-
     public string DocumentType { get; private set; } = string.Empty;
 
-    public string? Description { get; private set; }
+    public string DocumentText { get; private set; } = string.Empty;
 
-    public string? StorageReference { get; private set; }
+    public string DocumentTitle =>
+        ReadContent().DocumentTitle;
+
+    public string? Description =>
+        ReadContent().Description;
+
+    public string? StorageReference =>
+        ReadContent().StorageReference;
+
+    private DocumentationContent ReadContent()
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<DocumentationContent>(
+                DocumentText,
+                JsonOptions)
+                ?? new DocumentationContent(
+                    DocumentText,
+                    null,
+                    null);
+        }
+        catch (JsonException)
+        {
+            // Supports older rows containing plain document text.
+            return new DocumentationContent(
+                DocumentText,
+                null,
+                null);
+        }
+    }
 
     private static string? NormalizeOptionalText(string? value)
     {
@@ -59,4 +97,9 @@ public sealed class AppealDocumentation : AuditableEntity
             ? null
             : value.Trim();
     }
+
+    private sealed record DocumentationContent(
+        string DocumentTitle,
+        string? Description,
+        string? StorageReference);
 }

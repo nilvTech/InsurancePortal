@@ -1,150 +1,300 @@
-@page "/appeals/submission/{AppealId}"
-
-@code {
-    [Parameter]
-    public string? AppealId { get; set; }
-}
+﻿
+@page "/appeals/submission/{AppealId:guid}"
+@using insureflow_portal.Models.Appeals
+@using insureflow_portal.Services.Appeals
+@inject IAppealApiService AppealApi
 
 <PageTitle>Appeal Submission</PageTitle>
 
 <div class="appeal-page">
-
     <div class="page-header">
         <div>
             <div class="eyebrow">APPEAL WORKSPACE</div>
             <h1>Appeal Submission</h1>
-            <p>Validate and submit the appeal package to the payer.</p>
+            <p>Review the appeal details and record submission through the Appeals API.</p>
         </div>
-
-        <a href="/appeals/details/100245" class="secondary-button">Back to Appeal</a>
+        <a href="@($"/appeals/{AppealId}")" class="secondary-button">
+            Back to Appeal
+        </a>
     </div>
 
-    <div class="readiness-card">
-
-        <div class="readiness-title">
-            <div>
-                <h2>Submission Readiness</h2>
-                <p>Validate all required information before submission.</p>
+    @if (IsLoading)
+    {
+        <div class="empty-state">Loading appeal...</div>
+    }
+    else if (!string.IsNullOrWhiteSpace(ErrorMessage))
+    {
+        <div class="empty-state">
+            @ErrorMessage
+            <button class="secondary-button"
+                    disabled="@IsLoading"
+                    @onclick="LoadAsync">
+                Retry
+            </button>
+        </div>
+    }
+    else if (Appeal is not null)
+    {
+        <div class="readiness-card">
+            <div class="readiness-title">
+                <div>
+                    <h2>Appeal Submission Status</h2>
+                    <p>Current state returned by the Appeals API.</p>
+                </div>
+                <span class="ready-badge">@Appeal.Status</span>
             </div>
 
-            <span class="ready-badge">READY</span>
+            <div class="check-grid">
+                <div class="check-item">
+                    <span>•</span>
+                    <div>
+                        <strong>Appeal Number</strong>
+                        <small>@Appeal.AppealNumber</small>
+                    </div>
+                </div>
+
+                <div class="check-item">
+                    <span>•</span>
+                    <div>
+                        <strong>Appeal Level</strong>
+                        <small>@Appeal.AppealLevel</small>
+                    </div>
+                </div>
+
+                <div class="check-item">
+                    <span>•</span>
+                    <div>
+                        <strong>Appeal Reason</strong>
+                        <small>@Appeal.AppealReason</small>
+                    </div>
+                </div>
+
+                <div class="check-item">
+                    <span>•</span>
+                    <div>
+                        <strong>Deadline</strong>
+                        <small>
+                            @(Appeal.AppealDeadlineUtc?.ToString("dd MMM yyyy") ?? "Not specified")
+                        </small>
+                    </div>
+                </div>
+
+                <div class="check-item">
+                    <span>•</span>
+                    <div>
+                        <strong>Submitted At</strong>
+                        <small>
+                            @(Appeal.SubmittedAtUtc?.ToString("dd MMM yyyy HH:mm") ?? "Not submitted")
+                        </small>
+                    </div>
+                </div>
+
+                <div class="check-item">
+                    <span>•</span>
+                    <div>
+                        <strong>Decision</strong>
+                        <small>@(Appeal.Decision ?? "No decision recorded")</small>
+                    </div>
+                </div>
+            </div>
         </div>
 
-        <div class="check-grid">
+        <div class="content-card">
+            <div class="card-header">
+                <h2>Submission Information</h2>
+                <p>Confirm the appeal record before changing its workflow status.</p>
+            </div>
 
-            <div class="check-item">
-                <span>✓</span>
-                <div>
-                    <strong>Patient Information</strong>
-                    <small>Complete</small>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>Appeal Number</label>
+                    <input value="@Appeal.AppealNumber" readonly />
+                </div>
+
+                <div class="form-group">
+                    <label>Appeal Level</label>
+                    <input value="@Appeal.AppealLevel" readonly />
+                </div>
+
+                <div class="form-group">
+                    <label>Status</label>
+                    <input value="@Appeal.Status" readonly />
+                </div>
+
+                <div class="form-group">
+                    <label>Submission Date</label>
+                    <input value="@(Appeal.SubmittedAtUtc?.ToString("dd MMM yyyy HH:mm") ?? "Not submitted")"
+                           readonly />
                 </div>
             </div>
 
-            <div class="check-item">
-                <span>✓</span>
-                <div>
-                    <strong>Insurance Information</strong>
-                    <small>Complete</small>
-                </div>
-            </div>
-
-            <div class="check-item">
-                <span>✓</span>
-                <div>
-                    <strong>Denial Information</strong>
-                    <small>Complete</small>
-                </div>
-            </div>
-
-            <div class="check-item">
-                <span>✓</span>
-                <div>
-                    <strong>Appeal Reason</strong>
-                    <small>Complete</small>
-                </div>
-            </div>
-
-            <div class="check-item">
-                <span>✓</span>
-                <div>
-                    <strong>Documentation</strong>
-                    <small>Complete</small>
-                </div>
-            </div>
-
-            <div class="check-item">
-                <span>✓</span>
-                <div>
-                    <strong>Attachments</strong>
-                    <small>Complete</small>
-                </div>
-            </div>
-
+            <p>
+                <strong>Important:</strong>
+                The current API operation records the appeal as submitted.
+                It does not itself transmit documents to a payer portal,
+                clearinghouse, fax or mail service.
+            </p>
         </div>
 
-    </div>
+        <div class="form-actions">
+            @if (CanSubmit)
+            {
+                <button class="primary-button"
+                        disabled="@IsSaving"
+                        @onclick="SubmitAsync">
+                    @(IsSaving ? "Submitting..." : "Submit Appeal")
+                </button>
+            }
 
-    <div class="content-card">
-
-        <div class="card-header">
-            <h2>Submission Details</h2>
-            <p>Select how the appeal will be delivered to the payer.</p>
+            @if (CanWithdraw)
+            {
+                <button class="secondary-button"
+                        disabled="@IsSaving"
+                        @onclick="WithdrawAsync">
+                    @(IsSaving ? "Processing..." : "Withdraw Appeal")
+                </button>
+            }
         </div>
 
-        <div class="form-grid">
-
-            <div class="form-group">
-                <label>Submission Method</label>
-                <select>
-                    <option>Payer Portal</option>
-                    <option>API</option>
-                    <option>Clearinghouse</option>
-                    <option>Fax</option>
-                    <option>Mail</option>
-                </select>
-            </div>
-
-            <div class="form-group">
-                <label>Payer</label>
-                <input value="Aetna" />
-            </div>
-
-            <div class="form-group">
-                <label>Appeal Level</label>
-                <input value="First Level" />
-            </div>
-
-            <div class="form-group">
-                <label>Submission Date</label>
-                <input type="date" value="2026-09-09" />
-            </div>
-
-        </div>
-
-    </div>
-
-    <div class="content-card">
-
-        <div class="card-header">
-            <h2>Submission Package</h2>
-            <p>Documents that will be sent to the payer.</p>
-        </div>
-
-        <div class="package-list">
-
-            <div>✓ Clinical Notes <span>1.8 MB</span></div>
-            <div>✓ Medical Records <span>2.4 MB</span></div>
-            <div>✓ EOB <span>480 KB</span></div>
-            <div>✓ Appeal Letter <span>720 KB</span></div>
-
-        </div>
-
-    </div>
-
-    <div class="form-actions">
-        <a href="/appeals/details/100245" class="secondary-button">Cancel</a>
-        <button class="secondary-button">Save Draft</button>
-        <button class="primary-button">Submit Appeal</button>
-    </div>
-
+        @if (!string.IsNullOrWhiteSpace(Message))
+        {
+            <p>@Message</p>
+        }
+    }
 </div>
+
+@code {
+    [Parameter]
+    public Guid AppealId { get; set; }
+
+    private AppealDto? Appeal;
+
+    private bool IsLoading;
+    private bool IsSaving;
+
+    private string? ErrorMessage;
+    private string? Message;
+
+    private bool CanSubmit =>
+        Appeal is not null &&
+        Appeal.SubmittedAtUtc is null &&
+        Appeal.WithdrawnAtUtc is null;
+
+    private bool CanWithdraw =>
+        Appeal is not null &&
+        Appeal.WithdrawnAtUtc is null;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        IsLoading = true;
+        ErrorMessage = null;
+        Message = null;
+
+        try
+        {
+            Appeal = await AppealApi.GetAppealAsync(AppealId);
+
+            if (Appeal is null)
+            {
+                ErrorMessage = "Appeal was not found.";
+            }
+        }
+        catch (Exception ex)
+        {
+            Appeal = null;
+            ErrorMessage = $"Unable to load appeal: {ex.Message}";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (IsSaving || !CanSubmit)
+            return;
+
+        IsSaving = true;
+        Message = null;
+
+        try
+        {
+            var updatedAppeal =
+                await AppealApi.SubmitAppealAsync(AppealId);
+
+            if (updatedAppeal is null)
+            {
+                Message = "The API did not return the updated appeal.";
+                await RefreshAppealAsync();
+                return;
+            }
+
+            Appeal = updatedAppeal;
+            Message = "Appeal submission status updated successfully.";
+        }
+        catch (Exception ex)
+        {
+            Message = $"Unable to submit appeal: {ex.Message}";
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
+
+    private async Task WithdrawAsync()
+    {
+        if (IsSaving || !CanWithdraw)
+            return;
+
+        IsSaving = true;
+        Message = null;
+
+        try
+        {
+            var updatedAppeal =
+                await AppealApi.WithdrawAppealAsync(AppealId);
+
+            if (updatedAppeal is null)
+            {
+                Message = "The API did not return the updated appeal.";
+                await RefreshAppealAsync();
+                return;
+            }
+
+            Appeal = updatedAppeal;
+            Message = "Appeal withdrawn successfully.";
+        }
+        catch (Exception ex)
+        {
+            Message = $"Unable to withdraw appeal: {ex.Message}";
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
+
+    private async Task RefreshAppealAsync()
+    {
+        try
+        {
+            Appeal = await AppealApi.GetAppealAsync(AppealId);
+
+            if (Appeal is null)
+            {
+                ErrorMessage = "Appeal was not found.";
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Unable to refresh appeal: {ex.Message}";
+        }
+    }
+}

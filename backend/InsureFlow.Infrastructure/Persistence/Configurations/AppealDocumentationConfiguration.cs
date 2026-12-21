@@ -19,12 +19,8 @@ public sealed class AppealDocumentationConfiguration
             .HasColumnName("id")
             .ValueGeneratedOnAdd();
 
-        builder.Property(x => x.ExternalId)
-            .HasColumnName("external_id")
-            .HasColumnType("char(36)")
-            .IsRequired();
-
-        builder.HasIndex(x => x.ExternalId).IsUnique();
+        // Existing database does not contain external_id.
+        builder.Ignore(x => x.ExternalId);
 
         builder.Property(x => x.TenantId)
             .HasColumnName("tenant_id")
@@ -34,38 +30,25 @@ public sealed class AppealDocumentationConfiguration
             .HasColumnName("appeal_id")
             .IsRequired();
 
-        builder.Property(x => x.DocumentTitle)
-            .HasColumnName("document_title")
-            .HasMaxLength(250)
-            .IsRequired();
-
         builder.Property(x => x.DocumentType)
             .HasColumnName("document_type")
-            .HasMaxLength(100)
+            .HasMaxLength(50)
             .IsRequired();
 
-        builder.Property(x => x.Description)
-            .HasColumnName("description")
-            .HasMaxLength(2000);
-
-        builder.Property(x => x.StorageReference)
-            .HasColumnName("storage_reference")
-            .HasMaxLength(1000);
+        builder.Property(x => x.DocumentText)
+            .HasColumnName("document_text")
+            .HasColumnType("text")
+            .IsRequired();
 
         builder.Property(x => x.CreatedAtUtc)
-            .HasColumnName("created_at_utc")
+            .HasColumnName("created_at")
             .HasColumnType("datetime(6)")
             .IsRequired();
 
-        builder.Property(x => x.UpdatedAtUtc)
-            .HasColumnName("updated_at_utc")
-            .HasColumnType("datetime(6)");
-
-        builder.Property(x => x.CreatedByUserId)
-            .HasColumnName("created_by_user_id");
-
-        builder.Property(x => x.UpdatedByUserId)
-            .HasColumnName("updated_by_user_id");
+        // These properties do not exist in the current table.
+        builder.Ignore(x => x.UpdatedAtUtc);
+        builder.Ignore(x => x.CreatedByUserId);
+        builder.Ignore(x => x.UpdatedByUserId);
 
         builder.HasIndex(x => new
         {

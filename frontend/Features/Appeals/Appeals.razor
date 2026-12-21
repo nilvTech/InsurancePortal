@@ -1,4 +1,4 @@
-
+﻿
 @page "/appeals"
 @using insureflow_portal.Models.Appeals
 @using insureflow_portal.Services.Appeals
@@ -7,14 +7,12 @@
 <PageTitle>Appeals Management</PageTitle>
 
 <div class="appeal-page">
-
     <div class="page-header">
         <div>
             <div class="eyebrow">REVENUE CYCLE MANAGEMENT</div>
             <h1>Appeals Management</h1>
             <p>Manage payer appeals, documentation, submissions, decisions and deadlines.</p>
         </div>
-
         <div class="header-actions">
             <a href="/appeals/create" class="primary-button">+ Create Appeal</a>
             <a href="/denials" class="secondary-button">View Denials</a>
@@ -22,105 +20,72 @@
     </div>
 
     <div class="summary-grid">
-
         <div class="summary-card">
             <div class="summary-icon">A</div>
-            <div>
-                <span>Total AppealRecords</span>
-                <strong>@AppealRecords.Count</strong>
-                <small>Loaded appeals</small>
-            </div>
+            <div><span>Total Appeals</span><strong>@AppealRecords.Count</strong><small>Appeals on this page</small></div>
         </div>
-
         <div class="summary-card">
-            <div class="summary-icon warning">1</div>
-            <div>
-                <span>First Level</span>
-                <strong>@FirstLevelCount</strong>
-                <small>First-level appeals</small>
-            </div>
+            <div class="summary-icon warning">D</div>
+            <div><span>Draft Appeals</span><strong>@DraftCount</strong><small>Awaiting preparation or submission</small></div>
         </div>
-
         <div class="summary-card">
-            <div class="summary-icon">2</div>
-            <div>
-                <span>Second Level</span>
-                <strong>@SecondLevelCount</strong>
-                <small>Escalated appeals</small>
-            </div>
+            <div class="summary-icon warning">P</div>
+            <div><span>Pending Review</span><strong>@PendingCount</strong><small>Submitted, awaiting payer decision</small></div>
         </div>
-
         <div class="summary-card">
-            <div class="summary-icon">E</div>
-            <div>
-                <span>External Review</span>
-                <strong>@ExternalReviewCount</strong>
-                <small>External review cases</small>
-            </div>
+            <div class="summary-icon">A</div>
+            <div><span>Approved</span><strong>@ApprovedCount</strong><small>Approved appeals</small></div>
         </div>
-
+        <div class="summary-card">
+            <div class="summary-icon">D</div>
+            <div><span>Denied</span><strong>@DeniedCount</strong><small>Denied appeals</small></div>
+        </div>
+        <div class="summary-card">
+            <div class="summary-icon warning">!</div>
+            <div><span>Overdue Appeals</span><strong>@OverdueCount</strong><small>Past deadline, still unresolved</small></div>
+        </div>
     </div>
 
     <div class="quick-actions">
-
         <a href="/appeals/create">
             <span>+</span>
-            <div>
-                <strong>Create Appeal</strong>
-                <small>Start a new appeal</small>
-            </div>
+            <div><strong>Create Appeal</strong><small>Start a new appeal</small></div>
         </a>
-
-        <a href="/appeals?status=pending">
+        <a href="/appeals?status=SUBMITTED">
             <span>P</span>
-            <div>
-                <strong>Pending Review</strong>
-                <small>@PendingCount appeals</small>
-            </div>
+            <div><strong>Pending Review</strong><small>@PendingCount appeals</small></div>
         </a>
-
-        <a href="/appeals?deadline=soon">
-            <span>!</span>
-            <div>
-                <strong>Due Soon</strong>
-                <small>@DueSoonCount deadlines</small>
-            </div>
-        </a>
-
         <a href="/appeals/external-review">
             <span>E</span>
-            <div>
-                <strong>External Review</strong>
-                <small>@ExternalReviewCount cases</small>
-            </div>
+            <div><strong>External Review</strong><small>Review cases</small></div>
         </a>
-
         <a href="/appeals/history">
             <span>H</span>
-            <div>
-                <strong>Appeal History</strong>
-                <small>View activity</small>
-            </div>
+            <div><strong>Appeal History</strong><small>View activity</small></div>
         </a>
-
+        <a href="/appeals/notifications">
+            <span>N</span>
+            <div><strong>Notifications</strong><small>Appeal alerts</small></div>
+        </a>
     </div>
 
     <div class="toolbar">
-
         <div class="search-box">
             <span>⌕</span>
             <input placeholder="Search appeal number or reason..."
                    @bind="SearchText"
-                   @bind:event="oninput" />
+                   @bind:event="oninput"
+                   @onkeydown="HandleSearchKeyDown" />
         </div>
 
         <select @bind="SelectedStatus">
             <option value="">All Statuses</option>
-            <option value="Draft">Draft</option>
-            <option value="Submitted">Submitted</option>
-            <option value="Pending Review">Pending Review</option>
-            <option value="Approved">Approved</option>
-            <option value="Denied">Denied</option>
+            <option value="DRAFT">Draft</option>
+            <option value="SUBMITTED">Submitted</option>
+            <option value="APPROVED">Approved</option>
+            <option value="DENIED">Denied</option>
+            <option value="DECIDED">Decision Recorded</option>
+            <option value="WITHDRAWN">Withdrawn</option>
         </select>
 
         <select @bind="SelectedLevel">
@@ -130,36 +95,34 @@
             <option value="External">External Review</option>
         </select>
 
-        <button type="button" class="secondary-button"
-                @onclick="LoadAppealRecordsAsync">
+        <button type="button"
+                class="secondary-button"
+                disabled="@IsLoading"
+                @onclick="ApplyFiltersAsync">
             Apply Filters
         </button>
-
     </div>
 
     <div class="table-card">
-
         <div class="table-header">
             <div>
-                <h2>AppealRecords</h2>
+                <h2>Appeal Records</h2>
                 <p>Appeal cases requiring RCM action.</p>
             </div>
-
             <a href="/appeals/history">View History →</a>
         </div>
 
         @if (IsLoading)
         {
-            <div class="empty-state">
-                Loading appeals...
-            </div>
+            <div class="empty-state">Loading appeals...</div>
         }
         else if (!string.IsNullOrWhiteSpace(ErrorMessage))
         {
             <div class="empty-state">
                 <p>@ErrorMessage</p>
-                <button type="button" class="secondary-button"
-                        @onclick="LoadAppealRecordsAsync">
+                <button type="button"
+                        class="secondary-button"
+                        @onclick="LoadAppealsAsync">
                     Retry
                 </button>
             </div>
@@ -167,7 +130,6 @@
         else
         {
             <div class="table-wrapper">
-
                 <table>
                     <thead>
                         <tr>
@@ -181,9 +143,8 @@
                             <th>Actions</th>
                         </tr>
                     </thead>
-
                     <tbody>
-                        @if (FilteredAppealRecords.Count == 0)
+                        @if (FilteredAppeals.Count == 0)
                         {
                             <tr>
                                 <td colspan="8" class="empty-state">
@@ -193,131 +154,179 @@
                         }
                         else
                         {
-                            @foreach (var appeal in FilteredAppealRecords)
+                            @foreach (var appeal in FilteredAppeals)
                             {
-                                <tr>
+                                <tr @key="appeal.ExternalId">
                                     <td>
                                         <strong>@appeal.AppealNumber</strong>
-                                        <small>
-                                            Created @appeal.CreatedAtUtc.ToString("dd MMM yyyy")
-                                        </small>
+                                        <small>Created @appeal.CreatedAtUtc.ToString("dd MMM yyyy")</small>
                                     </td>
-
-                                    <td>
-                                        @appeal.DenialExternalId
+                                    <td title="@appeal.DenialExternalId">
+                                        @appeal.DenialExternalId.ToString("D")[..8]
                                     </td>
-
                                     <td>@appeal.AppealLevel</td>
-
                                     <td>@appeal.AppealReason</td>
-
                                     <td>
                                         @(appeal.AppealDeadlineUtc?.ToString("dd MMM yyyy") ?? "—")
                                     </td>
-
                                     <td>
                                         <span class="status @GetStatusClass(appeal.Status)">
                                             @appeal.Status
                                         </span>
                                     </td>
-
                                     <td>
                                         @(string.IsNullOrWhiteSpace(appeal.Decision)
                                             ? "Pending"
                                             : appeal.Decision)
                                     </td>
-
                                     <td class="actions">
-                                        <a href="@($"/appeals/details/{appeal.ExternalId}")">
-                                            View
-                                        </a>
-                                        <a href="@($"/appeals/history/{appeal.ExternalId}")">
-                                            History
-                                        </a>
+                                        <a href="@($"/appeals/{appeal.ExternalId}")">View</a>
+                                        <a href="@($"/appeals/history/{appeal.ExternalId}")">History</a>
                                     </td>
                                 </tr>
                             }
                         }
                     </tbody>
                 </table>
-
             </div>
 
             <div class="table-footer">
-                <span>Showing @FilteredAppealRecords.Count of @AppealRecords.Count loaded appeals</span>
+                <span>
+                    Showing @FilteredAppeals.Count filtered records
+                    from @AppealRecords.Count loaded appeals
+                </span>
+
+                <div class="pagination-actions">
+                    <button type="button"
+                            class="secondary-button"
+                            disabled="@(IsLoading || CurrentPage <= 1)"
+                            @onclick="PreviousPageAsync">
+                        Previous
+                    </button>
+
+                    <span>Page @CurrentPage</span>
+
+                    <button type="button"
+                            class="secondary-button"
+                            disabled="@(IsLoading || !HasNextPage)"
+                            @onclick="NextPageAsync">
+                        Next
+                    </button>
+                </div>
             </div>
         }
-
     </div>
-
 </div>
 
+
 @code {
+    private const int PageSize = 100;
+
     private List<AppealDto> AppealRecords = [];
+    private List<AppealDto> AllAppealRecords = [];
 
-    private string SearchText { get; set; } = string.Empty;
-    private string SelectedStatus { get; set; } = string.Empty;
-    private string SelectedLevel { get; set; } = string.Empty;
+    private string SearchText = "";
+    private string SelectedStatus = "";
+    private string SelectedLevel = "";
 
-    private bool IsLoading { get; set; }
-    private string? ErrorMessage { get; set; }
+    private bool IsLoading;
+    private bool HasNextPage;
+    private string? ErrorMessage;
 
-    private List<AppealDto> FilteredAppealRecords =>
+    private int CurrentPage = 1;
+
+    private List<AppealDto> FilteredAppeals =>
         AppealRecords
-            .Where(appeal =>
+            .Where(x =>
                 string.IsNullOrWhiteSpace(SelectedLevel) ||
-                appeal.AppealLevel.Contains(
+                (x.AppealLevel?.Contains(
                     SelectedLevel,
-                    StringComparison.OrdinalIgnoreCase))
+                    StringComparison.OrdinalIgnoreCase) ?? false))
             .ToList();
 
-    private int FirstLevelCount =>
-        AppealRecords.Count(x => x.AppealLevel.Contains(
-            "First", StringComparison.OrdinalIgnoreCase));
-
-    private int SecondLevelCount =>
-        AppealRecords.Count(x => x.AppealLevel.Contains(
-            "Second", StringComparison.OrdinalIgnoreCase));
-
-    private int ExternalReviewCount =>
-        AppealRecords.Count(x =>
-            x.AppealLevel.Contains("External", StringComparison.OrdinalIgnoreCase) ||
-            x.Status.Contains("External", StringComparison.OrdinalIgnoreCase));
+    // Global metrics based on all available appeals.
+    private int DraftCount =>
+        AllAppealRecords.Count(x => IsStatus(x.Status, "DRAFT"));
 
     private int PendingCount =>
-        AppealRecords.Count(x =>
-            x.Status.Contains("Pending", StringComparison.OrdinalIgnoreCase));
+        AllAppealRecords.Count(x => IsStatus(x.Status, "SUBMITTED"));
 
-    private int DueSoonCount =>
-        AppealRecords.Count(x =>
-            x.AppealDeadlineUtc.HasValue &&
-            x.AppealDeadlineUtc.Value >= DateTime.UtcNow &&
-            x.AppealDeadlineUtc.Value <= DateTime.UtcNow.AddDays(7));
+    private int ApprovedCount =>
+        AllAppealRecords.Count(IsApproved);
+
+    private int DeniedCount =>
+        AllAppealRecords.Count(IsDenied);
+
+    private int OverdueCount =>
+        AllAppealRecords.Count(IsOverdue);
 
     protected override async Task OnInitializedAsync()
     {
-        await LoadAppealRecordsAsync();
+        await LoadAppealsAsync();
     }
 
-    private async Task LoadAppealRecordsAsync()
+    private async Task HandleSearchKeyDown(
+        Microsoft.AspNetCore.Components.Web.KeyboardEventArgs args)
     {
+        if (args.Key == "Enter")
+        {
+            await ApplyFiltersAsync();
+        }
+    }
+
+    private async Task ApplyFiltersAsync()
+    {
+        CurrentPage = 1;
+        await LoadAppealsAsync();
+    }
+
+    private async Task PreviousPageAsync()
+    {
+        if (CurrentPage <= 1 || IsLoading)
+            return;
+
+        CurrentPage--;
+        await LoadAppealsAsync();
+    }
+
+    private async Task NextPageAsync()
+    {
+        if (!HasNextPage || IsLoading)
+            return;
+
+        CurrentPage++;
+        await LoadAppealsAsync();
+    }
+
+    private async Task LoadAppealsAsync()
+    {
+        if (IsLoading)
+            return;
+
         IsLoading = true;
         ErrorMessage = null;
 
         try
         {
-            var result = await AppealApiService.GetAppealsAsync(
-                search: SearchText,
+            // Load the requested table page using active filters.
+            var pageResult = await AppealApiService.GetAppealsAsync(
+                search: SearchText.Trim(),
                 status: SelectedStatus,
-                page: 1,
-                pageSize: 100);
+                page: CurrentPage,
+                pageSize: PageSize);
 
-            AppealRecords = result ?? [];
+            AppealRecords = pageResult?.ToList() ?? [];
+            HasNextPage = AppealRecords.Count == PageSize;
+
+            // Load all appeals independently for global dashboard metrics.
+            await LoadAllAppealsForMetricsAsync();
         }
         catch (Exception ex)
         {
+            ErrorMessage = $"Unable to load appeals. {ex.Message}";
             AppealRecords = [];
-            ErrorMessage = $"Unable to load appeals: {ex.Message}";
+            AllAppealRecords = [];
+            HasNextPage = false;
         }
         finally
         {
@@ -325,19 +334,80 @@
         }
     }
 
-    private static string GetStatusClass(string status)
+    private async Task LoadAllAppealsForMetricsAsync()
     {
-        return status.ToLowerInvariant() switch
+        var allRecords = new List<AppealDto>();
+        var loadedIds = new HashSet<Guid>();
+
+        var page = 1;
+
+        while (true)
         {
-            var value when value.Contains("approved") => "approved",
-            var value when value.Contains("denied") => "denied",
-            var value when value.Contains("submitted") => "submitted",
-            var value when value.Contains("external") => "external",
-            var value when value.Contains("pending") => "pending",
+            var result = await AppealApiService.GetAppealsAsync(
+                search: null,
+                status: null,
+                page: page,
+                pageSize: PageSize);
+
+            var batch = result?.ToList() ?? [];
+
+            if (batch.Count == 0)
+                break;
+
+            foreach (var appeal in batch)
+            {
+                if (loadedIds.Add(appeal.ExternalId))
+                    allRecords.Add(appeal);
+            }
+
+            if (batch.Count < PageSize)
+                break;
+
+            page++;
+        }
+
+        AllAppealRecords = allRecords;
+    }
+
+    private static bool IsApproved(AppealDto appeal) =>
+        IsStatus(appeal.Status, "APPROVED") ||
+        IsStatus(appeal.Decision, "APPROVED");
+
+    private static bool IsDenied(AppealDto appeal) =>
+        IsStatus(appeal.Status, "DENIED") ||
+        IsStatus(appeal.Decision, "DENIED");
+
+    private static bool IsStatus(string? status, string expected)
+    {
+        return string.Equals(
+            status?.Trim().Replace("_", " "),
+            expected.Trim().Replace("_", " "),
+            StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsOverdue(AppealDto appeal)
+    {
+        if (!appeal.AppealDeadlineUtc.HasValue ||
+            appeal.AppealDeadlineUtc.Value.Date >= DateTime.UtcNow.Date)
+        {
+            return false;
+        }
+
+        return !IsStatus(appeal.Status, "APPROVED") &&
+               !IsStatus(appeal.Status, "DENIED") &&
+               !IsStatus(appeal.Status, "DECIDED") &&
+               !IsStatus(appeal.Status, "WITHDRAWN");
+    }
+
+    private static string GetStatusClass(string? status) =>
+        status?.Trim().ToLowerInvariant() switch
+        {
+            var s when s?.Contains("approved") == true => "approved",
+            var s when s?.Contains("denied") == true => "denied",
+            var s when s?.Contains("submitted") == true => "submitted",
+            var s when s?.Contains("external") == true => "external",
+            var s when s?.Contains("withdrawn") == true => "denied",
+            var s when s?.Contains("draft") == true => "pending",
             _ => "pending"
         };
-    }
 }
-
-
-

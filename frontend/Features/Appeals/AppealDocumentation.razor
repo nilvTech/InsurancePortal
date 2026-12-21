@@ -1,135 +1,246 @@
-@page "/appeals/documentation/{AppealId}"
-
-@code {
-    [Parameter]
-    public string? AppealId { get; set; }
-}
+﻿
+@page "/appeals/documentation/{AppealId:guid}"
+@using insureflow_portal.Models.Appeals
+@using insureflow_portal.Services.Appeals
+@inject IAppealApiService AppealApi
 
 <PageTitle>Appeal Documentation</PageTitle>
 
 <div class="appeal-page">
-
     <div class="page-header">
         <div>
             <div class="eyebrow">APPEAL WORKSPACE</div>
             <h1>Documentation</h1>
-            <p>Manage required documentation before appeal submission.</p>
+            <p>Register and review documentation associated with this appeal.</p>
         </div>
-
-        <a href="/appeals/details/100245" class="secondary-button">Back to Appeal</a>
+        <a href="@($"/appeals/{AppealId}")" class="secondary-button">
+            Back to Appeal
+        </a>
     </div>
 
     <div class="summary-grid">
-
         <div class="summary-card">
-            <span>Required</span>
-            <strong>5</strong>
-            <small>Documents</small>
+            <span>Registered Documents</span>
+            <strong>@Documents.Count</strong>
+            <small>API records</small>
         </div>
-
-        <div class="summary-card">
-            <span>Received</span>
-            <strong>4</strong>
-            <small>Documents</small>
-        </div>
-
-        <div class="summary-card">
-            <span>Verified</span>
-            <strong>3</strong>
-            <small>Documents</small>
-        </div>
-
-        <div class="summary-card warning-card">
-            <span>Missing</span>
-            <strong>1</strong>
-            <small>Authorization document</small>
-        </div>
-
     </div>
 
     <div class="content-card">
-
         <div class="card-header">
             <div>
-                <h2>Documentation Checklist</h2>
-                <p>Required documentation for APL-100245.</p>
+                <h2>Add Documentation</h2>
+                <p>Register a document and its storage reference.</p>
             </div>
         </div>
 
-        <div class="table-wrapper">
+        <div class="form-grid">
+            <div class="form-group">
+                <label>Document Title</label>
+                <input @bind="DocumentTitle"
+                       disabled="@IsSaving"
+                       placeholder="Enter document title" />
+            </div>
 
-            <table>
+            <div class="form-group">
+                <label>Document Type</label>
+                <input @bind="DocumentType"
+                       disabled="@IsSaving"
+                       placeholder="Clinical Notes, EOB, Medical Record..." />
+            </div>
 
-                <thead>
-                    <tr>
-                        <th>Document</th>
-                        <th>Required</th>
-                        <th>Received</th>
-                        <th>Date</th>
-                        <th>Verified By</th>
-                        <th>Status</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
+            <div class="form-group">
+                <label>Description</label>
+                <input @bind="Description"
+                       disabled="@IsSaving"
+                       placeholder="Enter document description" />
+            </div>
 
-                <tbody>
-
-                    <tr>
-                        <td><strong>Clinical Notes</strong><small>Provider documentation</small></td>
-                        <td>Yes</td>
-                        <td>Yes</td>
-                        <td>Sep 08</td>
-                        <td>Sarah Wilson</td>
-                        <td><span class="status complete">Complete</span></td>
-                        <td><a href="/appeals/attachments/100245">View</a></td>
-                    </tr>
-
-                    <tr>
-                        <td><strong>Medical Records</strong><small>Patient records</small></td>
-                        <td>Yes</td>
-                        <td>Yes</td>
-                        <td>Sep 08</td>
-                        <td>Sarah Wilson</td>
-                        <td><span class="status complete">Complete</span></td>
-                        <td><a href="/appeals/attachments/100245">View</a></td>
-                    </tr>
-
-                    <tr>
-                        <td><strong>EOB</strong><small>Explanation of Benefits</small></td>
-                        <td>Yes</td>
-                        <td>Yes</td>
-                        <td>Sep 08</td>
-                        <td>Sarah Wilson</td>
-                        <td><span class="status complete">Complete</span></td>
-                        <td><a href="/appeals/attachments/100245">View</a></td>
-                    </tr>
-
-                    <tr>
-                        <td><strong>Authorization</strong><small>Prior authorization</small></td>
-                        <td>Yes</td>
-                        <td>No</td>
-                        <td>-</td>
-                        <td>-</td>
-                        <td><span class="status missing">Missing</span></td>
-                        <td><a href="/appeals/attachments/100245">Upload</a></td>
-                    </tr>
-
-                    <tr>
-                        <td><strong>Referral</strong><small>Specialist referral</small></td>
-                        <td>No</td>
-                        <td>No</td>
-                        <td>-</td>
-                        <td>-</td>
-                        <td><span class="status optional">Not Required</span></td>
-                        <td>-</td>
-                    </tr>
-
-                </tbody>
-
-            </table>
-
+            <div class="form-group">
+                <label>Storage Reference</label>
+                <input @bind="StorageReference"
+                       disabled="@IsSaving"
+                       placeholder="Enter storage reference" />
+            </div>
         </div>
 
+        <div class="form-actions">
+            <button class="primary-button"
+                    disabled="@IsSaving || !CanAdd"
+                    @onclick="AddAsync">
+                @(IsSaving ? "Saving..." : "Add Documentation")
+            </button>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(Message))
+        {
+            <p>@Message</p>
+        }
     </div>
 
+    <div class="content-card">
+        <div class="card-header">
+            <div>
+                <h2>Documentation Records</h2>
+                <p>Documents returned by the Appeals API.</p>
+            </div>
+        </div>
+
+        @if (IsLoading)
+        {
+            <div class="empty-state">Loading documentation...</div>
+        }
+        else if (!string.IsNullOrWhiteSpace(ErrorMessage))
+        {
+            <div class="empty-state">
+                @ErrorMessage
+                <button class="secondary-button" @onclick="LoadAsync">
+                    Retry
+                </button>
+            </div>
+        }
+        else if (Documents.Count == 0)
+        {
+            <div class="empty-state">
+                No documentation has been registered for this appeal.
+            </div>
+        }
+        else
+        {
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Title</th>
+                            <th>Type</th>
+                            <th>Description</th>
+                            <th>Storage Reference</th>
+                            <th>Created</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var doc in Documents)
+                        {
+                            <tr>
+                                <td><strong>@doc.DocumentTitle</strong></td>
+                                <td>@doc.DocumentType</td>
+                                <td>@(doc.Description ?? "—")</td>
+                                <td>@(doc.StorageReference ?? "—")</td>
+                                <td>@doc.CreatedAtUtc.ToString("dd MMM yyyy HH:mm")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
 </div>
+
+@code {
+    [Parameter]
+    public Guid AppealId { get; set; }
+
+    private List<AppealDocumentationDto> Documents = [];
+
+    private string DocumentTitle = "";
+    private string DocumentType = "";
+    private string? Description;
+    private string? StorageReference;
+
+    private bool IsLoading;
+    private bool IsSaving;
+
+    private string? ErrorMessage;
+    private string? Message;
+
+    private bool CanAdd =>
+        !string.IsNullOrWhiteSpace(DocumentTitle) &&
+        !string.IsNullOrWhiteSpace(DocumentType);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        IsLoading = true;
+        ErrorMessage = null;
+
+        try
+        {
+            var result = await AppealApi.GetDocumentationAsync(AppealId);
+            Documents = result?.ToList() ?? [];
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Unable to load documentation: {ex.Message}";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private async Task AddAsync()
+    {
+        if (IsSaving || !CanAdd)
+            return;
+
+        Message = null;
+
+        if (string.IsNullOrWhiteSpace(DocumentTitle))
+        {
+            Message = "Document title is required.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(DocumentType))
+        {
+            Message = "Document type is required.";
+            return;
+        }
+
+        IsSaving = true;
+
+        try
+        {
+            var request = new AppealDocumentationRequestDto(
+                DocumentTitle.Trim(),
+                DocumentType.Trim(),
+                string.IsNullOrWhiteSpace(Description)
+                    ? null
+                    : Description.Trim(),
+                string.IsNullOrWhiteSpace(StorageReference)
+                    ? null
+                    : StorageReference.Trim());
+
+            var result = await AppealApi.AddDocumentationAsync(
+                AppealId,
+                request);
+
+            if (result is null)
+            {
+                Message = "The API did not return the created documentation.";
+                return;
+            }
+
+            DocumentTitle = "";
+            DocumentType = "";
+            Description = "";
+            StorageReference = "";
+
+            Message = "Documentation registered successfully.";
+
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Message = $"Unable to add documentation: {ex.Message}";
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
+}

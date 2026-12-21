@@ -1,4 +1,3 @@
-
 using InsureFlow.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -32,13 +31,16 @@ public sealed class AppealHistoryConfiguration
             .HasColumnName("appeal_id")
             .IsRequired();
 
-        // The existing table stores the resulting appeal status.
+        builder.Property(x => x.FromStatus)
+            .HasColumnName("from_status")
+            .HasMaxLength(30)
+            .IsRequired();
+
         builder.Property(x => x.ActivityType)
             .HasColumnName("to_status")
             .HasMaxLength(30)
             .IsRequired();
 
-        // The existing table stores the status-change note.
         builder.Property(x => x.Description)
             .HasColumnName("note")
             .HasMaxLength(1000)

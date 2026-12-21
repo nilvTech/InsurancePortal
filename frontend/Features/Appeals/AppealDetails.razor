@@ -1,176 +1,360 @@
-@page "/appeals/details/{AppealId}"
+﻿
+@page "/appeals/{AppealId:guid}"
+@page "/appeals/details/{AppealId:guid}"
 
-@code {
-    [Parameter]
-    public string? AppealId { get; set; }
-}
+@using insureflow_portal.Models.Appeals
+@using insureflow_portal.Services.Appeals
+
+@inject IAppealApiService AppealApi
 
 <PageTitle>Appeal Details</PageTitle>
 
 <div class="appeal-page">
 
-    <div class="page-header">
+    @if (IsLoading)
+    {
+        <div class="empty-state">
+            Loading appeal details...
+        </div>
+    }
+    else if (!string.IsNullOrWhiteSpace(ErrorMessage))
+    {
+        <div class="content-card">
+            <div class="empty-state">
+                <p>@ErrorMessage</p>
 
-        <div>
-            <div class="eyebrow">APPEAL WORKSPACE</div>
-            <h1>Appeal #APL-100245</h1>
-            <p>Claim #CLM-100245 · Denial #DN-100245</p>
+                <button type="button"
+                        class="secondary-button"
+                        @onclick="LoadAsync">
+                    Retry
+                </button>
+
+                <a href="/appeals" class="secondary-button">
+                    Back to Appeals
+                </a>
+            </div>
+        </div>
+    }
+    else if (Appeal is not null)
+    {
+        <div class="page-header">
+            <div>
+                <div class="eyebrow">APPEAL WORKSPACE</div>
+                <h1>Appeal #@Appeal.AppealNumber</h1>
+                <p>Appeal details, submission, decisions and deadlines.</p>
+            </div>
+
+            <div class="header-actions">
+                @if (IsDraft)
+                {
+                    <a href="@($"/appeals/submission/{AppealId}")"
+                       class="primary-button">
+                        Submit Appeal
+                    </a>
+                }
+
+                <a href="/appeals" class="secondary-button">
+                    Back to Appeals
+                </a>
+            </div>
         </div>
 
-        <div class="header-actions">
-            <a href="/appeals/submission/100245" class="primary-button">Submit Appeal</a>
-            <a href="/appeals" class="secondary-button">Back</a>
+        <div class="summary-grid">
+
+            <div class="summary-card">
+                <span>Appeal Number</span>
+                <strong>@Appeal.AppealNumber</strong>
+                <small>Appeal reference</small>
+            </div>
+
+            <div class="summary-card">
+                <span>Appeal Level</span>
+                <strong>@Appeal.AppealLevel</strong>
+                <small>Review level</small>
+            </div>
+
+            <div class="summary-card">
+                <span>Status</span>
+                <strong>@Appeal.Status</strong>
+                <small>Current appeal status</small>
+            </div>
+
+            <div class="summary-card">
+                <span>Deadline</span>
+                <strong>
+                    @(Appeal.AppealDeadlineUtc?.ToString("dd MMM yyyy") ?? "Not set")
+                </strong>
+                <small class="@(IsOverdue ? "danger-text" : "")">
+                    @DeadlineDescription
+                </small>
+            </div>
+
         </div>
 
-    </div>
+        <div class="status-banner">
+            <div>
+                <span>Current Status</span>
+                <strong>@Appeal.Status</strong>
+            </div>
 
-    <div class="summary-grid">
+            <div class="banner-actions">
+                <a href="@($"/appeals/documentation/{AppealId}")">
+                    Documentation
+                </a>
 
-        <div class="summary-card">
-            <span>Patient</span>
-            <strong>John Smith</strong>
-            <small>MRN-100245</small>
+                <a href="@($"/appeals/attachments/{AppealId}")">
+                    Attachments
+                </a>
+
+                <a href="@($"/appeals/history/{AppealId}")">
+                    History
+                </a>
+            </div>
         </div>
 
-        <div class="summary-card">
-            <span>Payer</span>
-            <strong>Aetna</strong>
-            <small>AET4589217</small>
-        </div>
+        <div class="content-card">
 
-        <div class="summary-card">
-            <span>Appeal Level</span>
-            <strong>First Level</strong>
-            <small>Medical Necessity</small>
-        </div>
+            <div class="tab-navigation">
+                <a class="active"
+                   href="@($"/appeals/details/{AppealId}")">
+                    Overview
+                </a>
 
-        <div class="summary-card">
-            <span>Deadline</span>
-            <strong>Sep 20</strong>
-            <small class="danger-text">12 days remaining</small>
-        </div>
+                <a href="@($"/appeals/documentation/{AppealId}")">
+                    Documentation
+                </a>
 
-    </div>
+                <a href="@($"/appeals/attachments/{AppealId}")">
+                    Attachments
+                </a>
 
-    <div class="status-banner">
-        <div>
-            <span>Current Status</span>
-            <strong>Pending Review</strong>
-        </div>
+                <a href="@($"/appeals/submission/{AppealId}")">
+                    Submission
+                </a>
 
-        <div class="banner-actions">
-            <a href="/appeals/documentation/100245">Documentation</a>
-            <a href="/appeals/attachments/100245">Attachments</a>
-            <a href="/appeals/history/100245">History</a>
-        </div>
-    </div>
+                <a href="@($"/appeals/history/{AppealId}")">
+                    History
+                </a>
 
-    <div class="content-card">
+                <a href="@($"/appeals/decision/{AppealId}")">
+                    Decision
+                </a>
 
-        <div class="tab-navigation">
-            <a class="active" href="/appeals/details/100245">Overview</a>
-            <a href="/appeals/documentation/100245">Documentation</a>
-            <a href="/appeals/attachments/100245">Attachments</a>
-            <a href="/appeals/submission/100245">Submission</a>
-            <a href="/appeals/history/100245">History</a>
-            <a href="/appeals/decision/100245">Decision</a>
-            <a href="/appeals/external-review/100245">External Review</a>
-            <a href="/appeals/notifications/100245">Notifications</a>
-        </div>
+                <a href="@($"/appeals/external-review/{AppealId}")">
+                    External Review
+                </a>
 
-        <div class="detail-grid">
+                <a href="@($"/appeals/notifications/{AppealId}")">
+                    Notifications
+                </a>
+            </div>
 
-            <div class="detail-section">
+            <div class="detail-grid">
 
-                <h2>Appeal Information</h2>
+                <div class="detail-section">
+                    <h2>Appeal Information</h2>
 
-                <div class="detail-list">
+                    <div class="detail-list">
 
-                    <div>
-                        <span>Appeal Number</span>
-                        <strong>APL-100245</strong>
+                        <div>
+                            <span>Appeal Number</span>
+                            <strong>@Appeal.AppealNumber</strong>
+                        </div>
+
+                        <div>
+                            <span>Appeal Level</span>
+                            <strong>@Appeal.AppealLevel</strong>
+                        </div>
+
+                        <div>
+                            <span>Appeal Reason</span>
+                            <strong>@Appeal.AppealReason</strong>
+                        </div>
+
+                        <div>
+                            <span>Created Date</span>
+                            <strong>
+                                @Appeal.CreatedAtUtc.ToString("dd MMM yyyy")
+                            </strong>
+                        </div>
+
+                        <div>
+                            <span>Submitted Date</span>
+                            <strong>
+                                @(Appeal.SubmittedAtUtc?.ToString("dd MMM yyyy") ?? "Not submitted")
+                            </strong>
+                        </div>
+
+                        <div>
+                            <span>Deadline</span>
+                            <strong>
+                                @(Appeal.AppealDeadlineUtc?.ToString("dd MMM yyyy") ?? "Not set")
+                            </strong>
+                        </div>
+
                     </div>
+                </div>
 
-                    <div>
-                        <span>Appeal Level</span>
-                        <strong>First Level</strong>
+                <div class="detail-section">
+                    <h2>Denial Reference</h2>
+
+                    <div class="detail-list">
+
+                        <div>
+                            <span>Denial Reference ID</span>
+                            <strong title="@Appeal.DenialExternalId">
+                                @Appeal.DenialExternalId
+                            </strong>
+                        </div>
+
+                        <div>
+                            <span>Appeal Status</span>
+                            <strong>@Appeal.Status</strong>
+                        </div>
+
+                        <div>
+                            <span>Last Updated</span>
+                            <strong>
+                                @(Appeal.UpdatedAtUtc?.ToString("dd MMM yyyy") ?? "Not available")
+                            </strong>
+                        </div>
+
+                        <div>
+                            <span>Withdrawn Date</span>
+                            <strong>
+                                @(Appeal.WithdrawnAtUtc?.ToString("dd MMM yyyy") ?? "—")
+                            </strong>
+                        </div>
+
                     </div>
-
-                    <div>
-                        <span>Reason</span>
-                        <strong>Medical Necessity</strong>
-                    </div>
-
-                    <div>
-                        <span>Payer</span>
-                        <strong>Aetna</strong>
-                    </div>
-
-                    <div>
-                        <span>Submission Date</span>
-                        <strong>Sep 08, 2026</strong>
-                    </div>
-
-                    <div>
-                        <span>Deadline</span>
-                        <strong>Sep 20, 2026</strong>
-                    </div>
-
                 </div>
 
             </div>
 
             <div class="detail-section">
-
-                <h2>Claim Information</h2>
+                <h2>Decision Information</h2>
 
                 <div class="detail-list">
 
                     <div>
-                        <span>Claim Number</span>
-                        <strong>CLM-100245</strong>
+                        <span>Decision</span>
+                        <strong>
+                            @(string.IsNullOrWhiteSpace(Appeal.Decision)
+                                ? "Pending"
+                                : Appeal.Decision)
+                        </strong>
                     </div>
 
                     <div>
-                        <span>Denied Amount</span>
-                        <strong>$575.00</strong>
-                    </div>
-
-                    <div>
-                        <span>CPT</span>
-                        <strong>99214</strong>
-                    </div>
-
-                    <div>
-                        <span>ICD-10</span>
-                        <strong>E11.9</strong>
-                    </div>
-
-                    <div>
-                        <span>Provider</span>
-                        <strong>Dr. Michael Brown</strong>
-                    </div>
-
-                    <div>
-                        <span>Location</span>
-                        <strong>Downtown Medical Center</strong>
+                        <span>Decision Date</span>
+                        <strong>
+                            @(Appeal.DecisionAtUtc?.ToString("dd MMM yyyy") ?? "—")
+                        </strong>
                     </div>
 
                 </div>
 
+                @if (!string.IsNullOrWhiteSpace(Appeal.DecisionNotes))
+                {
+                    <p>@Appeal.DecisionNotes</p>
+                }
+            </div>
+
+            <div class="note-section">
+                <h2>Appeal Rationale</h2>
+
+                <p>
+                    @(string.IsNullOrWhiteSpace(Appeal.AppealNotes)
+                        ? "No appeal notes have been recorded."
+                        : Appeal.AppealNotes)
+                </p>
             </div>
 
         </div>
-
-        <div class="note-section">
-            <h2>Appeal Rationale</h2>
-            <p>
-                The claim was denied for medical necessity. The provider has submitted
-                clinical documentation demonstrating that the services were medically
-                necessary based on the patient's documented condition.
-            </p>
-        </div>
-
-    </div>
+    }
 
 </div>
+
+@code {
+    [Parameter]
+    public Guid AppealId { get; set; }
+
+    private AppealDto? Appeal;
+
+    private bool IsLoading;
+    private string? ErrorMessage;
+
+    private bool IsDraft =>
+        IsStatus(Appeal?.Status, "DRAFT");
+
+    private bool IsOverdue =>
+        Appeal?.AppealDeadlineUtc is DateTime deadline &&
+        deadline.Date < DateTime.UtcNow.Date &&
+        !IsStatus(Appeal.Status, "APPROVED") &&
+        !IsStatus(Appeal.Status, "DENIED") &&
+        !IsStatus(Appeal.Status, "DECIDED") &&
+        !IsStatus(Appeal.Status, "WITHDRAWN");
+
+    private string DeadlineDescription
+    {
+        get
+        {
+            if (Appeal?.AppealDeadlineUtc is not DateTime deadline)
+                return "No deadline recorded";
+
+            var days = (deadline.Date - DateTime.UtcNow.Date).Days;
+
+            if (days < 0)
+                return $"{Math.Abs(days)} days overdue";
+
+            if (days == 0)
+                return "Due today";
+
+            return $"{days} days remaining";
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        IsLoading = true;
+        ErrorMessage = null;
+        Appeal = null;
+
+        try
+        {
+            if (AppealId == Guid.Empty)
+            {
+                ErrorMessage = "A valid appeal ID is required.";
+                return;
+            }
+
+            Appeal = await AppealApi.GetAppealAsync(AppealId);
+
+            if (Appeal is null)
+            {
+                ErrorMessage = "Appeal was not found.";
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Unable to load appeal details: {ex.Message}";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private static bool IsStatus(string? status, string expected)
+    {
+        return string.Equals(
+            status?.Trim().Replace("_", " "),
+            expected.Trim().Replace("_", " "),
+            StringComparison.OrdinalIgnoreCase);
+    }
+}

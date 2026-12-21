@@ -17,7 +17,6 @@ public sealed class AppealsController : ControllerBase
         _appealService = appealService;
     }
 
-    // GET: api/v1/appeals
     [HttpGet]
     [ProducesResponseType(typeof(IReadOnlyList<AppealResponse>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<AppealResponse>>> GetPaged(
@@ -29,17 +28,12 @@ public sealed class AppealsController : ControllerBase
         CancellationToken cancellationToken = default)
     {
         var result = await _appealService.GetPagedAsync(
-            search,
-            status,
-            denialExternalId,
-            page,
-            pageSize,
+            search, status, denialExternalId, page, pageSize,
             cancellationToken);
 
         return Ok(result);
     }
 
-    // GET: api/v1/appeals/external-review
     [HttpGet("external-review")]
     [ProducesResponseType(typeof(IReadOnlyList<AppealExternalReviewResponse>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<AppealExternalReviewResponse>>> GetExternalReviews(
@@ -49,15 +43,11 @@ public sealed class AppealsController : ControllerBase
         CancellationToken cancellationToken = default)
     {
         var result = await _appealService.GetExternalReviewsAsync(
-            status,
-            page,
-            pageSize,
-            cancellationToken);
+            status, page, pageSize, cancellationToken);
 
         return Ok(result);
     }
 
-    // GET: api/v1/appeals/{id}
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof(AppealResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -66,8 +56,7 @@ public sealed class AppealsController : ControllerBase
         CancellationToken cancellationToken)
     {
         var result = await _appealService.GetByExternalIdAsync(
-            id,
-            cancellationToken);
+            id, cancellationToken);
 
         if (result is null)
             return NotFound();
@@ -75,7 +64,6 @@ public sealed class AppealsController : ControllerBase
         return Ok(result);
     }
 
-    // POST: api/v1/appeals
     [HttpPost]
     [ProducesResponseType(typeof(AppealResponse), StatusCodes.Status201Created)]
     public async Task<ActionResult<AppealResponse>> Create(
@@ -83,8 +71,7 @@ public sealed class AppealsController : ControllerBase
         CancellationToken cancellationToken)
     {
         var result = await _appealService.CreateAsync(
-            request,
-            cancellationToken);
+            request, cancellationToken);
 
         return CreatedAtAction(
             nameof(GetById),
@@ -92,7 +79,6 @@ public sealed class AppealsController : ControllerBase
             result);
     }
 
-    // PUT: api/v1/appeals/{id}
     [HttpPut("{id:guid}")]
     [ProducesResponseType(typeof(AppealResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -102,9 +88,7 @@ public sealed class AppealsController : ControllerBase
         CancellationToken cancellationToken)
     {
         var result = await _appealService.UpdateAsync(
-            id,
-            request,
-            cancellationToken);
+            id, request, cancellationToken);
 
         if (result is null)
             return NotFound();
@@ -112,7 +96,6 @@ public sealed class AppealsController : ControllerBase
         return Ok(result);
     }
 
-    // POST: api/v1/appeals/{id}/submit
     [HttpPost("{id:guid}/submit")]
     [ProducesResponseType(typeof(AppealResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -121,8 +104,7 @@ public sealed class AppealsController : ControllerBase
         CancellationToken cancellationToken)
     {
         var result = await _appealService.SubmitAsync(
-            id,
-            cancellationToken);
+            id, cancellationToken);
 
         if (result is null)
             return NotFound();
@@ -130,7 +112,6 @@ public sealed class AppealsController : ControllerBase
         return Ok(result);
     }
 
-    // POST: api/v1/appeals/{id}/withdraw
     [HttpPost("{id:guid}/withdraw")]
     [ProducesResponseType(typeof(AppealResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -139,8 +120,7 @@ public sealed class AppealsController : ControllerBase
         CancellationToken cancellationToken)
     {
         var result = await _appealService.WithdrawAsync(
-            id,
-            cancellationToken);
+            id, cancellationToken);
 
         if (result is null)
             return NotFound();
@@ -148,7 +128,6 @@ public sealed class AppealsController : ControllerBase
         return Ok(result);
     }
 
-    // POST: api/v1/appeals/{id}/decision
     [HttpPost("{id:guid}/decision")]
     [ProducesResponseType(typeof(AppealResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -158,9 +137,7 @@ public sealed class AppealsController : ControllerBase
         CancellationToken cancellationToken)
     {
         var result = await _appealService.RecordDecisionAsync(
-            id,
-            request,
-            cancellationToken);
+            id, request, cancellationToken);
 
         if (result is null)
             return NotFound();
@@ -168,7 +145,6 @@ public sealed class AppealsController : ControllerBase
         return Ok(result);
     }
 
-    // GET: api/v1/appeals/{id}/documentation
     [HttpGet("{id:guid}/documentation")]
     [ProducesResponseType(typeof(IReadOnlyList<AppealDocumentationResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -176,17 +152,16 @@ public sealed class AppealsController : ControllerBase
         Guid id,
         CancellationToken cancellationToken)
     {
-        if (await _appealService.GetByExternalIdAsync(id, cancellationToken) is null)
+        if (await _appealService.GetByExternalIdAsync(
+                id, cancellationToken) is null)
             return NotFound();
 
         var result = await _appealService.GetDocumentationAsync(
-            id,
-            cancellationToken);
+            id, cancellationToken);
 
         return Ok(result);
     }
 
-    // POST: api/v1/appeals/{id}/documentation
     [HttpPost("{id:guid}/documentation")]
     [ProducesResponseType(typeof(AppealDocumentationResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -196,9 +171,7 @@ public sealed class AppealsController : ControllerBase
         CancellationToken cancellationToken)
     {
         var result = await _appealService.AddDocumentationAsync(
-            id,
-            request,
-            cancellationToken);
+            id, request, cancellationToken);
 
         if (result is null)
             return NotFound();
@@ -206,7 +179,6 @@ public sealed class AppealsController : ControllerBase
         return StatusCode(StatusCodes.Status201Created, result);
     }
 
-    // GET: api/v1/appeals/{id}/attachments
     [HttpGet("{id:guid}/attachments")]
     [ProducesResponseType(typeof(IReadOnlyList<AppealAttachmentResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -214,17 +186,16 @@ public sealed class AppealsController : ControllerBase
         Guid id,
         CancellationToken cancellationToken)
     {
-        if (await _appealService.GetByExternalIdAsync(id, cancellationToken) is null)
+        if (await _appealService.GetByExternalIdAsync(
+                id, cancellationToken) is null)
             return NotFound();
 
         var result = await _appealService.GetAttachmentsAsync(
-            id,
-            cancellationToken);
+            id, cancellationToken);
 
         return Ok(result);
     }
 
-    // POST: api/v1/appeals/{id}/attachments
     [HttpPost("{id:guid}/attachments")]
     [ProducesResponseType(typeof(AppealAttachmentResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -234,9 +205,7 @@ public sealed class AppealsController : ControllerBase
         CancellationToken cancellationToken)
     {
         var result = await _appealService.AddAttachmentAsync(
-            id,
-            request,
-            cancellationToken);
+            id, request, cancellationToken);
 
         if (result is null)
             return NotFound();
@@ -244,19 +213,17 @@ public sealed class AppealsController : ControllerBase
         return StatusCode(StatusCodes.Status201Created, result);
     }
 
-    // DELETE: api/v1/appeals/{id}/attachments/{attachmentId}
-    [HttpDelete("{id:guid}/attachments/{attachmentId:guid}")]
+    // Attachment ID is the numeric primary key from appeal_attachments.id.
+    [HttpDelete("{id:guid}/attachments/{attachmentId:long}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> DeleteAttachment(
         Guid id,
-        Guid attachmentId,
+        long attachmentId,
         CancellationToken cancellationToken)
     {
         var deleted = await _appealService.DeleteAttachmentAsync(
-            id,
-            attachmentId,
-            cancellationToken);
+            id, attachmentId, cancellationToken);
 
         if (!deleted)
             return NotFound();
@@ -264,7 +231,6 @@ public sealed class AppealsController : ControllerBase
         return NoContent();
     }
 
-    // POST: api/v1/appeals/{id}/external-review
     [HttpPost("{id:guid}/external-review")]
     [ProducesResponseType(typeof(AppealExternalReviewResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -274,9 +240,7 @@ public sealed class AppealsController : ControllerBase
         CancellationToken cancellationToken)
     {
         var result = await _appealService.CreateExternalReviewAsync(
-            id,
-            request,
-            cancellationToken);
+            id, request, cancellationToken);
 
         if (result is null)
             return NotFound();
@@ -284,7 +248,6 @@ public sealed class AppealsController : ControllerBase
         return StatusCode(StatusCodes.Status201Created, result);
     }
 
-    // GET: api/v1/appeals/{id}/history
     [HttpGet("{id:guid}/history")]
     [ProducesResponseType(typeof(IReadOnlyList<AppealHistoryResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -292,17 +255,16 @@ public sealed class AppealsController : ControllerBase
         Guid id,
         CancellationToken cancellationToken)
     {
-        if (await _appealService.GetByExternalIdAsync(id, cancellationToken) is null)
+        if (await _appealService.GetByExternalIdAsync(
+                id, cancellationToken) is null)
             return NotFound();
 
         var result = await _appealService.GetHistoryAsync(
-            id,
-            cancellationToken);
+            id, cancellationToken);
 
         return Ok(result);
     }
 
-    // GET: api/v1/appeals/{id}/notifications
     [HttpGet("{id:guid}/notifications")]
     [ProducesResponseType(typeof(IReadOnlyList<AppealNotificationResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -310,17 +272,16 @@ public sealed class AppealsController : ControllerBase
         Guid id,
         CancellationToken cancellationToken)
     {
-        if (await _appealService.GetByExternalIdAsync(id, cancellationToken) is null)
+        if (await _appealService.GetByExternalIdAsync(
+                id, cancellationToken) is null)
             return NotFound();
 
         var result = await _appealService.GetNotificationsAsync(
-            id,
-            cancellationToken);
+            id, cancellationToken);
 
         return Ok(result);
     }
 
-    // POST: api/v1/appeals/{id}/notifications/read
     [HttpPost("{id:guid}/notifications/read")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -330,9 +291,7 @@ public sealed class AppealsController : ControllerBase
         CancellationToken cancellationToken)
     {
         var markedCount = await _appealService.MarkNotificationsReadAsync(
-            id,
-            request,
-            cancellationToken);
+            id, request, cancellationToken);
 
         if (markedCount < 0)
             return NotFound();

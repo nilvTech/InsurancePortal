@@ -645,7 +645,7 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("AuthorizationDiagnoses");
+                    b.ToTable("AuthorizationDiagnoses", (string)null);
                 });
 
             modelBuilder.Entity("InsureFlow.Domain.Entities.AuthorizationDocument", b =>
@@ -772,7 +772,7 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("AuthorizationNotes");
+                    b.ToTable("AuthorizationNotes", (string)null);
                 });
 
             modelBuilder.Entity("InsureFlow.Domain.Entities.AuthorizationServiceLine", b =>
@@ -815,7 +815,7 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("AuthorizationServiceLines");
+                    b.ToTable("AuthorizationServiceLines", (string)null);
                 });
 
             modelBuilder.Entity("InsureFlow.Domain.Entities.Claim", b =>

@@ -19,12 +19,8 @@ public sealed class AppealAttachmentConfiguration
             .HasColumnName("id")
             .ValueGeneratedOnAdd();
 
-        builder.Property(x => x.ExternalId)
-            .HasColumnName("external_id")
-            .HasColumnType("char(36)")
-            .IsRequired();
-
-        builder.HasIndex(x => x.ExternalId).IsUnique();
+        // This table does not contain an external_id column.
+        builder.Ignore(x => x.ExternalId);
 
         builder.Property(x => x.TenantId)
             .HasColumnName("tenant_id")
@@ -41,40 +37,27 @@ public sealed class AppealAttachmentConfiguration
 
         builder.Property(x => x.ContentType)
             .HasColumnName("content_type")
-            .HasMaxLength(150)
-            .IsRequired();
+            .HasMaxLength(100);
 
         builder.Property(x => x.FileSizeBytes)
-            .HasColumnName("file_size_bytes")
-            .IsRequired();
+            .HasColumnName("file_size");
 
         builder.Property(x => x.StorageReference)
-            .HasColumnName("storage_reference")
-            .HasMaxLength(1000)
+            .HasColumnName("storage_key")
+            .HasMaxLength(500)
             .IsRequired();
 
         builder.Property(x => x.UploadedAtUtc)
-            .HasColumnName("uploaded_at_utc")
+            .HasColumnName("uploaded_at")
             .HasColumnType("datetime(6)")
             .IsRequired();
 
-        builder.Property(x => x.UploadedByUserId)
-            .HasColumnName("uploaded_by_user_id");
-
-        builder.Property(x => x.CreatedAtUtc)
-            .HasColumnName("created_at_utc")
-            .HasColumnType("datetime(6)")
-            .IsRequired();
-
-        builder.Property(x => x.UpdatedAtUtc)
-            .HasColumnName("updated_at_utc")
-            .HasColumnType("datetime(6)");
-
-        builder.Property(x => x.CreatedByUserId)
-            .HasColumnName("created_by_user_id");
-
-        builder.Property(x => x.UpdatedByUserId)
-            .HasColumnName("updated_by_user_id");
+        // These columns do not exist in the current table.
+        builder.Ignore(x => x.UploadedByUserId);
+        builder.Ignore(x => x.CreatedAtUtc);
+        builder.Ignore(x => x.UpdatedAtUtc);
+        builder.Ignore(x => x.CreatedByUserId);
+        builder.Ignore(x => x.UpdatedByUserId);
 
         builder.HasIndex(x => new
         {
