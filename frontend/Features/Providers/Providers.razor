@@ -1,0 +1,1048 @@
+﻿
+@page "/providers"
+
+@using System.Linq
+@using insureflow_portal.Models.Providers
+@using insureflow_portal.Services.Providers
+@using Microsoft.AspNetCore.Components.Web
+
+@inject IProviderApiService ProviderApi
+
+<PageTitle>Providers | InsureFlow</PageTitle>
+
+<div class="providers-page">
+
+    <div class="page-header">
+        <div>
+            <div class="eyebrow">PROVIDER MANAGEMENT</div>
+            <h1>Providers</h1>
+            <p class="page-description">
+                Manage healthcare providers, credentials and practice information.
+            </p>
+        </div>
+
+        <div class="header-actions">
+            <button type="button"
+                    class="btn-secondary"
+                    @onclick="LoadProvidersAsync"
+                    disabled="@IsLoading">
+                ↻ Refresh
+            </button>
+
+            <button type="button"
+                    class="btn-primary"
+                    @onclick="OpenCreateForm">
+                + Add Provider
+            </button>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+    {
+        <div class="alert alert-error">
+            <span>@ErrorMessage</span>
+            <button type="button" @onclick="ClearError">×</button>
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(SuccessMessage))
+    {
+        <div class="alert alert-success">
+            @SuccessMessage
+        </div>
+    }
+
+    <div class="summary-grid">
+
+        <div class="summary-card">
+            <div class="summary-label">Loaded Providers</div>
+            <div class="summary-value">@ProviderList.Count</div>
+            <div class="summary-note">Providers in current result</div>
+        </div>
+
+        <div class="summary-card">
+            <div class="summary-label">Active Providers</div>
+            <div class="summary-value">@ActiveCount</div>
+            <div class="summary-note">Active in current result</div>
+        </div>
+
+        <div class="summary-card">
+            <div class="summary-label">Inactive Providers</div>
+            <div class="summary-value">@InactiveCount</div>
+            <div class="summary-note">Inactive in current result</div>
+        </div>
+
+        <div class="summary-card">
+            <div class="summary-label">Specialties</div>
+            <div class="summary-value">@SpecialtyCount</div>
+            <div class="summary-note">Distinct specialties in result</div>
+        </div>
+
+    </div>
+
+    <div class="content-card">
+
+        <div class="section-header">
+            <div>
+                <h2>Provider Directory</h2>
+                <p>Search and manage registered providers.</p>
+            </div>
+        </div>
+
+        <div class="filter-bar">
+
+            <div class="search-field">
+                <label for="providerSearch">Search providers</label>
+                <input id="providerSearch"
+                       type="text"
+                       placeholder="Name, NPI, code or specialty..."
+                       @bind="SearchText"
+                       @bind:event="oninput"
+                       @onkeydown="HandleSearchKeyDown" />
+            </div>
+
+            <div class="filter-field">
+                <label for="providerStatus">Status</label>
+                <select id="providerStatus"
+                        @bind="SelectedStatus">
+                    <option value="">All statuses</option>
+                    <option value="ACTIVE">Active</option>
+                    <option value="INACTIVE">Inactive</option>
+                </select>
+            </div>
+
+            <div class="filter-actions">
+                <button type="button"
+                        class="btn-primary"
+                        @onclick="ApplyFiltersAsync"
+                        disabled="@IsLoading">
+                    Search
+                </button>
+
+                <button type="button"
+                        class="btn-text"
+                        @onclick="ResetFiltersAsync"
+                        disabled="@IsLoading">
+                    Clear
+                </button>
+            </div>
+
+        </div>
+
+        @if (IsLoading)
+        {
+            <div class="loading-state">
+                <div class="loading-spinner"></div>
+                <p>Loading providers...</p>
+            </div>
+        }
+        else if (ProviderList.Count == 0)
+        {
+            <div class="empty-state">
+                <div class="empty-icon">♙</div>
+                <h3>No providers found</h3>
+                <p>
+                    No providers match the applied search criteria.
+                    Add a provider or change your filters.
+                </p>
+
+                <button type="button"
+                        class="btn-primary"
+                        @onclick="OpenCreateForm">
+                    Add Provider
+                </button>
+            </div>
+        }
+        else
+        {
+            <div class="table-wrapper">
+                <table class="providers-table">
+                    <thead>
+                        <tr>
+                            <th>Provider</th>
+                            <th>Provider Code</th>
+                            <th>NPI</th>
+                            <th>Specialty</th>
+                            <th>Contact</th>
+                            <th>Status</th>
+                            <th class="actions-column">Actions</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        @foreach (var provider in ProviderList)
+                        {
+                            <tr @key="provider.Id">
+
+                                <td>
+                                    <div class="provider-cell">
+                                        <div class="provider-avatar">
+                                            @GetInitials(provider)
+                                        </div>
+                                        <div>
+                                            <div class="provider-name">
+                                                @GetFullName(provider)
+                                            </div>
+                                            <div class="provider-subtitle">
+                                                @(provider.Credential ?? "Healthcare Provider")
+                                            </div>
+                                        </div>
+                                    </div>
+                                </td>
+
+                                <td>
+                                    <span class="code-value">@provider.Code</span>
+                                </td>
+
+                                <td>@provider.Npi</td>
+
+                                <td>@(provider.Specialty ?? "—")</td>
+
+                                <td>
+                                    <div class="contact-cell">
+                                        <span>@(provider.Email ?? "—")</span>
+                                        <span>@(provider.Phone ?? "")</span>
+                                    </div>
+                                </td>
+
+                                <td>
+                                    <span class="@GetStatusClass(provider.Status)">
+                                        @provider.Status
+                                    </span>
+                                </td>
+
+                                <td>
+                                    <div class="row-actions">
+
+                                        <button type="button"
+                                                class="action-button"
+                                                @onclick="() => ViewProviderAsync(provider.Id)">
+                                            View
+                                        </button>
+
+                                        <button type="button"
+                                                class="action-button"
+                                                @onclick="() => OpenEditForm(provider)">
+                                            Edit
+                                        </button>
+
+                                        @if (!IsInactive(provider.Status))
+                                        {
+                                            <button type="button"
+                                                    class="action-button danger"
+                                                    @onclick="() => RequestDeactivation(provider)">
+                                                Deactivate
+                                            </button>
+                                        }
+
+                                    </div>
+                                </td>
+
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="table-footer">
+                <span>Showing @ProviderList.Count provider(s)</span>
+
+                <span class="pagination-note">
+                    Page @CurrentPage
+                </span>
+
+                <div class="pagination-actions">
+                    <button type="button"
+                            class="btn-secondary btn-small"
+                            @onclick="PreviousPageAsync"
+                            disabled="@(CurrentPage <= 1 || IsLoading)">
+                        Previous
+                    </button>
+
+                    <button type="button"
+                            class="btn-secondary btn-small"
+                            @onclick="NextPageAsync"
+                            disabled="@(!HasNextPage || IsLoading)">
+                        Next
+                    </button>
+                </div>
+            </div>
+        }
+
+    </div>
+
+    @if (ShowForm)
+    {
+        <div class="modal-backdrop" @onclick="CloseForm">
+
+            <div class="provider-modal"
+                 @onclick:stopPropagation="true">
+
+                <div class="modal-header">
+                    <div>
+                        <div class="eyebrow">PROVIDER MANAGEMENT</div>
+                        <h2>@(IsEditMode ? "Edit Provider" : "Add Provider")</h2>
+                        <p>
+                            @(IsEditMode
+                                ? "Update provider profile information."
+                                : "Enter provider registration and contact information.")
+                        </p>
+                    </div>
+
+                    <button type="button"
+                            class="modal-close"
+                            @onclick="CloseForm">
+                        ×
+                    </button>
+                </div>
+
+                <div class="modal-body">
+
+                    @if (!IsEditMode)
+                    {
+                        <div class="form-group">
+                            <label>
+                                Organization ID <span class="required">*</span>
+                            </label>
+                            <input type="text"
+                                   placeholder="Enter organization GUID"
+                                   @bind="Form.OrganizationId" />
+                            <small>
+                                Enter an existing Organization ID from the backend.
+                            </small>
+                        </div>
+
+                        <div class="form-group">
+                            <label>
+                                Provider Code <span class="required">*</span>
+                            </label>
+                            <input type="text"
+                                   placeholder="Example: PRV-001"
+                                   @bind="Form.Code" />
+                        </div>
+
+                        <div class="form-group">
+                            <label>NPI <span class="required">*</span></label>
+                            <input type="text"
+                                   maxlength="10"
+                                   placeholder="10-digit NPI"
+                                   @bind="Form.Npi" />
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="readonly-info">
+                            <div>
+                                <span>Provider Code</span>
+                                <strong>@EditingProvider?.Code</strong>
+                            </div>
+                            <div>
+                                <span>NPI</span>
+                                <strong>@EditingProvider?.Npi</strong>
+                            </div>
+                        </div>
+                    }
+
+                    <div class="form-section-title">Provider Information</div>
+
+                    <div class="form-grid">
+
+                        <div class="form-group">
+                            <label>
+                                First Name <span class="required">*</span>
+                            </label>
+                            <input type="text"
+                                   placeholder="First name"
+                                   @bind="Form.FirstName" />
+                        </div>
+
+                        <div class="form-group">
+                            <label>Middle Name</label>
+                            <input type="text"
+                                   placeholder="Middle name"
+                                   @bind="Form.MiddleName" />
+                        </div>
+
+                        <div class="form-group">
+                            <label>
+                                Last Name <span class="required">*</span>
+                            </label>
+                            <input type="text"
+                                   placeholder="Last name"
+                                   @bind="Form.LastName" />
+                        </div>
+
+                        <div class="form-group">
+                            <label>Credential</label>
+                            <input type="text"
+                                   placeholder="MD, DO, NP, PA..."
+                                   @bind="Form.Credential" />
+                        </div>
+
+                        <div class="form-group">
+                            <label>Specialty</label>
+                            <input type="text"
+                                   placeholder="Example: Cardiology"
+                                   @bind="Form.Specialty" />
+                        </div>
+
+                        <div class="form-group">
+                            <label>Department</label>
+                            <input type="text"
+                                   placeholder="Department"
+                                   @bind="Form.Department" />
+                        </div>
+
+                    </div>
+
+                    <div class="form-section-title">Contact Information</div>
+
+                    <div class="form-grid">
+
+                        <div class="form-group">
+                            <label>Email</label>
+                            <input type="email"
+                                   placeholder="provider@example.com"
+                                   @bind="Form.Email" />
+                        </div>
+
+                        <div class="form-group">
+                            <label>Phone</label>
+                            <input type="text"
+                                   placeholder="Phone number"
+                                   @bind="Form.Phone" />
+                        </div>
+
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(FormError))
+                    {
+                        <div class="alert alert-error form-error">
+                            @FormError
+                        </div>
+                    }
+
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button"
+                            class="btn-secondary"
+                            @onclick="CloseForm"
+                            disabled="@IsSaving">
+                        Cancel
+                    </button>
+
+                    <button type="button"
+                            class="btn-primary"
+                            @onclick="SaveProviderAsync"
+                            disabled="@IsSaving">
+                        @(IsSaving
+                            ? "Saving..."
+                            : IsEditMode ? "Save Changes" : "Create Provider")
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    }
+
+    @if (ShowDetails && SelectedProvider is not null)
+    {
+        <div class="modal-backdrop" @onclick="CloseDetails">
+
+            <div class="provider-modal details-modal"
+                 @onclick:stopPropagation="true">
+
+                <div class="modal-header">
+                    <div>
+                        <div class="eyebrow">PROVIDER PROFILE</div>
+                        <h2>@GetFullName(SelectedProvider)</h2>
+                        <p>Provider information and registration details.</p>
+                    </div>
+
+                    <button type="button"
+                            class="modal-close"
+                            @onclick="CloseDetails">
+                        ×
+                    </button>
+                </div>
+
+                <div class="modal-body">
+
+                    <div class="details-grid">
+
+                        <div class="detail-item">
+                            <span>Provider Code</span>
+                            <strong>@SelectedProvider.Code</strong>
+                        </div>
+
+                        <div class="detail-item">
+                            <span>NPI</span>
+                            <strong>@SelectedProvider.Npi</strong>
+                        </div>
+
+                        <div class="detail-item">
+                            <span>Credential</span>
+                            <strong>@(SelectedProvider.Credential ?? "—")</strong>
+                        </div>
+
+                        <div class="detail-item">
+                            <span>Specialty</span>
+                            <strong>@(SelectedProvider.Specialty ?? "—")</strong>
+                        </div>
+
+                        <div class="detail-item">
+                            <span>Department</span>
+                            <strong>@(SelectedProvider.Department ?? "—")</strong>
+                        </div>
+
+                        <div class="detail-item">
+                            <span>Status</span>
+                            <strong>@SelectedProvider.Status</strong>
+                        </div>
+
+                        <div class="detail-item">
+                            <span>Email</span>
+                            <strong>@(SelectedProvider.Email ?? "—")</strong>
+                        </div>
+
+                        <div class="detail-item">
+                            <span>Phone</span>
+                            <strong>@(SelectedProvider.Phone ?? "—")</strong>
+                        </div>
+
+                        <div class="detail-item full-width">
+                            <span>Organization ID</span>
+                            <strong>@SelectedProvider.OrganizationId</strong>
+                        </div>
+
+                        <div class="detail-item full-width">
+                            <span>Provider ID</span>
+                            <strong>@SelectedProvider.Id</strong>
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button"
+                            class="btn-secondary"
+                            @onclick="CloseDetails">
+                        Close
+                    </button>
+
+                    <button type="button"
+                            class="btn-primary"
+                            @onclick="() => OpenEditForm(SelectedProvider)">
+                        Edit Provider
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    }
+
+    @if (ProviderToDeactivate is not null)
+    {
+        <div class="modal-backdrop" @onclick="CancelDeactivation">
+
+            <div class="confirmation-modal"
+                 @onclick:stopPropagation="true">
+
+                <div class="confirmation-icon">!</div>
+
+                <h2>Deactivate Provider?</h2>
+
+                <p>
+                    Are you sure you want to deactivate
+                    <strong>@GetFullName(ProviderToDeactivate)</strong>?
+                    This action will send a request to the backend.
+                </p>
+
+                @if (!string.IsNullOrWhiteSpace(FormError))
+                {
+                    <div class="alert alert-error">
+                        @FormError
+                    </div>
+                }
+
+                <div class="modal-footer">
+                    <button type="button"
+                            class="btn-secondary"
+                            @onclick="CancelDeactivation"
+                            disabled="@IsSaving">
+                        Cancel
+                    </button>
+
+                    <button type="button"
+                            class="btn-danger"
+                            @onclick="DeactivateProviderAsync"
+                            disabled="@IsSaving">
+                        @(IsSaving ? "Deactivating..." : "Confirm Deactivation")
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    }
+
+</div>
+
+@code {
+    private List<ProviderDto> ProviderList = [];
+
+    private bool IsLoading;
+    private bool IsSaving;
+    private bool ShowForm;
+    private bool ShowDetails;
+    private bool IsEditMode;
+    private bool HasNextPage;
+
+    private int CurrentPage = 1;
+    private const int PageSize = 100;
+
+    // Values currently displayed in the search controls.
+    private string SearchText = string.Empty;
+    private string SelectedStatus = string.Empty;
+
+    // Values actually applied to the API request.
+    private string AppliedSearchText = string.Empty;
+    private string AppliedStatus = string.Empty;
+
+    private string? ErrorMessage;
+    private string? SuccessMessage;
+    private string? FormError;
+
+    private ProviderDto? EditingProvider;
+    private ProviderDto? SelectedProvider;
+    private ProviderDto? ProviderToDeactivate;
+
+    private ProviderFormModel Form = new();
+
+    private int ActiveCount =>
+        ProviderList.Count(p => !IsInactive(p.Status));
+
+    private int InactiveCount =>
+        ProviderList.Count(p => IsInactive(p.Status));
+
+    private int SpecialtyCount =>
+        ProviderList
+            .Where(p => !string.IsNullOrWhiteSpace(p.Specialty))
+            .Select(p => p.Specialty!.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Count();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadProvidersAsync();
+    }
+
+    private async Task LoadProvidersAsync()
+    {
+        IsLoading = true;
+        ErrorMessage = null;
+        SuccessMessage = null;
+
+        try
+        {
+            // Always use applied filters.
+            // Changing the controls alone never changes the API request.
+            var result = await ProviderApi.GetProvidersAsync(
+                search: AppliedSearchText,
+                status: AppliedStatus,
+                page: CurrentPage,
+                pageSize: PageSize);
+
+            ProviderList = result ?? [];
+            HasNextPage = ProviderList.Count == PageSize;
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = GetErrorMessage(
+                ex,
+                "Unable to load providers. Please check the API connection.");
+
+            ProviderList = [];
+            HasNextPage = false;
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private async Task ApplyFiltersAsync()
+    {
+        // Apply the current control values only after Search is clicked.
+        AppliedSearchText = SearchText.Trim();
+        AppliedStatus = SelectedStatus.Trim();
+
+        CurrentPage = 1;
+
+        await LoadProvidersAsync();
+    }
+
+    private async Task ResetFiltersAsync()
+    {
+        SearchText = string.Empty;
+        SelectedStatus = string.Empty;
+
+        AppliedSearchText = string.Empty;
+        AppliedStatus = string.Empty;
+
+        CurrentPage = 1;
+
+        await LoadProvidersAsync();
+    }
+
+    private async Task HandleSearchKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter")
+        {
+            await ApplyFiltersAsync();
+        }
+    }
+
+    private async Task PreviousPageAsync()
+    {
+        if (CurrentPage <= 1)
+            return;
+
+        CurrentPage--;
+        await LoadProvidersAsync();
+    }
+
+    private async Task NextPageAsync()
+    {
+        if (!HasNextPage)
+            return;
+
+        CurrentPage++;
+        await LoadProvidersAsync();
+
+        if (ProviderList.Count == 0 && CurrentPage > 1)
+        {
+            CurrentPage--;
+            await LoadProvidersAsync();
+        }
+    }
+
+    private void OpenCreateForm()
+    {
+        IsEditMode = false;
+        EditingProvider = null;
+        Form = new ProviderFormModel();
+        FormError = null;
+        ShowDetails = false;
+        ShowForm = true;
+    }
+
+    private void OpenEditForm(ProviderDto? provider)
+    {
+        if (provider is null)
+            return;
+
+        IsEditMode = true;
+        EditingProvider = provider;
+
+        Form = new ProviderFormModel
+        {
+            FirstName = provider.FirstName,
+            MiddleName = provider.MiddleName ?? string.Empty,
+            LastName = provider.LastName,
+            Credential = provider.Credential ?? string.Empty,
+            Specialty = provider.Specialty ?? string.Empty,
+            Department = provider.Department ?? string.Empty,
+            Phone = provider.Phone ?? string.Empty,
+            Email = provider.Email ?? string.Empty
+        };
+
+        FormError = null;
+        ShowDetails = false;
+        ShowForm = true;
+    }
+
+    private void CloseForm()
+    {
+        if (IsSaving)
+            return;
+
+        ShowForm = false;
+        FormError = null;
+        EditingProvider = null;
+    }
+
+    private async Task SaveProviderAsync()
+    {
+        FormError = null;
+
+        if (string.IsNullOrWhiteSpace(Form.FirstName))
+        {
+            FormError = "First name is required.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(Form.LastName))
+        {
+            FormError = "Last name is required.";
+            return;
+        }
+
+        if (!IsEditMode)
+        {
+            if (!Guid.TryParse(Form.OrganizationId, out _))
+            {
+                FormError = "Enter a valid Organization ID (GUID).";
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(Form.Code))
+            {
+                FormError = "Provider Code is required.";
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(Form.Npi) ||
+                Form.Npi.Length != 10 ||
+                !Form.Npi.All(char.IsDigit))
+            {
+                FormError = "NPI must contain exactly 10 digits.";
+                return;
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(Form.Email) &&
+            !System.Net.Mail.MailAddress.TryCreate(
+                Form.Email.Trim(),
+                out _))
+        {
+            FormError = "Enter a valid email address.";
+            return;
+        }
+
+        IsSaving = true;
+
+        try
+        {
+            if (IsEditMode)
+            {
+                if (EditingProvider is null)
+                {
+                    FormError = "Provider information is unavailable.";
+                    return;
+                }
+
+                var request = new UpdateProviderRequest(
+                    Form.FirstName.Trim(),
+                    NullIfEmpty(Form.MiddleName),
+                    Form.LastName.Trim(),
+                    NullIfEmpty(Form.Credential),
+                    NullIfEmpty(Form.Specialty),
+                    NullIfEmpty(Form.Department),
+                    NullIfEmpty(Form.Phone),
+                    NullIfEmpty(Form.Email));
+
+                await ProviderApi.UpdateProviderAsync(
+                    EditingProvider.Id,
+                    request);
+
+                SuccessMessage = "Provider updated successfully.";
+            }
+            else
+            {
+                var request = new CreateProviderRequest(
+                    Guid.Parse(Form.OrganizationId),
+                    Form.Code.Trim(),
+                    Form.FirstName.Trim(),
+                    NullIfEmpty(Form.MiddleName),
+                    Form.LastName.Trim(),
+                    NullIfEmpty(Form.Credential),
+                    Form.Npi.Trim(),
+                    NullIfEmpty(Form.Specialty),
+                    NullIfEmpty(Form.Department),
+                    NullIfEmpty(Form.Phone),
+                    NullIfEmpty(Form.Email));
+
+                var created = await ProviderApi.CreateProviderAsync(request);
+
+                if (created is null)
+                {
+                    FormError = "The API did not return the created provider.";
+                    return;
+                }
+
+                SuccessMessage = "Provider created successfully.";
+            }
+
+            ShowForm = false;
+            EditingProvider = null;
+
+            await LoadProvidersAsync();
+        }
+        catch (Exception ex)
+        {
+            FormError = GetErrorMessage(
+                ex,
+                "Unable to save provider. Please try again.");
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
+
+    private async Task ViewProviderAsync(Guid id)
+    {
+        ErrorMessage = null;
+
+        try
+        {
+            SelectedProvider = await ProviderApi.GetProviderByIdAsync(id);
+
+            if (SelectedProvider is null)
+            {
+                ErrorMessage = "Provider details were not returned by the API.";
+                return;
+            }
+
+            ShowDetails = true;
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = GetErrorMessage(
+                ex,
+                "Unable to load provider details.");
+        }
+    }
+
+    private void CloseDetails()
+    {
+        ShowDetails = false;
+        SelectedProvider = null;
+    }
+
+    private void RequestDeactivation(ProviderDto provider)
+    {
+        ProviderToDeactivate = provider;
+        FormError = null;
+    }
+
+    private void CancelDeactivation()
+    {
+        if (IsSaving)
+            return;
+
+        ProviderToDeactivate = null;
+        FormError = null;
+    }
+
+    private async Task DeactivateProviderAsync()
+    {
+        if (ProviderToDeactivate is null)
+            return;
+
+        IsSaving = true;
+        FormError = null;
+
+        try
+        {
+            await ProviderApi.DeactivateProviderAsync(
+                ProviderToDeactivate.Id);
+
+            ProviderToDeactivate = null;
+            SuccessMessage = "Provider deactivated successfully.";
+
+            await LoadProvidersAsync();
+        }
+        catch (Exception ex)
+        {
+            FormError = GetErrorMessage(
+                ex,
+                "Unable to deactivate provider.");
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
+
+    private void ClearError()
+    {
+        ErrorMessage = null;
+    }
+
+    private static string GetFullName(ProviderDto provider)
+    {
+        var first = provider.FirstName?.Trim() ?? string.Empty;
+        var middle = provider.MiddleName?.Trim() ?? string.Empty;
+        var last = provider.LastName?.Trim() ?? string.Empty;
+
+        return string.Join(
+            " ",
+            new[] { first, middle, last }
+                .Where(value => !string.IsNullOrWhiteSpace(value)));
+    }
+
+    private static string GetInitials(ProviderDto provider)
+    {
+        var first = string.IsNullOrWhiteSpace(provider.FirstName)
+            ? string.Empty
+            : provider.FirstName[..1];
+
+        var last = string.IsNullOrWhiteSpace(provider.LastName)
+            ? string.Empty
+            : provider.LastName[..1];
+
+        return (first + last).ToUpperInvariant();
+    }
+
+    private static bool IsInactive(string? status)
+    {
+        return string.Equals(
+            status,
+            "INACTIVE",
+            StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string GetStatusClass(string? status)
+    {
+        return IsInactive(status)
+            ? "status-badge status-inactive"
+            : "status-badge status-active";
+    }
+
+    private static string? NullIfEmpty(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value)
+            ? null
+            : value.Trim();
+    }
+
+    private static string GetErrorMessage(
+        Exception exception,
+        string fallback)
+    {
+        return string.IsNullOrWhiteSpace(exception.Message)
+            ? fallback
+            : exception.Message;
+    }
+
+    private sealed class ProviderFormModel
+    {
+        public string OrganizationId { get; set; } = string.Empty;
+        public string Code { get; set; } = string.Empty;
+        public string Npi { get; set; } = string.Empty;
+
+        public string FirstName { get; set; } = string.Empty;
+        public string MiddleName { get; set; } = string.Empty;
+        public string LastName { get; set; } = string.Empty;
+        public string Credential { get; set; } = string.Empty;
+
+        public string Specialty { get; set; } = string.Empty;
+        public string Department { get; set; } = string.Empty;
+
+        public string Phone { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+    }
+}

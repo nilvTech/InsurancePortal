@@ -1,5 +1,7 @@
+
 using InsureFlow.Application.Persistence;
 using InsureFlow.Domain.Entities;
+using InsureFlow.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace InsureFlow.Infrastructure.Persistence.Repositories;
@@ -22,11 +24,14 @@ public sealed class ProviderRepository : IProviderRepository
         int pageSize,
         CancellationToken cancellationToken = default)
     {
+        // Tenant isolation is automatically applied by the DbContext
+        // global query filter. Do not bypass it here.
         var query = _dbContext.Providers
             .Include(x => x.Organization)
             .AsNoTracking()
             .AsQueryable();
 
+        // Search filters.
         if (!string.IsNullOrWhiteSpace(search))
         {
             var normalizedSearch = search.Trim();
@@ -42,24 +47,42 @@ public sealed class ProviderRepository : IProviderRepository
                  x.Specialty.Contains(normalizedSearch)));
         }
 
+        // Status filter.
+        // Compare the enum directly so EF Core can translate it
+        // using the configured database value conversion.
         if (!string.IsNullOrWhiteSpace(status))
         {
-            query = query.Where(x =>
-                x.Status.ToString() == status.Trim());
+            var normalizedStatus = status.Trim();
+
+            if (!Enum.TryParse<RecordStatus>(
+                    normalizedStatus,
+                    ignoreCase: true,
+                    out var parsedStatus) ||
+                !Enum.IsDefined(typeof(RecordStatus), parsedStatus))
+            {
+                return [];
+            }
+
+            query = query.Where(x => x.Status == parsedStatus);
         }
 
+        // Organization filter.
         if (organizationId.HasValue)
         {
             query = query.Where(x =>
                 x.OrganizationId == organizationId.Value);
         }
 
+        // Pagination safeguards.
+        var normalizedPage = Math.Max(1, page);
+        var normalizedPageSize = Math.Clamp(pageSize, 1, 100);
+
         return await query
             .OrderBy(x => x.LastName)
             .ThenBy(x => x.FirstName)
             .ThenBy(x => x.Code)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
+            .Skip((normalizedPage - 1) * normalizedPageSize)
+            .Take(normalizedPageSize)
             .ToListAsync(cancellationToken);
     }
 

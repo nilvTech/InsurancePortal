@@ -35,8 +35,7 @@ public sealed class ProviderApiService(IApiClient apiClient)
 
         if (organizationId.HasValue)
         {
-            parameters.Add(
-                $"OrganizationId={organizationId.Value}");
+            parameters.Add($"OrganizationId={organizationId.Value}");
         }
 
         return apiClient.GetAsync<List<ProviderDto>>(
@@ -48,4 +47,27 @@ public sealed class ProviderApiService(IApiClient apiClient)
         return apiClient.GetAsync<ProviderDto>(
             $"{BaseEndpoint}/{id}");
     }
+
+    public Task<ProviderDto?> CreateProviderAsync(
+        CreateProviderRequest request)
+    {
+        return apiClient.PostAsync<CreateProviderRequest, ProviderDto>(
+            BaseEndpoint,
+            request);
+    }
+
+    public async Task UpdateProviderAsync(
+        Guid id,
+        UpdateProviderRequest request)
+    {
+        await apiClient.PutAsync<UpdateProviderRequest, ProviderDto>(
+            $"{BaseEndpoint}/{id}",
+            request);
+    }
+
+    public Task DeactivateProviderAsync(Guid id)
+    {
+        return apiClient.DeleteAsync($"{BaseEndpoint}/{id}");
+    }
 }
+
