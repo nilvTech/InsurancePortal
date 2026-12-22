@@ -10,8 +10,7 @@ public sealed class ProviderRepository : IProviderRepository
 {
     private readonly InsureFlowDbContext _dbContext;
 
-    public ProviderRepository(
-        InsureFlowDbContext dbContext)
+    public ProviderRepository(InsureFlowDbContext dbContext)
     {
         _dbContext = dbContext;
     }
@@ -24,14 +23,11 @@ public sealed class ProviderRepository : IProviderRepository
         int pageSize,
         CancellationToken cancellationToken = default)
     {
-        // Tenant isolation is automatically applied by the DbContext
-        // global query filter. Do not bypass it here.
         var query = _dbContext.Providers
             .Include(x => x.Organization)
             .AsNoTracking()
             .AsQueryable();
 
-        // Search filters.
         if (!string.IsNullOrWhiteSpace(search))
         {
             var normalizedSearch = search.Trim();
@@ -47,16 +43,11 @@ public sealed class ProviderRepository : IProviderRepository
                  x.Specialty.Contains(normalizedSearch)));
         }
 
-        // Status filter.
-        // Compare the enum directly so EF Core can translate it
-        // using the configured database value conversion.
         if (!string.IsNullOrWhiteSpace(status))
         {
-            var normalizedStatus = status.Trim();
-
             if (!Enum.TryParse<RecordStatus>(
-                    normalizedStatus,
-                    ignoreCase: true,
+                    status.Trim(),
+                    true,
                     out var parsedStatus) ||
                 !Enum.IsDefined(typeof(RecordStatus), parsedStatus))
             {
@@ -66,14 +57,12 @@ public sealed class ProviderRepository : IProviderRepository
             query = query.Where(x => x.Status == parsedStatus);
         }
 
-        // Organization filter.
         if (organizationId.HasValue)
         {
-            query = query.Where(x =>
-                x.OrganizationId == organizationId.Value);
+            query = query.Where(
+                x => x.OrganizationId == organizationId.Value);
         }
 
-        // Pagination safeguards.
         var normalizedPage = Math.Max(1, page);
         var normalizedPageSize = Math.Clamp(pageSize, 1, 100);
 
@@ -83,6 +72,22 @@ public sealed class ProviderRepository : IProviderRepository
             .ThenBy(x => x.Code)
             .Skip((normalizedPage - 1) * normalizedPageSize)
             .Take(normalizedPageSize)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<Provider>> GetByIdsAsync(
+        IReadOnlyCollection<long> ids,
+        CancellationToken cancellationToken = default)
+    {
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        // The existing tenant query filter remains active.
+        return await _dbContext.Providers
+            .AsNoTracking()
+            .Where(x => ids.Contains(x.Id))
             .ToListAsync(cancellationToken);
     }
 
@@ -113,9 +118,7 @@ public sealed class ProviderRepository : IProviderRepository
         CancellationToken cancellationToken = default)
     {
         return await _dbContext.Providers
-            .AnyAsync(
-                x => x.Code == code,
-                cancellationToken);
+            .AnyAsync(x => x.Code == code, cancellationToken);
     }
 
     public async Task<bool> ExistsByNpiAsync(
@@ -123,9 +126,7 @@ public sealed class ProviderRepository : IProviderRepository
         CancellationToken cancellationToken = default)
     {
         return await _dbContext.Providers
-            .AnyAsync(
-                x => x.Npi == npi,
-                cancellationToken);
+            .AnyAsync(x => x.Npi == npi, cancellationToken);
     }
 
     public async Task AddAsync(
@@ -142,14 +143,12 @@ public sealed class ProviderRepository : IProviderRepository
         CancellationToken cancellationToken = default)
     {
         _dbContext.Providers.Update(provider);
-
         return Task.CompletedTask;
     }
 
     public async Task SaveChangesAsync(
         CancellationToken cancellationToken = default)
     {
-        await _dbContext.SaveChangesAsync(
-            cancellationToken);
+        await _dbContext.SaveChangesAsync(cancellationToken);
     }
 }

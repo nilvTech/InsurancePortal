@@ -1,3 +1,4 @@
+
 namespace InsureFlow.Contracts.Patients;
 
 public sealed record CreatePatientRequest(
@@ -15,4 +16,5 @@ public sealed record CreatePatientRequest(
     string PatientClass,
     string? PreferredPharmacy,
     string? ReferralSource,
-    string? Notes);
+    string? Notes,
+    Guid? ProviderId = null);

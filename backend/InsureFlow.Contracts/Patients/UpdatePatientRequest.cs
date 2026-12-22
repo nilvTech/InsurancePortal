@@ -17,4 +17,5 @@ public sealed record UpdatePatientRequest(
     string? PreferredPharmacy,
     string? ReferralSource,
     string? Notes,
-    string? Status = null);
+    string? Status = null,
+    Guid? ProviderId = null);

@@ -2,12 +2,18 @@
 @page "/patients"
 
 @using insureflow_portal.Models.Patients
+@using insureflow_portal.Models.Insurance
 @using insureflow_portal.Services.Patients
+@using insureflow_portal.Services.Insurance
 @using Microsoft.AspNetCore.Components
 @using Microsoft.AspNetCore.Components.Web
-
+@using insureflow_portal.Models.Providers
+@using insureflow_portal.Services.Providers
 @inject NavigationManager NavigationManager
 @inject IPatientApiService PatientApiService
+@inject IPatientInsuranceApiService PatientInsuranceApiService
+
+@inject IProviderApiService ProviderApiService
 
 <div class="master-page">
 
@@ -49,9 +55,7 @@
     <!-- PATIENT TABLE -->
     <div class="table-card">
 
-        <!-- Horizontal scrolling container -->
         <div class="table-wrapper">
-
             <table>
                 <thead>
                     <tr>
@@ -98,6 +102,8 @@
                     {
                         @foreach (var row in Data)
                         {
+                            var insurance = GetInsuranceForPatient(row.Id);
+
                             <tr @key="row.Id">
                                 <td>
                                     <span class="patient-id">
@@ -135,18 +141,63 @@
 
                                 <td>@row.Gender</td>
 
+                                <!-- PROVIDER -->
                                 <td>
                                     <div class="provider-info">
-                                        <strong>—</strong>
-                                        <small>Not available</small>
+                                        @if (row.ProviderId.HasValue)
+                                        {
+                                            <strong>@row.ProviderName</strong>
+                                            <small>@(row.ProviderSpecialty ?? "Specialty not specified")</small>
+                                        }
+                                        else
+                                        {
+                                            <strong>Not assigned</strong>
+                                        }
                                     </div>
                                 </td>
 
+                                <!-- INSURANCE -->
                                 <td>
-                                    <div class="insurance-info">
-                                        <strong>—</strong>
-                                        <small>Not available</small>
-                                    </div>
+                                    @if (insurance is not null)
+                                    {
+                                        <div class="insurance-info">
+                                            <strong>@insurance.PayerName</strong>
+
+                                            <small>
+                                                @if (!string.IsNullOrWhiteSpace(insurance.InsurancePlanName))
+                                                {
+                                                    @insurance.InsurancePlanName
+                                                }
+                                                else
+                                                {
+                                                    @insurance.CoveragePriority
+                                                    @(" · ")
+                                                    @insurance.InsuranceType
+                                                }
+                                            </small>
+
+                                            @if (!string.IsNullOrWhiteSpace(insurance.MemberId))
+                                            {
+                                                <small>
+                                                    Member: @insurance.MemberId
+                                                </small>
+                                            }
+                                        </div>
+                                    }
+                                    else if (InsuranceLoadFailed)
+                                    {
+                                        <div class="insurance-info">
+                                            <strong>Unavailable</strong>
+                                            <small>Unable to load insurance</small>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="insurance-info">
+                                            <strong>—</strong>
+                                            <small>No insurance record</small>
+                                        </div>
+                                    }
                                 </td>
 
                                 <td>
@@ -175,7 +226,6 @@
                     }
                 </tbody>
             </table>
-
         </div>
 
         <!-- PAGINATION -->
@@ -220,15 +270,20 @@
 @code {
     private List<PatientDto> Data = new();
 
+    private Dictionary<Guid, PatientInsuranceDto> InsuranceByPatient = new();
+
     private string SearchText = string.Empty;
     private string StatusFilter = string.Empty;
 
     private const int PageSize = 10;
     private const int ApiPageSize = PageSize + 1;
+    private const int InsuranceApiPageSize = 100;
 
     private int CurrentPage = 1;
     private bool HasNextPage;
     private bool IsLoading;
+    private bool InsuranceLoaded;
+    private bool InsuranceLoadFailed;
     private string? ErrorMessage;
 
     private int _loadRequestVersion;
@@ -260,6 +315,13 @@
 
             HasNextPage = results.Count > PageSize;
             Data = results.Take(PageSize).ToList();
+
+            // Load insurance independently so an insurance API error
+            // does not prevent the patient list from displaying.
+            await EnsureInsuranceLoadedAsync();
+
+            if (requestVersion != _loadRequestVersion)
+                return;
         }
         catch (Exception ex)
         {
@@ -275,6 +337,72 @@
             if (requestVersion == _loadRequestVersion)
                 IsLoading = false;
         }
+    }
+
+    private async Task EnsureInsuranceLoadedAsync()
+    {
+        if (InsuranceLoaded)
+            return;
+
+        try
+        {
+            var allInsuranceRecords = new List<PatientInsuranceDto>();
+
+            var page = 1;
+
+            while (true)
+            {
+                var records =
+                    await PatientInsuranceApiService.GetPatientInsurancesAsync(
+                        page: page,
+                        pageSize: InsuranceApiPageSize);
+
+                var currentRecords = records ?? new List<PatientInsuranceDto>();
+
+                allInsuranceRecords.AddRange(currentRecords);
+
+                if (currentRecords.Count < InsuranceApiPageSize)
+                    break;
+
+                page++;
+            }
+
+            InsuranceByPatient = allInsuranceRecords
+                .Where(x => x.PatientId != Guid.Empty)
+                .GroupBy(x => x.PatientId)
+                .ToDictionary(
+                    group => group.Key,
+                    group => group
+                        .OrderByDescending(x => x.IsActive)
+                        .ThenBy(x => GetCoveragePriorityOrder(x.CoveragePriority))
+                        .ThenByDescending(x => x.EffectiveDate ?? DateTime.MinValue)
+                        .First());
+
+            InsuranceLoaded = true;
+            InsuranceLoadFailed = false;
+        }
+        catch
+        {
+            InsuranceLoadFailed = true;
+        }
+    }
+
+    private PatientInsuranceDto? GetInsuranceForPatient(Guid patientGuid)
+    {
+        return InsuranceByPatient.TryGetValue(patientGuid, out var insurance)
+            ? insurance
+            : null;
+    }
+
+    private static int GetCoveragePriorityOrder(string? priority)
+    {
+        return priority?.Trim().ToUpperInvariant() switch
+        {
+            "PRIMARY" => 1,
+            "SECONDARY" => 2,
+            "TERTIARY" => 3,
+            _ => 4
+        };
     }
 
     private string? GetApiStatusFilter()

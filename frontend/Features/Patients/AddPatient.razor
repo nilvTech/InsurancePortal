@@ -4,7 +4,11 @@
 
 @using insureflow_portal.Models.Patients
 @using insureflow_portal.Services.Patients
+@using insureflow_portal.Models.Providers
+@using insureflow_portal.Services.Providers
 @using Microsoft.AspNetCore.Components.Web
+
+@inject IProviderApiService ProviderApiService
 @inject NavigationManager NavigationManager
 @inject IPatientApiService PatientService
 
@@ -242,31 +246,47 @@
 
             <div class="form-grid">
                 <label>
-                    Primary Provider *
-                    <select>
-                        <option value="">Select Provider</option>
-                        <option>Dr. Sarah Wilson</option>
-                        <option>Dr. Michael Johnson</option>
-                        <option>Dr. Emily Davis</option>
-                        <option>Dr. Robert Brown</option>
+                    Primary Provider
+                    <select @bind="Form.ProviderId"
+                            disabled="@IsLoadingProviders">
+
+                        <option value="">Not assigned</option>
+
+                        @foreach (var provider in Providers)
+                        {
+                            <option value="@provider.Id">
+                                @GetProviderDisplayName(provider)
+                            </option>
+                        }
                     </select>
+
+                    @if (IsLoadingProviders)
+                    {
+                        <small>Loading providers...</small>
+                    }
+                    else if (!string.IsNullOrWhiteSpace(ProviderLoadError))
+                    {
+                        <small class="save-error">@ProviderLoadError</small>
+                    }
+                    else if (Providers.Count == 0)
+                    {
+                        <small>No providers available.</small>
+                    }
                 </label>
 
                 <label>
                     Provider NPI
-                    <input placeholder="1234567890" />
+                    <input value="@SelectedProvider?.Npi" readonly />
                 </label>
 
                 <label>
                     Specialty
-                    <select>
-                        <option value="">Select Specialty</option>
-                        <option>Primary Care</option>
-                        <option>Cardiology</option>
-                        <option>Orthopedics</option>
-                        <option>Internal Medicine</option>
-                        <option>Pediatrics</option>
-                    </select>
+                    <input value="@SelectedProvider?.Specialty" readonly />
+                </label>
+
+                <label>
+                    Department
+                    <input value="@SelectedProvider?.Department" readonly />
                 </label>
 
                 <label>
@@ -276,17 +296,6 @@
                         <option>Chicago Medical Center</option>
                         <option>Northside Clinic</option>
                         <option>Downtown Health Center</option>
-                    </select>
-                </label>
-
-                <label>
-                    Department
-                    <select>
-                        <option value="">Select Department</option>
-                        <option>Primary Care</option>
-                        <option>Billing</option>
-                        <option>Specialty Care</option>
-                        <option>Outpatient</option>
                     </select>
                 </label>
 
@@ -689,16 +698,29 @@
 
     private PatientForm Form { get; set; } = new();
 
+    private List<ProviderDto> Providers { get; set; } = new();
+
     private bool IsSaving { get; set; }
+
+    private bool IsLoadingProviders { get; set; }
 
     private string? SaveError { get; set; }
 
     private string? SaveSuccess { get; set; }
 
+    private string? ProviderLoadError { get; set; }
+
+    private ProviderDto? SelectedProvider =>
+        Form.ProviderId.HasValue
+            ? Providers.FirstOrDefault(x => x.Id == Form.ProviderId.Value)
+            : null;
+
     protected override async Task OnParametersSetAsync()
     {
         SaveError = null;
         SaveSuccess = null;
+
+        await LoadProvidersAsync();
 
         if (PatientId is not Guid id)
         {
@@ -735,13 +757,53 @@
                 PatientClass = patient.PatientClass ?? "",
                 PreferredPharmacy = patient.PreferredPharmacy ?? "",
                 ReferralSource = patient.ReferralSource ?? "",
-                Notes = patient.Notes ?? ""
+                Notes = patient.Notes ?? "",
+                ProviderId = patient.ProviderId
             };
         }
         catch (Exception ex)
         {
             SaveError = $"Unable to load patient. {ex.Message}";
         }
+    }
+
+    private async Task LoadProvidersAsync()
+    {
+        IsLoadingProviders = true;
+        ProviderLoadError = null;
+
+        try
+        {
+            var result = await ProviderApiService.GetProvidersAsync(
+                status: "Active",
+                page: 1,
+                pageSize: 100);
+
+            Providers = result ?? new List<ProviderDto>();
+        }
+        catch (Exception ex)
+        {
+            Providers = new List<ProviderDto>();
+            ProviderLoadError = $"Unable to load providers: {ex.Message}";
+        }
+        finally
+        {
+            IsLoadingProviders = false;
+        }
+    }
+
+    private static string GetProviderDisplayName(ProviderDto provider)
+    {
+        var name = string.Join(" ", new[]
+        {
+            provider.FirstName,
+            provider.MiddleName,
+            provider.LastName
+        }.Where(x => !string.IsNullOrWhiteSpace(x)));
+
+        return string.IsNullOrWhiteSpace(provider.Credential)
+            ? $"{name} ({provider.Code})"
+            : $"{name}, {provider.Credential} ({provider.Code})";
     }
 
     private void GoToPatients()
@@ -894,6 +956,8 @@
         public string ReferralSource { get; set; } = "";
         public string Notes { get; set; } = "";
 
+        public Guid? ProviderId { get; set; }
+
         public CreatePatientRequest ToCreateRequest()
         {
             return new CreatePatientRequest(
@@ -911,7 +975,8 @@
                 PatientClass,
                 NullIfEmpty(PreferredPharmacy),
                 NullIfEmpty(ReferralSource),
-                NullIfEmpty(Notes));
+                NullIfEmpty(Notes),
+                ProviderId);
         }
 
         public UpdatePatientRequest ToUpdateRequest()
@@ -932,13 +997,12 @@
                 NullIfEmpty(PreferredPharmacy),
                 NullIfEmpty(ReferralSource),
                 NullIfEmpty(Notes),
-                Status);
+                Status,
+                ProviderId);
         }
 
         private static string NormalizeGender(string value)
         {
-            // The current UI's "Declined to Answer" option
-            // is represented by Unknown in the backend enum.
             return value == "Declined to Answer"
                 ? "Unknown"
                 : value.Trim();

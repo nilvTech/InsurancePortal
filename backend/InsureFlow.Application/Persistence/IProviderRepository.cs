@@ -1,3 +1,4 @@
+
 using InsureFlow.Domain.Entities;
 
 namespace InsureFlow.Application.Persistence;
@@ -12,6 +13,10 @@ public interface IProviderRepository
         int pageSize,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<Provider>> GetByIdsAsync(
+        IReadOnlyCollection<long> ids,
+        CancellationToken cancellationToken = default);
+
     Task<Provider?> GetByExternalIdAsync(
         Guid externalId,
         CancellationToken cancellationToken = default);
@@ -19,7 +24,6 @@ public interface IProviderRepository
     Task<Provider?> GetByIdAsync(
         long id,
         CancellationToken cancellationToken = default);
-
 
     Task<bool> ExistsByCodeAsync(
         string code,

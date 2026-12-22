@@ -26,6 +26,7 @@ public sealed class PatientRepository : IPatientRepository
     {
         var query = _dbContext.Patients
             .AsNoTracking()
+            .Include(x => x.Provider)
             .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -46,9 +47,7 @@ public sealed class PatientRepository : IPatientRepository
 
         if (!string.IsNullOrWhiteSpace(status) &&
             Enum.TryParse<PatientStatus>(
-                status.Trim(),
-                true,
-                out var parsedStatus) &&
+                status.Trim(), true, out var parsedStatus) &&
             Enum.IsDefined(parsedStatus))
         {
             query = query.Where(x => x.Status == parsedStatus);
@@ -56,9 +55,7 @@ public sealed class PatientRepository : IPatientRepository
 
         if (!string.IsNullOrWhiteSpace(gender) &&
             Enum.TryParse<PatientGender>(
-                gender.Trim(),
-                true,
-                out var parsedGender) &&
+                gender.Trim(), true, out var parsedGender) &&
             Enum.IsDefined(parsedGender))
         {
             query = query.Where(x => x.Gender == parsedGender);
@@ -66,13 +63,10 @@ public sealed class PatientRepository : IPatientRepository
 
         if (!string.IsNullOrWhiteSpace(patientClass) &&
             Enum.TryParse<PatientClass>(
-                patientClass.Trim(),
-                true,
-                out var parsedPatientClass) &&
+                patientClass.Trim(), true, out var parsedPatientClass) &&
             Enum.IsDefined(parsedPatientClass))
         {
-            query = query.Where(
-                x => x.PatientClass == parsedPatientClass);
+            query = query.Where(x => x.PatientClass == parsedPatientClass);
         }
 
         return await query
@@ -89,6 +83,7 @@ public sealed class PatientRepository : IPatientRepository
         CancellationToken cancellationToken = default)
     {
         return await _dbContext.Patients
+            .Include(x => x.Provider)
             .FirstOrDefaultAsync(
                 x => x.ExternalId == externalId,
                 cancellationToken);
@@ -99,6 +94,7 @@ public sealed class PatientRepository : IPatientRepository
         CancellationToken cancellationToken = default)
     {
         return await _dbContext.Patients
+            .Include(x => x.Provider)
             .FirstOrDefaultAsync(
                 x => x.Id == id,
                 cancellationToken);

@@ -82,6 +82,8 @@
     cursor: pointer;
     box-shadow: 0 3px 7px rgba(0, 128, 128, 0.15);
     transition: all 0.2s ease;
+        text-decoration: none !important;
+
 }
 
 .primary-button:hover {
@@ -89,10 +91,14 @@
     border-color: #006f6f;
     transform: translateY(-1px);
     box-shadow: 0 5px 12px rgba(0, 128, 128, 0.22);
+        text-decoration: none !important;
+
 }
 
 .primary-button:active {
     transform: translateY(0);
+        text-decoration: none !important;
+
 }
 
 

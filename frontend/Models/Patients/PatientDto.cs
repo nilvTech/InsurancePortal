@@ -23,4 +23,7 @@ public sealed record PatientDto(
     string FinancialAssistance,
     string? Notes,
     DateTime CreatedAtUtc,
-    DateTime? UpdatedAtUtc);
+    DateTime? UpdatedAtUtc,
+    Guid? ProviderId = null,
+    string? ProviderName = null,
+    string? ProviderSpecialty = null);

@@ -16,7 +16,8 @@ public sealed record CreatePatientRequest(
     string PatientClass,
     string? PreferredPharmacy,
     string? ReferralSource,
-    string? Notes);
+    string? Notes,
+    Guid? ProviderId = null);
 
 public sealed record UpdatePatientRequest(
     string PatientId,
@@ -34,4 +35,5 @@ public sealed record UpdatePatientRequest(
     string? PreferredPharmacy,
     string? ReferralSource,
     string? Notes,
-    string? Status = null);
+    string? Status = null,
+    Guid? ProviderId = null);

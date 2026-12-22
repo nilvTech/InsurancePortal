@@ -11,15 +11,18 @@ namespace InsureFlow.Application.Patients;
 public sealed class PatientService : IPatientService
 {
     private readonly IPatientRepository _patientRepository;
+    private readonly IProviderRepository _providerRepository;
     private readonly ITenantContext _tenantContext;
     private readonly IAuditService _auditService;
 
     public PatientService(
         IPatientRepository patientRepository,
+        IProviderRepository providerRepository,
         ITenantContext tenantContext,
         IAuditService auditService)
     {
         _patientRepository = patientRepository;
+        _providerRepository = providerRepository;
         _tenantContext = tenantContext;
         _auditService = auditService;
     }
@@ -30,9 +33,7 @@ public sealed class PatientService : IPatientService
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var page = request.Page < 1
-            ? 1
-            : request.Page;
+        var page = request.Page < 1 ? 1 : request.Page;
 
         var pageSize = request.PageSize switch
         {
@@ -41,19 +42,36 @@ public sealed class PatientService : IPatientService
             _ => request.PageSize
         };
 
-        var patients =
-            await _patientRepository.GetPagedAsync(
-                request.Search,
-                request.Status,
-                request.Gender,
-                request.PatientClass,
-                page,
-                pageSize,
-                cancellationToken);
+        var patients = await _patientRepository.GetPagedAsync(
+            request.Search,
+            request.Status,
+            request.Gender,
+            request.PatientClass,
+            page,
+            pageSize,
+            cancellationToken);
 
-        return patients
-            .Select(MapToDto)
+        // Load providers independently using the database FK.
+        var providerIds = patients
+            .Where(x => x.ProviderId.HasValue)
+            .Select(x => x.ProviderId!.Value)
+            .Distinct()
             .ToList();
+
+        var providers = await _providerRepository.GetByIdsAsync(
+            providerIds,
+            cancellationToken);
+
+        var providerLookup = providers.ToDictionary(x => x.Id);
+
+        return patients.Select(patient =>
+        {
+            providerLookup.TryGetValue(
+                patient.ProviderId ?? 0,
+                out var provider);
+
+            return MapToDto(patient, provider);
+        }).ToList();
     }
 
     public async Task<PatientDto?> GetByIdAsync(
@@ -67,14 +85,22 @@ public sealed class PatientService : IPatientService
                 nameof(id));
         }
 
-        var patient =
-            await _patientRepository.GetByExternalIdAsync(
-                id,
-                cancellationToken);
+        var patient = await _patientRepository.GetByExternalIdAsync(
+            id,
+            cancellationToken);
 
-        return patient is null
-            ? null
-            : MapToDto(patient);
+        if (patient is null)
+        {
+            return null;
+        }
+
+        var provider = patient.ProviderId.HasValue
+            ? await _providerRepository.GetByIdAsync(
+                patient.ProviderId.Value,
+                cancellationToken)
+            : null;
+
+        return MapToDto(patient, provider);
     }
 
     public async Task<PatientDto> CreateAsync(
@@ -144,10 +170,14 @@ public sealed class PatientService : IPatientService
             request.PatientClass,
             nameof(request.PatientClass));
 
-        var referralSource =
-            ParseNullableEnum<ReferralSource>(
-                request.ReferralSource,
-                nameof(request.ReferralSource));
+        var referralSource = ParseNullableEnum<ReferralSource>(
+            request.ReferralSource,
+            nameof(request.ReferralSource));
+
+        var provider = await ResolveProviderAsync(
+            request.ProviderId,
+            tenantId,
+            cancellationToken);
 
         var patient = new Patient(
             tenantId,
@@ -174,6 +204,8 @@ public sealed class PatientService : IPatientService
             referralSource,
             request.Notes);
 
+        patient.AssignProvider(provider?.Id);
+
         await _patientRepository.AddAsync(
             patient,
             cancellationToken);
@@ -190,7 +222,17 @@ public sealed class PatientService : IPatientService
                 EntityId: patient.ExternalId.ToString()),
             cancellationToken);
 
-        return MapToDto(patient);
+        var savedPatient = await _patientRepository.GetByExternalIdAsync(
+            patient.ExternalId,
+            cancellationToken);
+
+        var savedProvider = savedPatient?.ProviderId is long providerId
+            ? await _providerRepository.GetByIdAsync(
+                providerId,
+                cancellationToken)
+            : null;
+
+        return MapToDto(savedPatient ?? patient, savedProvider);
     }
 
     public async Task<bool> UpdateAsync(
@@ -202,10 +244,9 @@ public sealed class PatientService : IPatientService
 
         var tenantId = RequireTenant();
 
-        var patient =
-            await _patientRepository.GetByExternalIdAsync(
-                id,
-                cancellationToken);
+        var patient = await _patientRepository.GetByExternalIdAsync(
+            id,
+            cancellationToken);
 
         if (patient is null)
         {
@@ -240,27 +281,21 @@ public sealed class PatientService : IPatientService
         ValidateDateOfBirth(request.DateOfBirth);
 
         if (await _patientRepository.ExistsByPatientIdAsync(
-                patientId,
-                id,
-                cancellationToken))
+                patientId, id, cancellationToken))
         {
             throw new InvalidOperationException(
                 $"A patient with ID '{patientId}' already exists.");
         }
 
         if (await _patientRepository.ExistsByMrnAsync(
-                mrn,
-                id,
-                cancellationToken))
+                mrn, id, cancellationToken))
         {
             throw new InvalidOperationException(
                 $"A patient with MRN '{mrn}' already exists.");
         }
 
         if (await _patientRepository.ExistsByAccountNumberAsync(
-                accountNumber,
-                id,
-                cancellationToken))
+                accountNumber, id, cancellationToken))
         {
             throw new InvalidOperationException(
                 $"A patient with account number '{accountNumber}' already exists.");
@@ -274,13 +309,10 @@ public sealed class PatientService : IPatientService
             request.PatientClass,
             nameof(request.PatientClass));
 
-        var referralSource =
-            ParseNullableEnum<ReferralSource>(
-                request.ReferralSource,
-                nameof(request.ReferralSource));
+        var referralSource = ParseNullableEnum<ReferralSource>(
+            request.ReferralSource,
+            nameof(request.ReferralSource));
 
-        // Preserve the existing status when older API callers
-        // do not provide a Status value.
         var patientStatus = patient.Status;
 
         if (!string.IsNullOrWhiteSpace(request.Status))
@@ -296,6 +328,11 @@ public sealed class PatientService : IPatientService
                     nameof(request.Status));
             }
         }
+
+        var provider = await ResolveProviderAsync(
+            request.ProviderId,
+            tenantId,
+            cancellationToken);
 
         patient.UpdateIdentifiers(
             patientId,
@@ -318,7 +355,8 @@ public sealed class PatientService : IPatientService
             referralSource,
             request.Notes);
 
-        // Update the domain status using its existing methods.
+        patient.AssignProvider(provider?.Id);
+
         if (patient.Status != patientStatus)
         {
             switch (patientStatus)
@@ -369,20 +407,14 @@ public sealed class PatientService : IPatientService
         Guid id,
         CancellationToken cancellationToken = default)
     {
-        return SetStatusAsync(
-            id,
-            active: false,
-            cancellationToken);
+        return SetStatusAsync(id, false, cancellationToken);
     }
 
     public Task<bool> ActivateAsync(
         Guid id,
         CancellationToken cancellationToken = default)
     {
-        return SetStatusAsync(
-            id,
-            active: true,
-            cancellationToken);
+        return SetStatusAsync(id, true, cancellationToken);
     }
 
     public async Task<bool> SetPortalAccessAsync(
@@ -392,10 +424,8 @@ public sealed class PatientService : IPatientService
     {
         var tenantId = RequireTenant();
 
-        var patient =
-            await _patientRepository.GetByExternalIdAsync(
-                id,
-                cancellationToken);
+        var patient = await _patientRepository.GetByExternalIdAsync(
+            id, cancellationToken);
 
         if (patient is null)
         {
@@ -403,9 +433,7 @@ public sealed class PatientService : IPatientService
         }
 
         if (!Enum.TryParse<PortalAccessStatus>(
-                status,
-                true,
-                out var portalStatus))
+                status, true, out var portalStatus))
         {
             throw new ArgumentException(
                 "Invalid portal access status.",
@@ -432,12 +460,8 @@ public sealed class PatientService : IPatientService
                     nameof(status));
         }
 
-        await _patientRepository.UpdateAsync(
-            patient,
-            cancellationToken);
-
-        await _patientRepository.SaveChangesAsync(
-            cancellationToken);
+        await _patientRepository.UpdateAsync(patient, cancellationToken);
+        await _patientRepository.SaveChangesAsync(cancellationToken);
 
         await _auditService.WriteAsync(
             new AuditEntry(
@@ -458,10 +482,8 @@ public sealed class PatientService : IPatientService
     {
         var tenantId = RequireTenant();
 
-        var patient =
-            await _patientRepository.GetByExternalIdAsync(
-                id,
-                cancellationToken);
+        var patient = await _patientRepository.GetByExternalIdAsync(
+            id, cancellationToken);
 
         if (patient is null)
         {
@@ -469,9 +491,7 @@ public sealed class PatientService : IPatientService
         }
 
         if (!Enum.TryParse<CommunicationConsentStatus>(
-                status,
-                true,
-                out var consentStatus))
+                status, true, out var consentStatus))
         {
             throw new ArgumentException(
                 "Invalid communication consent status.",
@@ -498,12 +518,8 @@ public sealed class PatientService : IPatientService
                     nameof(status));
         }
 
-        await _patientRepository.UpdateAsync(
-            patient,
-            cancellationToken);
-
-        await _patientRepository.SaveChangesAsync(
-            cancellationToken);
+        await _patientRepository.UpdateAsync(patient, cancellationToken);
+        await _patientRepository.SaveChangesAsync(cancellationToken);
 
         await _auditService.WriteAsync(
             new AuditEntry(
@@ -524,10 +540,8 @@ public sealed class PatientService : IPatientService
     {
         var tenantId = RequireTenant();
 
-        var patient =
-            await _patientRepository.GetByExternalIdAsync(
-                id,
-                cancellationToken);
+        var patient = await _patientRepository.GetByExternalIdAsync(
+            id, cancellationToken);
 
         if (patient is null)
         {
@@ -543,25 +557,55 @@ public sealed class PatientService : IPatientService
             patient.Deactivate();
         }
 
-        await _patientRepository.UpdateAsync(
-            patient,
-            cancellationToken);
-
-        await _patientRepository.SaveChangesAsync(
-            cancellationToken);
+        await _patientRepository.UpdateAsync(patient, cancellationToken);
+        await _patientRepository.SaveChangesAsync(cancellationToken);
 
         await _auditService.WriteAsync(
             new AuditEntry(
                 TenantId: tenantId,
                 UserId: null,
-                Action: active
-                    ? "PatientActivated"
-                    : "PatientDeactivated",
+                Action: active ? "PatientActivated" : "PatientDeactivated",
                 EntityName: nameof(Patient),
                 EntityId: patient.ExternalId.ToString()),
             cancellationToken);
 
         return true;
+    }
+
+    private async Task<Provider?> ResolveProviderAsync(
+        Guid? providerExternalId,
+        long tenantId,
+        CancellationToken cancellationToken)
+    {
+        if (!providerExternalId.HasValue)
+        {
+            return null;
+        }
+
+        if (providerExternalId.Value == Guid.Empty)
+        {
+            throw new ArgumentException(
+                "A valid provider ID is required.",
+                nameof(providerExternalId));
+        }
+
+        var provider = await _providerRepository.GetByExternalIdAsync(
+            providerExternalId.Value,
+            cancellationToken);
+
+        if (provider is null || provider.TenantId != tenantId)
+        {
+            throw new InvalidOperationException(
+                "The selected provider was not found for this tenant.");
+        }
+
+        if (provider.Status != RecordStatus.Active)
+        {
+            throw new InvalidOperationException(
+                "Only active providers can be assigned to patients.");
+        }
+
+        return provider;
     }
 
     private long RequireTenant()
@@ -582,16 +626,13 @@ public sealed class PatientService : IPatientService
     {
         if (string.IsNullOrWhiteSpace(value))
         {
-            throw new ArgumentException(
-                errorMessage,
-                parameterName);
+            throw new ArgumentException(errorMessage, parameterName);
         }
 
         return value.Trim();
     }
 
-    private static void ValidateDateOfBirth(
-        DateTime dateOfBirth)
+    private static void ValidateDateOfBirth(DateTime dateOfBirth)
     {
         if (dateOfBirth == default)
         {
@@ -614,10 +655,7 @@ public sealed class PatientService : IPatientService
         where T : struct, Enum
     {
         if (string.IsNullOrWhiteSpace(value) ||
-            !Enum.TryParse<T>(
-                value,
-                true,
-                out var result))
+            !Enum.TryParse<T>(value, true, out var result))
         {
             throw new ArgumentException(
                 $"Invalid {typeof(T).Name}.",
@@ -637,14 +675,24 @@ public sealed class PatientService : IPatientService
             return null;
         }
 
-        return ParseEnum<T>(
-            value,
-            parameterName);
+        return ParseEnum<T>(value, parameterName);
     }
 
     private static PatientDto MapToDto(
-        Patient patient)
+        Patient patient,
+        Provider? provider)
     {
+        var providerName = provider is null
+            ? null
+            : string.Join(
+                " ",
+                new[]
+                {
+                    provider.FirstName,
+                    provider.MiddleName,
+                    provider.LastName
+                }.Where(value => !string.IsNullOrWhiteSpace(value)));
+
         return new PatientDto(
             patient.ExternalId,
             patient.TenantId,
@@ -668,6 +716,9 @@ public sealed class PatientService : IPatientService
             patient.FinancialAssistance.ToString(),
             patient.Notes,
             patient.CreatedAtUtc,
-            patient.UpdatedAtUtc);
+            patient.UpdatedAtUtc,
+            provider?.ExternalId,
+            providerName,
+            provider?.Specialty);
     }
 }

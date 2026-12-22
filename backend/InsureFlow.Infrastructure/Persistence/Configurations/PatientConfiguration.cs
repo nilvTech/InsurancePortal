@@ -1,12 +1,11 @@
+
 using InsureFlow.Domain.Entities;
-using InsureFlow.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace InsureFlow.Infrastructure.Persistence.Configurations;
 
-public sealed class PatientConfiguration
-    : IEntityTypeConfiguration<Patient>
+public sealed class PatientConfiguration : IEntityTypeConfiguration<Patient>
 {
     public void Configure(EntityTypeBuilder<Patient> builder)
     {
@@ -33,43 +32,25 @@ public sealed class PatientConfiguration
             .HasColumnType("bigint unsigned")
             .IsRequired();
 
-        builder.HasIndex(x => x.TenantId)
-            .HasDatabaseName("idx_patients_tenant_id");
-
         builder.Property(x => x.PatientId)
             .HasColumnName("patient_id")
             .HasMaxLength(50)
             .IsRequired();
-
-        builder.HasIndex(x => new { x.TenantId, x.PatientId })
-            .IsUnique()
-            .HasDatabaseName("uk_patients_1");
 
         builder.Property(x => x.Mrn)
             .HasColumnName("mrn")
             .HasMaxLength(100)
             .IsRequired();
 
-        builder.HasIndex(x => new { x.TenantId, x.Mrn })
-            .IsUnique()
-            .HasDatabaseName("uk_patients_2");
-
         builder.Property(x => x.AccountNumber)
             .HasColumnName("account_number")
             .HasMaxLength(100)
             .IsRequired();
 
-        builder.HasIndex(x => new { x.TenantId, x.AccountNumber })
-            .IsUnique()
-            .HasDatabaseName("uk_patients_3");
-
         builder.Property(x => x.FirstName)
             .HasColumnName("first_name")
             .HasMaxLength(100)
             .IsRequired();
-
-        builder.HasIndex(x => x.FirstName)
-            .HasDatabaseName("idx_patients_first_name");
 
         builder.Property(x => x.MiddleName)
             .HasColumnName("middle_name")
@@ -80,9 +61,6 @@ public sealed class PatientConfiguration
             .HasMaxLength(100)
             .IsRequired();
 
-        builder.HasIndex(x => x.LastName)
-            .HasDatabaseName("idx_patients_last_name");
-
         builder.Property(x => x.PreferredName)
             .HasColumnName("preferred_name")
             .HasMaxLength(100);
@@ -92,57 +70,17 @@ public sealed class PatientConfiguration
             .HasColumnType("date")
             .IsRequired();
 
-        builder.HasIndex(x => x.DateOfBirth)
-            .HasDatabaseName("idx_patients_date_of_birth");
-
         builder.Property(x => x.Gender)
             .HasColumnName("gender")
-            .HasColumnType(
-                "enum('UNKNOWN','MALE','FEMALE','NON_BINARY','OTHER')")
-            .HasConversion(
-                value => value == PatientGender.Unknown
-                    ? "UNKNOWN"
-                    : value == PatientGender.Male
-                        ? "MALE"
-                        : value == PatientGender.Female
-                            ? "FEMALE"
-                            : value == PatientGender.NonBinary
-                                ? "NON_BINARY"
-                                : "OTHER",
-                value => value == "UNKNOWN"
-                    ? PatientGender.Unknown
-                    : value == "MALE"
-                        ? PatientGender.Male
-                        : value == "FEMALE"
-                            ? PatientGender.Female
-                            : value == "NON_BINARY"
-                                ? PatientGender.NonBinary
-                                : PatientGender.Other)
-            .IsRequired();
+            .HasColumnType("enum('UNKNOWN','MALE','FEMALE','NON_BINARY','OTHER')")
+            .HasConversion<string>()
+            .HasDefaultValueSql("'UNKNOWN'");
 
         builder.Property(x => x.Status)
             .HasColumnName("patient_status")
-            .HasColumnType(
-                "enum('ACTIVE','INACTIVE','DECEASED','MERGED')")
-            .HasConversion(
-                value => value == PatientStatus.Active
-                    ? "ACTIVE"
-                    : value == PatientStatus.Inactive
-                        ? "INACTIVE"
-                        : value == PatientStatus.Deceased
-                            ? "DECEASED"
-                            : "MERGED",
-                value => value == "ACTIVE"
-                    ? PatientStatus.Active
-                    : value == "INACTIVE"
-                        ? PatientStatus.Inactive
-                        : value == "DECEASED"
-                            ? PatientStatus.Deceased
-                            : PatientStatus.Merged)
-            .IsRequired();
-
-        builder.HasIndex(x => x.Status)
-            .HasDatabaseName("idx_patients_patient_status");
+            .HasColumnType("enum('ACTIVE','INACTIVE','DECEASED','MERGED')")
+            .HasConversion<string>()
+            .HasDefaultValueSql("'ACTIVE'");
 
         builder.Property(x => x.RegistrationDate)
             .HasColumnName("registration_date")
@@ -153,70 +91,22 @@ public sealed class PatientConfiguration
             .HasColumnType("date");
 
         builder.Property(x => x.PatientClass)
-    .HasColumnName("patient_class")
-    .HasColumnType(
-        "enum('OUTPATIENT','INPATIENT','OBSERVATION','EMERGENCY','OTHER')")
-    .HasConversion(
-        value => value.HasValue
-            ? value.Value == PatientClass.Outpatient
-                ? "OUTPATIENT"
-                : value.Value == PatientClass.Inpatient
-                    ? "INPATIENT"
-                    : value.Value == PatientClass.Observation
-                        ? "OBSERVATION"
-                        : value.Value == PatientClass.Emergency
-                            ? "EMERGENCY"
-                            : "OTHER"
-            : null,
-        value => value == null
-            ? null
-            : value == "OUTPATIENT"
-                ? PatientClass.Outpatient
-                : value == "INPATIENT"
-                    ? PatientClass.Inpatient
-                    : value == "OBSERVATION"
-                        ? PatientClass.Observation
-                        : value == "EMERGENCY"
-                            ? PatientClass.Emergency
-                            : PatientClass.Other)
-    .IsRequired(false);
-
-        builder.HasIndex(x => x.PatientClass)
-            .HasDatabaseName("idx_patients_patient_class");
+            .HasColumnName("patient_class")
+            .HasColumnType("enum('OUTPATIENT','INPATIENT','OBSERVATION','EMERGENCY','OTHER')")
+            .HasConversion<string>()
+            .HasDefaultValueSql("'OUTPATIENT'");
 
         builder.Property(x => x.PortalAccess)
             .HasColumnName("portal_access")
-            .HasColumnType(
-                "enum('DISABLED','ENABLED','PENDING')")
-            .HasConversion(
-                value => value == PortalAccessStatus.Disabled
-                    ? "DISABLED"
-                    : value == PortalAccessStatus.Enabled
-                        ? "ENABLED"
-                        : "PENDING",
-                value => value == "DISABLED"
-                    ? PortalAccessStatus.Disabled
-                    : value == "ENABLED"
-                        ? PortalAccessStatus.Enabled
-                        : PortalAccessStatus.Pending)
-            .IsRequired();
+            .HasColumnType("enum('DISABLED','ENABLED','PENDING')")
+            .HasConversion<string>()
+            .HasDefaultValueSql("'DISABLED'");
 
         builder.Property(x => x.CommunicationConsent)
             .HasColumnName("communication_consent")
-            .HasColumnType(
-                "enum('PENDING','GRANTED','DECLINED')")
-            .HasConversion(
-                value => value == CommunicationConsentStatus.Pending
-                    ? "PENDING"
-                    : value == CommunicationConsentStatus.Granted
-                        ? "GRANTED"
-                        : "DECLINED",
-                value => value == "PENDING"
-                    ? CommunicationConsentStatus.Pending
-                    : value == "GRANTED"
-                        ? CommunicationConsentStatus.Granted
-                        : CommunicationConsentStatus.Declined)
-            .IsRequired();
+            .HasColumnType("enum('PENDING','GRANTED','DECLINED')")
+            .HasConversion<string>()
+            .HasDefaultValueSql("'PENDING'");
 
         builder.Property(x => x.PreferredPharmacy)
             .HasColumnName("preferred_pharmacy")
@@ -224,52 +114,14 @@ public sealed class PatientConfiguration
 
         builder.Property(x => x.ReferralSource)
             .HasColumnName("referral_source")
-            .HasColumnType(
-                "enum('PHYSICIAN','HOSPITAL','SELF','INSURANCE','EMPLOYER','OTHER')")
-            .HasConversion(
-                value => value == ReferralSource.Physician
-                    ? "PHYSICIAN"
-                    : value == ReferralSource.Hospital
-                        ? "HOSPITAL"
-                        : value == ReferralSource.Self
-                            ? "SELF"
-                            : value == ReferralSource.Insurance
-                                ? "INSURANCE"
-                                : value == ReferralSource.Employer
-                                    ? "EMPLOYER"
-                                    : "OTHER",
-                value => value == "PHYSICIAN"
-                    ? ReferralSource.Physician
-                    : value == "HOSPITAL"
-                        ? ReferralSource.Hospital
-                        : value == "SELF"
-                            ? ReferralSource.Self
-                            : value == "INSURANCE"
-                                ? ReferralSource.Insurance
-                                : value == "EMPLOYER"
-                                    ? ReferralSource.Employer
-                                    : ReferralSource.Other);
+            .HasColumnType("enum('PHYSICIAN','HOSPITAL','SELF','INSURANCE','EMPLOYER','OTHER')")
+            .HasConversion<string>();
 
         builder.Property(x => x.FinancialAssistance)
             .HasColumnName("financial_assistance")
-            .HasColumnType(
-                "enum('NONE','PENDING','APPROVED','DECLINED')")
-            .HasConversion(
-                value => value == FinancialAssistanceStatus.None
-                    ? "NONE"
-                    : value == FinancialAssistanceStatus.Pending
-                        ? "PENDING"
-                        : value == FinancialAssistanceStatus.Approved
-                            ? "APPROVED"
-                            : "DECLINED",
-                value => value == "NONE"
-                    ? FinancialAssistanceStatus.None
-                    : value == "PENDING"
-                        ? FinancialAssistanceStatus.Pending
-                        : value == "APPROVED"
-                            ? FinancialAssistanceStatus.Approved
-                            : FinancialAssistanceStatus.Declined)
-            .IsRequired();
+            .HasColumnType("enum('NONE','PENDING','APPROVED','DECLINED')")
+            .HasConversion<string>()
+            .HasDefaultValueSql("'NONE'");
 
         builder.Property(x => x.Notes)
             .HasColumnName("notes")
@@ -277,21 +129,48 @@ public sealed class PatientConfiguration
 
         builder.Property(x => x.CreatedAtUtc)
             .HasColumnName("created_at")
-            .HasColumnType("datetime(6)")
-            .IsRequired();
+            .HasColumnType("datetime(6)");
 
         builder.Property(x => x.UpdatedAtUtc)
             .HasColumnName("updated_at")
-            .HasColumnType("datetime(6)")
-            .IsRequired();
+            .HasColumnType("datetime(6)");
 
         builder.Ignore(x => x.CreatedByUserId);
         builder.Ignore(x => x.UpdatedByUserId);
 
+        // Provider relationship
+        builder.Property(x => x.ProviderId)
+            .HasColumnName("provider_id")
+            .HasColumnType("bigint unsigned");
+
+        builder.HasIndex(x => x.ProviderId)
+            .HasDatabaseName("idx_patients_provider_id");
+
+        builder.HasOne(x => x.Provider)
+            .WithMany()
+            .HasForeignKey(x => x.ProviderId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("fk_patients_provider_id");
+
+        // Tenant relationship: use the existing TenantId foreign key.
         builder.HasOne(x => x.Tenant)
             .WithMany()
             .HasForeignKey(x => x.TenantId)
+            .IsRequired()
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("fk_patients_tenant_id_1");
+
+        // Unique indexes
+        builder.HasIndex(x => new { x.TenantId, x.PatientId })
+            .IsUnique()
+            .HasDatabaseName("uk_patients_1");
+
+        builder.HasIndex(x => new { x.TenantId, x.Mrn })
+            .IsUnique()
+            .HasDatabaseName("uk_patients_2");
+
+        builder.HasIndex(x => new { x.TenantId, x.AccountNumber })
+            .IsUnique()
+            .HasDatabaseName("uk_patients_3");
     }
 }

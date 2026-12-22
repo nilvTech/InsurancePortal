@@ -125,6 +125,10 @@ public sealed class Patient : AuditableEntity
 
     public Tenant Tenant { get; private set; } = null!;
 
+    public long? ProviderId { get; private set; }
+
+    public Provider? Provider { get; private set; }
+
     public void UpdateDemographics(
         string firstName,
         string? middleName,
@@ -163,7 +167,11 @@ public sealed class Patient : AuditableEntity
 
         UpdatedAtUtc = DateTime.UtcNow;
     }
-
+    public void AssignProvider(long? providerId)
+    {
+        ProviderId = providerId;
+        UpdatedAtUtc = DateTime.UtcNow;
+    }
     public void UpdateIdentifiers(
         string patientId,
         string mrn,
