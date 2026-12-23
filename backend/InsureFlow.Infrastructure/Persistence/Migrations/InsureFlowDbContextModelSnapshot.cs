@@ -27,39 +27,38 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
                         .HasColumnName("id");
 
                     b.Property<DateTime?>("AppealDeadlineUtc")
-                        .HasColumnType("datetime(6)")
-                        .HasColumnName("appeal_deadline_utc");
+                        .HasColumnType("date")
+                        .HasColumnName("deadline");
 
                     b.Property<string>("AppealLevel")
                         .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("varchar(50)")
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)")
                         .HasColumnName("appeal_level");
 
                     b.Property<string>("AppealNotes")
-                        .HasMaxLength(4000)
-                        .HasColumnType("varchar(4000)")
-                        .HasColumnName("appeal_notes");
+                        .HasColumnType("text")
+                        .HasColumnName("rationale");
 
                     b.Property<string>("AppealNumber")
                         .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("varchar(50)")
+                        .HasMaxLength(60)
+                        .HasColumnType("varchar(60)")
                         .HasColumnName("appeal_number");
 
                     b.Property<string>("AppealReason")
                         .IsRequired()
-                        .HasMaxLength(2000)
-                        .HasColumnType("varchar(2000)")
-                        .HasColumnName("appeal_reason");
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)")
+                        .HasColumnName("reason");
+
+                    b.Property<ulong>("ClaimId")
+                        .HasColumnType("bigint unsigned")
+                        .HasColumnName("claim_id");
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime(6)")
-                        .HasColumnName("created_at_utc");
-
-                    b.Property<long?>("CreatedByUserId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("created_by_user_id");
+                        .HasColumnName("created_at");
 
                     b.Property<string>("Decision")
                         .HasMaxLength(30)
@@ -67,13 +66,13 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
                         .HasColumnName("decision");
 
                     b.Property<DateTime?>("DecisionAtUtc")
-                        .HasColumnType("datetime(6)")
-                        .HasColumnName("decision_at_utc");
+                        .HasColumnType("date")
+                        .HasColumnName("decision_date");
 
                     b.Property<string>("DecisionNotes")
-                        .HasMaxLength(4000)
-                        .HasColumnType("varchar(4000)")
-                        .HasColumnName("decision_notes");
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)")
+                        .HasColumnName("decision_reason");
 
                     b.Property<ulong>("DenialId")
                         .HasColumnType("bigint unsigned")
@@ -81,7 +80,15 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("ExternalId")
                         .HasColumnType("char(36)")
-                        .HasColumnName("external_id");
+                        .HasColumnName("appeal_guid");
+
+                    b.Property<ulong>("PatientId")
+                        .HasColumnType("bigint unsigned")
+                        .HasColumnName("patient_id");
+
+                    b.Property<ulong>("PayerId")
+                        .HasColumnType("bigint unsigned")
+                        .HasColumnName("payer_id");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -90,31 +97,29 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
                         .HasColumnName("status");
 
                     b.Property<DateTime?>("SubmittedAtUtc")
-                        .HasColumnType("datetime(6)")
-                        .HasColumnName("submitted_at_utc");
+                        .HasColumnType("date")
+                        .HasColumnName("submission_date");
 
                     b.Property<long>("TenantId")
                         .HasColumnType("bigint")
                         .HasColumnName("tenant_id");
 
-                    b.Property<DateTime?>("UpdatedAtUtc")
+                    b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("datetime(6)")
-                        .HasColumnName("updated_at_utc");
-
-                    b.Property<long?>("UpdatedByUserId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("updated_by_user_id");
-
-                    b.Property<DateTime?>("WithdrawnAtUtc")
-                        .HasColumnType("datetime(6)")
-                        .HasColumnName("withdrawn_at_utc");
+                        .HasColumnName("updated_at");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ClaimId");
 
                     b.HasIndex("DenialId");
 
                     b.HasIndex("ExternalId")
                         .IsUnique();
+
+                    b.HasIndex("PatientId");
+
+                    b.HasIndex("PayerId");
 
                     b.HasIndex("TenantId", "AppealNumber")
                         .IsUnique();
@@ -139,21 +144,9 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("ContentType")
                         .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("varchar(150)")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
                         .HasColumnName("content_type");
-
-                    b.Property<DateTime>("CreatedAtUtc")
-                        .HasColumnType("datetime(6)")
-                        .HasColumnName("created_at_utc");
-
-                    b.Property<long?>("CreatedByUserId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("created_by_user_id");
-
-                    b.Property<Guid>("ExternalId")
-                        .HasColumnType("char(36)")
-                        .HasColumnName("external_id");
 
                     b.Property<string>("FileName")
                         .IsRequired()
@@ -163,40 +156,25 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
 
                     b.Property<long>("FileSizeBytes")
                         .HasColumnType("bigint")
-                        .HasColumnName("file_size_bytes");
+                        .HasColumnName("file_size");
 
                     b.Property<string>("StorageReference")
                         .IsRequired()
-                        .HasMaxLength(1000)
-                        .HasColumnType("varchar(1000)")
-                        .HasColumnName("storage_reference");
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)")
+                        .HasColumnName("storage_key");
 
                     b.Property<long>("TenantId")
                         .HasColumnType("bigint")
                         .HasColumnName("tenant_id");
 
-                    b.Property<DateTime?>("UpdatedAtUtc")
-                        .HasColumnType("datetime(6)")
-                        .HasColumnName("updated_at_utc");
-
-                    b.Property<long?>("UpdatedByUserId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("updated_by_user_id");
-
                     b.Property<DateTime>("UploadedAtUtc")
                         .HasColumnType("datetime(6)")
-                        .HasColumnName("uploaded_at_utc");
-
-                    b.Property<long?>("UploadedByUserId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("uploaded_by_user_id");
+                        .HasColumnName("uploaded_at");
 
                     b.HasKey("Id");
 
                     b.HasIndex("AppealId");
-
-                    b.HasIndex("ExternalId")
-                        .IsUnique();
 
                     b.HasIndex("TenantId", "AppealId");
 
@@ -216,56 +194,26 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime(6)")
-                        .HasColumnName("created_at_utc");
+                        .HasColumnName("created_at");
 
-                    b.Property<long?>("CreatedByUserId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("created_by_user_id");
-
-                    b.Property<string>("Description")
-                        .HasMaxLength(2000)
-                        .HasColumnType("varchar(2000)")
-                        .HasColumnName("description");
-
-                    b.Property<string>("DocumentTitle")
+                    b.Property<string>("DocumentText")
                         .IsRequired()
-                        .HasMaxLength(250)
-                        .HasColumnType("varchar(250)")
-                        .HasColumnName("document_title");
+                        .HasColumnType("text")
+                        .HasColumnName("document_text");
 
                     b.Property<string>("DocumentType")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("varchar(100)")
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)")
                         .HasColumnName("document_type");
-
-                    b.Property<Guid>("ExternalId")
-                        .HasColumnType("char(36)")
-                        .HasColumnName("external_id");
-
-                    b.Property<string>("StorageReference")
-                        .HasMaxLength(1000)
-                        .HasColumnType("varchar(1000)")
-                        .HasColumnName("storage_reference");
 
                     b.Property<long>("TenantId")
                         .HasColumnType("bigint")
                         .HasColumnName("tenant_id");
 
-                    b.Property<DateTime?>("UpdatedAtUtc")
-                        .HasColumnType("datetime(6)")
-                        .HasColumnName("updated_at_utc");
-
-                    b.Property<long?>("UpdatedByUserId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("updated_by_user_id");
-
                     b.HasKey("Id");
 
                     b.HasIndex("AppealId");
-
-                    b.HasIndex("ExternalId")
-                        .IsUnique();
 
                     b.HasIndex("TenantId", "AppealId");
 
@@ -283,14 +231,6 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("appeal_id");
 
-                    b.Property<DateTime>("CreatedAtUtc")
-                        .HasColumnType("datetime(6)")
-                        .HasColumnName("created_at_utc");
-
-                    b.Property<long?>("CreatedByUserId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("created_by_user_id");
-
                     b.Property<Guid>("ExternalId")
                         .HasColumnType("char(36)")
                         .HasColumnName("external_id");
@@ -301,8 +241,8 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
                         .HasColumnName("external_reference_number");
 
                     b.Property<DateTime>("RequestedAtUtc")
-                        .HasColumnType("datetime(6)")
-                        .HasColumnName("requested_at_utc");
+                        .HasColumnType("date")
+                        .HasColumnName("requested_date");
 
                     b.Property<DateTime?>("RespondedAtUtc")
                         .HasColumnType("datetime(6)")
@@ -313,15 +253,14 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
                         .HasColumnName("review_due_at_utc");
 
                     b.Property<string>("ReviewNotes")
-                        .HasMaxLength(4000)
-                        .HasColumnType("varchar(4000)")
-                        .HasColumnName("review_notes");
+                        .HasColumnType("text")
+                        .HasColumnName("notes");
 
                     b.Property<string>("ReviewingOrganization")
                         .IsRequired()
-                        .HasMaxLength(250)
-                        .HasColumnType("varchar(250)")
-                        .HasColumnName("reviewing_organization");
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("review_organization");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -332,14 +271,6 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
                     b.Property<long>("TenantId")
                         .HasColumnType("bigint")
                         .HasColumnName("tenant_id");
-
-                    b.Property<DateTime?>("UpdatedAtUtc")
-                        .HasColumnType("datetime(6)")
-                        .HasColumnName("updated_at_utc");
-
-                    b.Property<long?>("UpdatedByUserId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("updated_by_user_id");
 
                     b.HasKey("Id");
 
@@ -380,6 +311,12 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("varchar(1000)")
                         .HasColumnName("note");
+
+                    b.Property<string>("FromStatus")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)")
+                        .HasColumnName("from_status");
 
                     b.Property<long?>("PerformedByUserId")
                         .HasColumnType("bigint")
@@ -574,7 +511,12 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ExternalId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasDatabaseName("uk_authorizations_authorization_guid");
+
+                    b.HasIndex("TenantId", "AuthorizationNumber")
+                        .IsUnique()
+                        .HasDatabaseName("uk_authorizations_tenant_number");
 
                     b.ToTable("Authorizations", (string)null);
                 });
@@ -645,7 +587,7 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("AuthorizationDiagnoses", (string)null);
+                    b.ToTable("AuthorizationDiagnoses");
                 });
 
             modelBuilder.Entity("InsureFlow.Domain.Entities.AuthorizationDocument", b =>
@@ -772,7 +714,7 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("AuthorizationNotes", (string)null);
+                    b.ToTable("AuthorizationNotes");
                 });
 
             modelBuilder.Entity("InsureFlow.Domain.Entities.AuthorizationServiceLine", b =>
@@ -815,7 +757,7 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("AuthorizationServiceLines", (string)null);
+                    b.ToTable("AuthorizationServiceLines");
                 });
 
             modelBuilder.Entity("InsureFlow.Domain.Entities.Claim", b =>
@@ -1253,7 +1195,7 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
                         .HasColumnName("id");
 
                     b.Property<DateTime?>("AppealDeadline")
-                        .HasColumnType("datetime(6)")
+                        .HasColumnType("date")
                         .HasColumnName("appeal_deadline");
 
                     b.Property<long?>("AssignedToUserId")
@@ -1266,28 +1208,28 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime(6)")
-                        .HasColumnName("created_at_utc");
+                        .HasColumnName("created_at");
 
                     b.Property<string>("DenialCategory")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("varchar(100)")
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)")
                         .HasColumnName("denial_category");
 
                     b.Property<string>("DenialCode")
                         .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("varchar(50)")
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)")
                         .HasColumnName("denial_code");
 
                     b.Property<DateTime>("DenialDate")
-                        .HasColumnType("datetime(6)")
+                        .HasColumnType("date")
                         .HasColumnName("denial_date");
 
                     b.Property<string>("DenialNumber")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("varchar(100)")
+                        .HasMaxLength(60)
+                        .HasColumnType("varchar(60)")
                         .HasColumnName("denial_number");
 
                     b.Property<string>("DenialReason")
@@ -1297,8 +1239,8 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
                         .HasColumnName("denial_reason");
 
                     b.Property<decimal>("DeniedAmount")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)")
                         .HasColumnName("denied_amount");
 
                     b.Property<Guid>("ExternalId")
@@ -1317,7 +1259,7 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTime?>("UpdatedAtUtc")
                         .HasColumnType("datetime(6)")
-                        .HasColumnName("updated_at_utc");
+                        .HasColumnName("updated_at");
 
                     b.HasKey("Id");
 
@@ -1405,14 +1347,9 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
                         .HasColumnName("id");
 
                     b.Property<string>("ContentType")
-                        .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("varchar(150)")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
                         .HasColumnName("content_type");
-
-                    b.Property<DateTime>("CreatedAtUtc")
-                        .HasColumnType("datetime(6)")
-                        .HasColumnName("created_at_utc");
 
                     b.Property<ulong>("DenialId")
                         .HasColumnType("bigint unsigned")
@@ -1430,29 +1367,21 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
 
                     b.Property<long>("FileSizeBytes")
                         .HasColumnType("bigint")
-                        .HasColumnName("file_size_bytes");
+                        .HasColumnName("file_size");
 
                     b.Property<string>("StorageReference")
                         .IsRequired()
-                        .HasMaxLength(1000)
-                        .HasColumnType("varchar(1000)")
-                        .HasColumnName("storage_reference");
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)")
+                        .HasColumnName("storage_key");
 
                     b.Property<ulong>("TenantId")
                         .HasColumnType("bigint unsigned")
                         .HasColumnName("tenant_id");
 
-                    b.Property<DateTime?>("UpdatedAtUtc")
-                        .HasColumnType("datetime(6)")
-                        .HasColumnName("updated_at_utc");
-
                     b.Property<DateTime>("UploadedAtUtc")
                         .HasColumnType("datetime(6)")
-                        .HasColumnName("uploaded_at_utc");
-
-                    b.Property<long?>("UploadedByUserId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("uploaded_by_user_id");
+                        .HasColumnName("uploaded_at");
 
                     b.HasKey("Id");
 
@@ -1470,67 +1399,39 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint");
-
-                    b.Property<DateTime>("CreatedAtUtc")
-                        .HasColumnType("datetime(6)")
-                        .HasColumnName("created_at_utc");
-
-                    b.Property<long?>("CreatedByUserId")
-                        .HasColumnType("bigint");
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
 
                     b.Property<ulong>("DenialId")
                         .HasColumnType("bigint unsigned")
                         .HasColumnName("denial_id");
 
-                    b.Property<Guid>("ExternalId")
-                        .HasColumnType("char(36)")
-                        .HasColumnName("response_guid");
-
                     b.Property<string>("PayerReferenceNumber")
-                        .HasMaxLength(150)
-                        .HasColumnType("varchar(150)")
-                        .HasColumnName("payer_reference_number");
-
-                    b.Property<long?>("ReceivedByUserId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("received_by_user_id");
-
-                    b.Property<string>("ResponseCode")
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)")
+                        .HasColumnName("payer_reference");
+
+                    b.Property<string>("ResponseCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)")
                         .HasColumnName("response_code");
 
                     b.Property<DateTime>("ResponseDateUtc")
                         .HasColumnType("datetime(6)")
-                        .HasColumnName("response_date_utc");
+                        .HasColumnName("received_at");
 
                     b.Property<string>("ResponseMessage")
                         .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("response_message");
-
-                    b.Property<string>("ResponseType")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("varchar(50)")
-                        .HasColumnName("response_type");
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)")
+                        .HasColumnName("response_text");
 
                     b.Property<ulong>("TenantId")
                         .HasColumnType("bigint unsigned")
                         .HasColumnName("tenant_id");
 
-                    b.Property<DateTime?>("UpdatedAtUtc")
-                        .HasColumnType("datetime(6)")
-                        .HasColumnName("updated_at_utc");
-
-                    b.Property<long?>("UpdatedByUserId")
-                        .HasColumnType("bigint");
-
                     b.HasKey("Id");
-
-                    b.HasIndex("ExternalId")
-                        .IsUnique();
 
                     b.HasIndex("DenialId", "ResponseDateUtc");
 
@@ -1608,31 +1509,21 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint");
-
-                    b.Property<DateTime>("CreatedAtUtc")
-                        .HasColumnType("datetime(6)")
-                        .HasColumnName("created_at_utc");
-
-                    b.Property<long?>("CreatedByUserId")
-                        .HasColumnType("bigint");
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
 
                     b.Property<ulong>("DenialId")
                         .HasColumnType("bigint unsigned")
                         .HasColumnName("denial_id");
 
-                    b.Property<Guid>("ExternalId")
-                        .HasColumnType("char(36)")
-                        .HasColumnName("resolution_guid");
-
                     b.Property<DateTime>("ResolutionDateUtc")
                         .HasColumnType("datetime(6)")
-                        .HasColumnName("resolution_date_utc");
+                        .HasColumnName("resolved_at");
 
                     b.Property<string>("ResolutionNotes")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("resolution_notes");
+                        .HasMaxLength(1000)
+                        .HasColumnType("varchar(1000)")
+                        .HasColumnName("resolution_note");
 
                     b.Property<string>("ResolutionType")
                         .IsRequired()
@@ -1641,33 +1532,25 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
                         .HasColumnName("resolution_type");
 
                     b.Property<decimal>("ResolvedAmount")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)")
-                        .HasColumnName("resolved_amount");
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)")
+                        .HasColumnName("recovered_amount");
 
                     b.Property<long?>("ResolvedByUserId")
                         .HasColumnType("bigint")
                         .HasColumnName("resolved_by_user_id");
 
-                    b.Property<ulong>("TenantId")
-                        .HasColumnType("bigint unsigned")
+                    b.Property<long>("TenantId")
+                        .HasColumnType("bigint")
                         .HasColumnName("tenant_id");
-
-                    b.Property<DateTime?>("UpdatedAtUtc")
-                        .HasColumnType("datetime(6)")
-                        .HasColumnName("updated_at_utc");
-
-                    b.Property<long?>("UpdatedByUserId")
-                        .HasColumnType("bigint");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ExternalId")
-                        .IsUnique();
+                    b.HasIndex("DenialId");
 
-                    b.HasIndex("DenialId", "ResolutionDateUtc");
+                    b.HasIndex("ResolutionDateUtc");
 
-                    b.HasIndex("TenantId", "DenialId");
+                    b.HasIndex("TenantId");
 
                     b.ToTable("denial_resolutions", (string)null);
                 });
@@ -2422,8 +2305,10 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("CommunicationConsent")
                         .IsRequired()
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("enum('PENDING','GRANTED','DECLINED')")
-                        .HasColumnName("communication_consent");
+                        .HasColumnName("communication_consent")
+                        .HasDefaultValueSql("'PENDING'");
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime(6)")
@@ -2439,8 +2324,10 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("FinancialAssistance")
                         .IsRequired()
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("enum('NONE','PENDING','APPROVED','DECLINED')")
-                        .HasColumnName("financial_assistance");
+                        .HasColumnName("financial_assistance")
+                        .HasDefaultValueSql("'NONE'");
 
                     b.Property<string>("FirstName")
                         .IsRequired()
@@ -2450,8 +2337,10 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Gender")
                         .IsRequired()
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("enum('UNKNOWN','MALE','FEMALE','NON_BINARY','OTHER')")
-                        .HasColumnName("gender");
+                        .HasColumnName("gender")
+                        .HasDefaultValueSql("'UNKNOWN'");
 
                     b.Property<string>("LastName")
                         .IsRequired()
@@ -2479,8 +2368,10 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
                         .HasColumnName("notes");
 
                     b.Property<string>("PatientClass")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("enum('OUTPATIENT','INPATIENT','OBSERVATION','EMERGENCY','OTHER')")
-                        .HasColumnName("patient_class");
+                        .HasColumnName("patient_class")
+                        .HasDefaultValueSql("'OUTPATIENT'");
 
                     b.Property<string>("PatientId")
                         .IsRequired()
@@ -2490,8 +2381,10 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("PortalAccess")
                         .IsRequired()
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("enum('DISABLED','ENABLED','PENDING')")
-                        .HasColumnName("portal_access");
+                        .HasColumnName("portal_access")
+                        .HasDefaultValueSql("'DISABLED'");
 
                     b.Property<string>("PreferredName")
                         .HasMaxLength(100)
@@ -2503,6 +2396,10 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
                         .HasColumnType("varchar(250)")
                         .HasColumnName("preferred_pharmacy");
 
+                    b.Property<ulong?>("ProviderId")
+                        .HasColumnType("bigint unsigned")
+                        .HasColumnName("provider_id");
+
                     b.Property<string>("ReferralSource")
                         .HasColumnType("enum('PHYSICIAN','HOSPITAL','SELF','INSURANCE','EMPLOYER','OTHER')")
                         .HasColumnName("referral_source");
@@ -2513,40 +2410,27 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Status")
                         .IsRequired()
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("enum('ACTIVE','INACTIVE','DECEASED','MERGED')")
-                        .HasColumnName("patient_status");
+                        .HasColumnName("patient_status")
+                        .HasDefaultValueSql("'ACTIVE'");
 
                     b.Property<ulong>("TenantId")
                         .HasColumnType("bigint unsigned")
                         .HasColumnName("tenant_id");
 
-                    b.Property<DateTime>("UpdatedAtUtc")
+                    b.Property<DateTime?>("UpdatedAtUtc")
                         .HasColumnType("datetime(6)")
                         .HasColumnName("updated_at");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("DateOfBirth")
-                        .HasDatabaseName("idx_patients_date_of_birth");
-
                     b.HasIndex("ExternalId")
                         .IsUnique()
                         .HasDatabaseName("uk_patients_patient_uuid");
 
-                    b.HasIndex("FirstName")
-                        .HasDatabaseName("idx_patients_first_name");
-
-                    b.HasIndex("LastName")
-                        .HasDatabaseName("idx_patients_last_name");
-
-                    b.HasIndex("PatientClass")
-                        .HasDatabaseName("idx_patients_patient_class");
-
-                    b.HasIndex("Status")
-                        .HasDatabaseName("idx_patients_patient_status");
-
-                    b.HasIndex("TenantId")
-                        .HasDatabaseName("idx_patients_tenant_id");
+                    b.HasIndex("ProviderId")
+                        .HasDatabaseName("idx_patients_provider_id");
 
                     b.HasIndex("TenantId", "AccountNumber")
                         .IsUnique()
@@ -3659,11 +3543,103 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
                     b.ToTable("tenants", (string)null);
                 });
 
+            modelBuilder.Entity("InsureFlow.Domain.Entities.User", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<long?>("CreatedByUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
+                        .HasColumnName("email");
+
+                    b.Property<Guid>("ExternalId")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("user_guid");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("is_active");
+
+                    b.Property<DateTime?>("LastLoginAtUtc")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("last_login_at_utc");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)")
+                        .HasColumnName("password_hash");
+
+                    b.Property<long>("RoleId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("role_id");
+
+                    b.Property<ulong>("TenantId")
+                        .HasColumnType("bigint unsigned")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<long?>("UpdatedByUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .HasColumnName("username");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExternalId")
+                        .IsUnique();
+
+                    b.HasIndex("RoleId");
+
+                    b.HasIndex("TenantId", "Email")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "Username")
+                        .IsUnique();
+
+                    b.ToTable("app_users", (string)null);
+                });
+
             modelBuilder.Entity("InsureFlow.Domain.Entities.Appeal", b =>
                 {
+                    b.HasOne("InsureFlow.Domain.Entities.Claim", null)
+                        .WithMany()
+                        .HasForeignKey("ClaimId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("InsureFlow.Domain.Entities.Denial", null)
                         .WithMany()
                         .HasForeignKey("DenialId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("InsureFlow.Domain.Entities.Patient", null)
+                        .WithMany()
+                        .HasForeignKey("PatientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("InsureFlow.Domain.Entities.Payer", null)
+                        .WithMany()
+                        .HasForeignKey("PayerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -3876,13 +3852,7 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
                     b.HasOne("InsureFlow.Domain.Entities.Denial", null)
                         .WithMany()
                         .HasForeignKey("DenialId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("InsureFlow.Domain.Entities.Tenant", null)
-                        .WithMany()
-                        .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
@@ -3995,12 +3965,20 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("InsureFlow.Domain.Entities.Patient", b =>
                 {
+                    b.HasOne("InsureFlow.Domain.Entities.Provider", "Provider")
+                        .WithMany()
+                        .HasForeignKey("ProviderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_patients_provider_id");
+
                     b.HasOne("InsureFlow.Domain.Entities.Tenant", "Tenant")
                         .WithMany()
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_patients_tenant_id_1");
+
+                    b.Navigation("Provider");
 
                     b.Navigation("Tenant");
                 });
@@ -4146,6 +4124,23 @@ namespace InsureFlow.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Permission");
+
+                    b.Navigation("Role");
+                });
+
+            modelBuilder.Entity("InsureFlow.Domain.Entities.User", b =>
+                {
+                    b.HasOne("InsureFlow.Domain.Entities.Role", "Role")
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("InsureFlow.Domain.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.Navigation("Role");
                 });

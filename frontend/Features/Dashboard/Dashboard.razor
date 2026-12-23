@@ -1,6 +1,6 @@
 
 @page "/dashboard"
-
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @inject insureflow_portal.Services.Dashboard.IDashboardApiService DashboardService
 @inject NavigationManager Navigation
 

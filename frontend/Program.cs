@@ -11,7 +11,8 @@ using insureflow_portal.Services.Providers;
 using insureflow_portal.Services.Claims;
 using insureflow_portal.Services.Denials;
 using insureflow_portal.Services.Appeals;
-
+using insureflow_portal.Services.Auth;
+using Microsoft.AspNetCore.Components.Authorization;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -66,7 +67,12 @@ builder.Services.AddScoped<IProviderApiService, ProviderApiService>();
 builder.Services.AddScoped<IClaimApiService, ClaimApiService>();
 builder.Services.AddScoped<IDenialApiService, DenialApiService>();
 builder.Services.AddScoped<IAppealApiService, AppealApiService>();
-
+builder.Services.AddAuthorizationCore();
+builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddScoped<AuthSession>();
+builder.Services.AddScoped<
+    AuthenticationStateProvider,
+    InsureFlowAuthenticationStateProvider>();
 
 // Blazor services
 builder.Services.AddRazorComponents()

@@ -163,25 +163,7 @@
                                         <div class="insurance-info">
                                             <strong>@insurance.PayerName</strong>
 
-                                            <small>
-                                                @if (!string.IsNullOrWhiteSpace(insurance.InsurancePlanName))
-                                                {
-                                                    @insurance.InsurancePlanName
-                                                }
-                                                else
-                                                {
-                                                    @insurance.CoveragePriority
-                                                    @(" · ")
-                                                    @insurance.InsuranceType
-                                                }
-                                            </small>
-
-                                            @if (!string.IsNullOrWhiteSpace(insurance.MemberId))
-                                            {
-                                                <small>
-                                                    Member: @insurance.MemberId
-                                                </small>
-                                            }
+                                           
                                         </div>
                                     }
                                     else if (InsuranceLoadFailed)

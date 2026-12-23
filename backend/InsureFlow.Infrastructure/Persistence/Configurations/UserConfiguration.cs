@@ -9,7 +9,7 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
 {
     public void Configure(EntityTypeBuilder<User> builder)
     {
-        builder.ToTable("if_users");
+        builder.ToTable("app_users");
 
         builder.HasKey(x => x.Id);
 
@@ -78,3 +78,4 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
             .IsUnique();
     }
 }
+

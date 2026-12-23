@@ -1,51 +1,122 @@
-﻿@inherits LayoutComponentBase
+﻿
+@inherits LayoutComponentBase
+@implements IDisposable
 
-<div class="app-shell">
+@using insureflow_portal.Services.Auth
 
-    <!-- STATIC SIDEBAR -->
-    <aside class="sidebar">
-       
-        <div class="sidebar-menu">
-            <NavMenu />
-        </div>
+@inject AuthSession AuthSession
+@inject NavigationManager NavigationManager
 
-        @* <div class="sidebar-footer">
-            <div class="user-avatar">MS</div>
+@if (AuthSession.IsAuthenticated)
+{
+    <div class="app-shell">
 
-            <div class="user-info">
-                <strong>Maria Santos</strong>
-                <span>Operations Manager</span>
+        <!-- SIDEBAR -->
+        <aside class="sidebar">
+            <div class="sidebar-menu">
+                <NavMenu />
             </div>
-        </div> *@
-    </aside>
+        </aside>
 
-    <!-- MAIN AREA -->
-    <main class="main-area">
+        <!-- MAIN AREA -->
+        <main class="main-area">
 
-        <!-- TOP HEADER -->
-        <header class="top-header">
-            <div class="header-left">
-                <span class="header-title"></span>
-            </div>
+            <!-- TOP HEADER -->
+            <header class="top-header">
 
-            <div class="header-right">
-                <span class="notification">🔔</span>
-
-                <div class="header-user">
-                    <div class="header-avatar">MS</div>
-                    <div>
-                        <strong>Maria Santos</strong>
-                        <small>Operations Manager</small>
-                    </div>
+                <div class="header-left">
+                    <span class="header-title"></span>
                 </div>
+
+                <div class="header-right">
+
+                    <span class="notification">🔔</span>
+
+                    <div class="header-user">
+
+                        <div class="header-avatar">
+                            @GetUserInitials()
+                        </div>
+
+                        <div class="user-info">
+                            <strong>@AuthSession.Username</strong>
+                            <small>@AuthSession.Role</small>
+                        </div>
+
+                    </div>
+
+                    <button type="button"
+                            class="btn-logout"
+                            @onclick="Logout">
+                        Logout
+                    </button>
+
+                </div>
+
+            </header>
+
+            <!-- CONTENT -->
+            <div class="content-area">
+                @Body
             </div>
-        </header>
 
-        <!-- ONLY THIS AREA SCROLLS -->
-        <div class="content-area">
-            @Body
-        </div>
+        </main>
 
-    </main>
+    </div>
+}
+else
+{
+    @Body
+}
 
-</div>
+@code {
+
+    protected override void OnInitialized()
+    {
+        AuthSession.Changed += OnAuthSessionChanged;
+    }
+
+    private void OnAuthSessionChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private string GetUserInitials()
+    {
+        var username = AuthSession.Username;
+
+        if (string.IsNullOrWhiteSpace(username))
+            return "U";
+
+        var parts = username
+            .Replace(".", " ")
+            .Replace("_", " ")
+            .Replace("-", " ")
+            .Split(
+                ' ',
+                StringSplitOptions.RemoveEmptyEntries);
+
+        if (parts.Length >= 2)
+        {
+            return string.Concat(
+                char.ToUpperInvariant(parts[0][0]),
+                char.ToUpperInvariant(parts[1][0]));
+        }
+
+        return username.Length >= 2
+            ? username[..2].ToUpperInvariant()
+            : username.ToUpperInvariant();
+    }
+
+    private void Logout()
+    {
+        AuthSession.SignOut();
+
+        NavigationManager.NavigateTo("/", replace: true);
+    }
+
+    public void Dispose()
+    {
+        AuthSession.Changed -= OnAuthSessionChanged;
+    }
+}

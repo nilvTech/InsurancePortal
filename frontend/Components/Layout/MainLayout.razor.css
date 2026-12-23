@@ -374,3 +374,13 @@
         height: 58px;
     }
 }
+
+.btn-logout {
+    border: 1px solid #18978f;
+    background: transparent;
+    color: #18978f;
+    padding: 7px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    margin-left: 15px;
+}
