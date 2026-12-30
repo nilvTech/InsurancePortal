@@ -1,4 +1,3 @@
-
 @page "/patients/create"
 @page "/patients/{PatientId:guid}/edit"
 
@@ -6,16 +5,18 @@
 @using insureflow_portal.Services.Patients
 @using insureflow_portal.Models.Providers
 @using insureflow_portal.Services.Providers
+@using insureflow_portal.Models.Insurance
+@using insureflow_portal.Services.Insurance
 @using Microsoft.AspNetCore.Components.Web
 
 @inject IProviderApiService ProviderApiService
+@inject IPayerApiService PayerApiService
+@inject IPatientInsuranceApiService PatientInsuranceApiService
 @inject NavigationManager NavigationManager
 @inject IPatientApiService PatientService
 
 <div class="form-page">
-
     <div class="page-header">
-
         <button type="button" class="back-button" @onclick="GoToPatients">
             ← Patients
         </button>
@@ -55,58 +56,42 @@
             <div class="form-grid">
                 <label>
                     Patient ID *
-                    <input @bind="Form.PatientId"
-                           placeholder="PAT-10005"
-                           maxlength="50" />
+                    <input @bind="Form.PatientId" placeholder="PAT-10005" maxlength="50" />
                 </label>
 
                 <label>
                     Medical Record Number (MRN)
-                    <input @bind="Form.Mrn"
-                           placeholder="MRN-10005"
-                           maxlength="50" />
+                    <input @bind="Form.Mrn" placeholder="MRN-10005" maxlength="50" />
                 </label>
 
                 <label>
                     Patient Account Number
-                    <input @bind="Form.AccountNumber"
-                           placeholder="ACC-10005"
-                           maxlength="50" />
+                    <input @bind="Form.AccountNumber" placeholder="ACC-10005" maxlength="50" />
                 </label>
 
                 <label>
                     First Name *
-                    <input @bind="Form.FirstName"
-                           placeholder="First name"
-                           maxlength="100" />
+                    <input @bind="Form.FirstName" placeholder="First name" maxlength="100" />
                 </label>
 
                 <label>
                     Middle Name
-                    <input @bind="Form.MiddleName"
-                           placeholder="Middle name"
-                           maxlength="100" />
+                    <input @bind="Form.MiddleName" placeholder="Middle name" maxlength="100" />
                 </label>
 
                 <label>
                     Last Name *
-                    <input @bind="Form.LastName"
-                           placeholder="Last name"
-                           maxlength="100" />
+                    <input @bind="Form.LastName" placeholder="Last name" maxlength="100" />
                 </label>
 
                 <label>
                     Preferred Name
-                    <input @bind="Form.PreferredName"
-                           placeholder="Preferred name"
-                           maxlength="100" />
+                    <input @bind="Form.PreferredName" placeholder="Preferred name" maxlength="100" />
                 </label>
 
                 <label>
                     Date of Birth *
-                    <input type="date"
-                           @bind="Form.DateOfBirth"
-                           @bind:format="yyyy-MM-dd" />
+                    <input type="date" @bind="Form.DateOfBirth" @bind:format="yyyy-MM-dd" />
                 </label>
 
                 <label>
@@ -247,9 +232,7 @@
             <div class="form-grid">
                 <label>
                     Primary Provider
-                    <select @bind="Form.ProviderId"
-                            disabled="@IsLoadingProviders">
-
+                    <select @bind="Form.ProviderId" disabled="@IsLoadingProviders">
                         <option value="">Not assigned</option>
 
                         @foreach (var provider in Providers)
@@ -316,91 +299,125 @@
                 </div>
             </div>
 
+            @if (IsLoadingInsurance)
+            {
+                <p>Loading insurance information...</p>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(InsuranceLoadError))
+            {
+                <p class="save-error" role="alert">@InsuranceLoadError</p>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(PayerLoadError))
+            {
+                <p class="save-error" role="alert">@PayerLoadError</p>
+            }
+
             <div class="form-grid">
                 <label>
                     Insurance Status
-                    <select>
-                        <option>Active</option>
-                        <option>Inactive</option>
-                        <option>Pending Verification</option>
-                        <option>Terminated</option>
-                        <option>Unknown</option>
+                    <select @bind="Form.InsuranceStatus">
+                        <option value="Active">Active</option>
+                        <option value="Inactive">Inactive</option>
+                        <option value="PendingVerification">Pending Verification</option>
+                        <option value="Terminated">Terminated</option>
+                        <option value="Unknown">Unknown</option>
                     </select>
                 </label>
 
                 <label>
                     Insurance Type
-                    <select>
-                        <option>Commercial</option>
-                        <option>Medicare</option>
-                        <option>Medicaid</option>
-                        <option>Workers Compensation</option>
-                        <option>Self Pay</option>
-                        <option>Other</option>
+                    <select @bind="Form.InsuranceType">
+                        <option value="Commercial">Commercial</option>
+                        <option value="Medicare">Medicare</option>
+                        <option value="Medicaid">Medicaid</option>
+                        <option value="WorkersCompensation">Workers Compensation</option>
+                        <option value="SelfPay">Self Pay</option>
+                        <option value="Other">Other</option>
                     </select>
                 </label>
 
                 <label>
                     Payer
-                    <select>
+                    <select @bind="Form.PayerId" disabled="@IsLoadingPayers">
                         <option value="">Select Payer</option>
-                        <option>Aetna</option>
-                        <option>Blue Cross Blue Shield</option>
-                        <option>UnitedHealthcare</option>
-                        <option>Cigna</option>
-                        <option>Humana</option>
+
+                        @foreach (var payer in Payers)
+                        {
+                            <option value="@payer.Id">@payer.Name</option>
+                        }
                     </select>
+
+                    @if (IsLoadingPayers)
+                    {
+                        <small>Loading payers...</small>
+                    }
+                    else if (Payers.Count == 0 && string.IsNullOrWhiteSpace(PayerLoadError))
+                    {
+                        <small>No active payers available.</small>
+                    }
                 </label>
 
                 <label>
                     Payer ID
-                    <input placeholder="60054" />
+                    <input value="@SelectedPayer?.PayerId" readonly />
                 </label>
 
                 <label>
                     Member ID
-                    <input placeholder="Member ID" />
+                    <input @bind="Form.MemberId" placeholder="Member ID" maxlength="100" />
                 </label>
 
                 <label>
                     Group Number
-                    <input placeholder="Group number" />
+                    <input @bind="Form.GroupNumber" placeholder="Group number" maxlength="100" />
                 </label>
 
                 <label>
                     Subscriber ID
-                    <input placeholder="Subscriber ID" />
+                    <input @bind="Form.SubscriberId" placeholder="Subscriber ID" maxlength="100" />
                 </label>
 
                 <label>
-                    Subscriber Name
-                    <input placeholder="Subscriber name" />
+                    Subscriber First Name
+                    <input @bind="Form.SubscriberFirstName" placeholder="First name" maxlength="100" />
+                </label>
+
+                <label>
+                    Subscriber Last Name
+                    <input @bind="Form.SubscriberLastName" placeholder="Last name" maxlength="100" />
                 </label>
 
                 <label>
                     Subscriber Relationship
-                    <select>
-                        <option>Self</option>
-                        <option>Spouse</option>
-                        <option>Parent</option>
-                        <option>Child</option>
-                        <option>Other</option>
+                    <select @bind="Form.SubscriberRelationship">
+                        <option value="Self">Self</option>
+                        <option value="Spouse">Spouse</option>
+                        <option value="Parent">Parent</option>
+                        <option value="Child">Child</option>
+                        <option value="Other">Other</option>
                     </select>
                 </label>
 
                 <label>
                     Effective Date
-                    <input type="date" />
+                    <input type="date"
+                           @bind="Form.EffectiveDate"
+                           @bind:format="yyyy-MM-dd" />
                 </label>
 
                 <label>
                     Termination Date
-                    <input type="date" />
+                    <input type="date"
+                           @bind="Form.TerminationDate"
+                           @bind:format="yyyy-MM-dd" />
                 </label>
 
                 <label>
                     Plan Name
-                    <input placeholder="Health plan name" />
+                    <input value="@ExistingInsurance?.InsurancePlanName" readonly
+                           placeholder="Plan name is managed through Insurance Plans" />
                 </label>
             </div>
 
@@ -408,9 +425,13 @@
                 <div class="verification-icon">✓</div>
                 <div>
                     <strong>Eligibility Verification</strong>
-                    <span>Verification will be available through the eligibility workflow.</span>
+                    <span>
+                        @(ExistingInsurance?.EligibilityStatus ?? "Verification will be available through the eligibility workflow.")
+                    </span>
                 </div>
-                <span class="verified-status">Not Verified</span>
+                <span class="verified-status">
+                    @(ExistingInsurance?.EligibilityStatus ?? "Not Verified")
+                </span>
             </div>
         </section>
 
@@ -635,8 +656,7 @@
             <div class="form-grid">
                 <label>
                     Preferred Pharmacy
-                    <input @bind="Form.PreferredPharmacy"
-                           placeholder="Pharmacy name" />
+                    <input @bind="Form.PreferredPharmacy" placeholder="Pharmacy name" />
                 </label>
 
                 <label>
@@ -688,7 +708,6 @@
                     : PatientId.HasValue ? "Update Patient" : "Save Patient")
             </button>
         </div>
-
     </div>
 </div>
 
@@ -700,9 +719,17 @@
 
     private List<ProviderDto> Providers { get; set; } = new();
 
+    private List<PayerDto> Payers { get; set; } = new();
+
+    private PatientInsuranceDto? ExistingInsurance { get; set; }
+
     private bool IsSaving { get; set; }
 
     private bool IsLoadingProviders { get; set; }
+
+    private bool IsLoadingPayers { get; set; }
+
+    private bool IsLoadingInsurance { get; set; }
 
     private string? SaveError { get; set; }
 
@@ -710,17 +737,30 @@
 
     private string? ProviderLoadError { get; set; }
 
+    private string? PayerLoadError { get; set; }
+
+    private string? InsuranceLoadError { get; set; }
+
     private ProviderDto? SelectedProvider =>
         Form.ProviderId.HasValue
             ? Providers.FirstOrDefault(x => x.Id == Form.ProviderId.Value)
+            : null;
+
+    private PayerDto? SelectedPayer =>
+        Form.PayerId.HasValue
+            ? Payers.FirstOrDefault(x => x.Id == Form.PayerId.Value)
             : null;
 
     protected override async Task OnParametersSetAsync()
     {
         SaveError = null;
         SaveSuccess = null;
+        InsuranceLoadError = null;
+        ExistingInsurance = null;
 
-        await LoadProvidersAsync();
+        await Task.WhenAll(
+            LoadProvidersAsync(),
+            LoadPayersAsync());
 
         if (PatientId is not Guid id)
         {
@@ -760,6 +800,8 @@
                 Notes = patient.Notes ?? "",
                 ProviderId = patient.ProviderId
             };
+
+            await LoadPatientInsuranceAsync(id);
         }
         catch (Exception ex)
         {
@@ -792,6 +834,79 @@
         }
     }
 
+    private async Task LoadPayersAsync()
+    {
+        IsLoadingPayers = true;
+        PayerLoadError = null;
+
+        try
+        {
+            var result = await PayerApiService.GetPayersAsync(
+                status: "Active",
+                page: 1,
+                pageSize: 100);
+
+            Payers = result ?? new List<PayerDto>();
+        }
+        catch (Exception ex)
+        {
+            Payers = new List<PayerDto>();
+            PayerLoadError = $"Unable to load payers: {ex.Message}";
+        }
+        finally
+        {
+            IsLoadingPayers = false;
+        }
+    }
+
+    private async Task LoadPatientInsuranceAsync(Guid patientId)
+    {
+        IsLoadingInsurance = true;
+        InsuranceLoadError = null;
+
+        try
+        {
+            // The existing frontend service does not expose a patientId filter.
+            // Retrieve the current page and select this patient's primary coverage.
+            var result = await PatientInsuranceApiService.GetPatientInsurancesAsync(
+                page: 1,
+                pageSize: 100);
+
+            ExistingInsurance = result?
+                .Where(x => x.PatientId == patientId)
+                .OrderBy(x => string.Equals(
+                    x.CoveragePriority,
+                    "Primary",
+                    StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+                .ThenByDescending(x => x.CreatedAtUtc)
+                .FirstOrDefault();
+
+            if (ExistingInsurance is null)
+                return;
+
+            Form.PayerId = ExistingInsurance.PayerId;
+            Form.InsuranceType = ExistingInsurance.InsuranceType;
+            Form.InsuranceStatus = ExistingInsurance.InsuranceStatus;
+            Form.MemberId = ExistingInsurance.MemberId;
+            Form.GroupNumber = ExistingInsurance.GroupNumber ?? "";
+            Form.SubscriberId = ExistingInsurance.SubscriberId ?? "";
+            Form.SubscriberFirstName = ExistingInsurance.SubscriberFirstName ?? "";
+            Form.SubscriberLastName = ExistingInsurance.SubscriberLastName ?? "";
+            Form.SubscriberRelationship = ExistingInsurance.SubscriberRelationship;
+            Form.EffectiveDate = ExistingInsurance.EffectiveDate;
+            Form.TerminationDate = ExistingInsurance.TerminationDate;
+        }
+        catch (Exception ex)
+        {
+            InsuranceLoadError =
+                $"Unable to load patient insurance: {ex.Message}";
+        }
+        finally
+        {
+            IsLoadingInsurance = false;
+        }
+    }
+
     private static string GetProviderDisplayName(ProviderDto provider)
     {
         var name = string.Join(" ", new[]
@@ -821,20 +936,6 @@
         return SavePatientAsync(navigateAfterSave: true);
     }
 
-    private async Task SaveAndAddAnother()
-    {
-        if (PatientId.HasValue || IsSaving)
-            return;
-
-        var saved = await SavePatientAsync(navigateAfterSave: false);
-
-        if (saved)
-        {
-            Form = new PatientForm();
-            SaveSuccess = "Patient saved successfully. You can add another patient.";
-        }
-    }
-
     private async Task<bool> SavePatientAsync(bool navigateAfterSave)
     {
         if (IsSaving)
@@ -848,13 +949,15 @@
         {
             ValidateForm();
 
+            Guid savedPatientId;
+
             if (PatientId is Guid id)
             {
                 await PatientService.UpdatePatientAsync(
                     id,
                     Form.ToUpdateRequest());
 
-                SaveSuccess = "Patient updated successfully.";
+                savedPatientId = id;
             }
             else
             {
@@ -868,8 +971,15 @@
                         "The API returned an empty response. Patient creation could not be confirmed.");
                 }
 
-                SaveSuccess = "Patient created successfully.";
+                savedPatientId = createdPatient.Id;
             }
+
+            // Insurance is saved separately through the existing insurance API.
+            await SavePatientInsuranceAsync(savedPatientId);
+
+            SaveSuccess = PatientId.HasValue
+                ? "Patient and insurance updated successfully."
+                : "Patient and insurance created successfully.";
 
             if (navigateAfterSave)
             {
@@ -886,6 +996,91 @@
         finally
         {
             IsSaving = false;
+        }
+    }
+
+    private async Task SavePatientInsuranceAsync(Guid patientId)
+    {
+        // Insurance is optional. Do not create an insurance record without a payer.
+        if (!Form.PayerId.HasValue)
+            return;
+
+        if (string.IsNullOrWhiteSpace(Form.MemberId))
+        {
+            throw new InvalidOperationException(
+                "Member ID is required when a payer is selected.");
+        }
+
+        if (Form.TerminationDate.HasValue &&
+            Form.EffectiveDate.HasValue &&
+            Form.TerminationDate.Value.Date < Form.EffectiveDate.Value.Date)
+        {
+            throw new InvalidOperationException(
+                "Insurance termination date cannot be earlier than the effective date.");
+        }
+
+        var subscriberFirstName = NullIfEmpty(Form.SubscriberFirstName);
+        var subscriberLastName = NullIfEmpty(Form.SubscriberLastName);
+
+        if (ExistingInsurance is null)
+        {
+            var request = new CreatePatientInsuranceRequest(
+                patientId,
+                Form.PayerId.Value,
+                null,
+                Form.InsuranceType,
+                "Primary",
+                Form.MemberId.Trim(),
+                NullIfEmpty(Form.GroupNumber),
+                NullIfEmpty(Form.SubscriberId),
+                subscriberFirstName,
+                subscriberLastName,
+                Form.SubscriberRelationship,
+                Form.EffectiveDate,
+                Form.TerminationDate,
+                SelectedPayer?.PayerId);
+
+            var createdInsurance =
+                await PatientInsuranceApiService.CreatePatientInsuranceAsync(request);
+
+            if (createdInsurance is null)
+            {
+                throw new InvalidOperationException(
+                    "Patient was saved, but the insurance API returned an empty response.");
+            }
+
+            ExistingInsurance = createdInsurance;
+        }
+        else
+        {
+            var request = new UpdatePatientInsuranceRequest(
+                Form.PayerId.Value,
+                ExistingInsurance.InsurancePlanId,
+                Form.InsuranceType,
+                ExistingInsurance.CoveragePriority,
+                Form.InsuranceStatus,
+                Form.MemberId.Trim(),
+                NullIfEmpty(Form.GroupNumber),
+                NullIfEmpty(Form.SubscriberId),
+                subscriberFirstName,
+                subscriberLastName,
+                Form.SubscriberRelationship,
+                Form.EffectiveDate,
+                Form.TerminationDate,
+                SelectedPayer?.PayerId);
+
+            var updatedInsurance =
+                await PatientInsuranceApiService.UpdatePatientInsuranceAsync(
+                    ExistingInsurance.Id,
+                    request);
+
+            if (updatedInsurance is null)
+            {
+                throw new InvalidOperationException(
+                    "Patient was saved, but the insurance update returned an empty response.");
+            }
+
+            ExistingInsurance = updatedInsurance;
         }
     }
 
@@ -937,6 +1132,13 @@
         Merged = 4
     }
 
+    private static string? NullIfEmpty(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value)
+            ? null
+            : value.Trim();
+    }
+
     private sealed class PatientForm
     {
         public string PatientId { get; set; } = "";
@@ -957,6 +1159,19 @@
         public string Notes { get; set; } = "";
 
         public Guid? ProviderId { get; set; }
+
+        // Insurance fields
+        public Guid? PayerId { get; set; }
+        public string InsuranceType { get; set; } = "Commercial";
+        public string InsuranceStatus { get; set; } = "Active";
+        public string MemberId { get; set; } = "";
+        public string GroupNumber { get; set; } = "";
+        public string SubscriberId { get; set; } = "";
+        public string SubscriberFirstName { get; set; } = "";
+        public string SubscriberLastName { get; set; } = "";
+        public string SubscriberRelationship { get; set; } = "Self";
+        public DateTime? EffectiveDate { get; set; }
+        public DateTime? TerminationDate { get; set; }
 
         public CreatePatientRequest ToCreateRequest()
         {
@@ -1005,13 +1220,6 @@
         {
             return value == "Declined to Answer"
                 ? "Unknown"
-                : value.Trim();
-        }
-
-        private static string? NullIfEmpty(string? value)
-        {
-            return string.IsNullOrWhiteSpace(value)
-                ? null
                 : value.Trim();
         }
     }

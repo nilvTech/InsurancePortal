@@ -1,4 +1,4 @@
-
+```razor
 @page "/insurance"
 
 @using insureflow_portal.Models.Insurance
@@ -9,6 +9,7 @@
 @inject IPatientInsuranceApiService InsuranceService
 @inject IPatientApiService PatientService
 @inject IInsurancePlanApiService PlanService
+@inject IJSRuntime JS
 
 <div class="insurance-page">
 
@@ -201,10 +202,18 @@
                                         @insurance.EligibilityStatus
                                     </span>
                                 </td>
-                                <td class="actions">
-                                    <a href="@($"/insurance/{insurance.Id}")">View</a>
-                                    <a href="@($"/insurance/{insurance.Id}/edit")">Edit</a>
-                                </td>
+                              <td class="actions">
+    <div class="actions-inner">
+        <a href="@($"/insurance/{insurance.Id}")">View</a>
+        <a href="@($"/insurance/{insurance.Id}/edit")">Edit</a>
+        <button type="button"
+                class="action-link delete-action"
+                disabled="@(IsDeleting || DeletingInsuranceId == insurance.Id)"
+                @onclick="() => DeleteInsuranceAsync(insurance.Id)">
+            @(DeletingInsuranceId == insurance.Id ? "Deleting..." : "Delete")
+        </button>
+    </div>
+</td>
                             </tr>
                         }
                     }
@@ -253,6 +262,8 @@
 
     private List<InsuranceRow> InsuranceRecords = [];
     private bool IsLoading;
+    private bool IsDeleting;
+    private Guid? DeletingInsuranceId;
     private string? ErrorMessage;
 
     private int CurrentPage = 1;
@@ -264,12 +275,12 @@
             var search = SearchText.Trim();
 
             var matchesSearch =
-     string.IsNullOrWhiteSpace(search) ||
-     (
-         $"{x.PatientName} {x.Mrn} {x.Payer} {x.PayerIdDisplay} " +
-         $"{x.MemberId} {x.GroupNumber} {x.SubscriberId} " +
-         $"{x.SubscriberName} {x.Plan} {x.InsuranceType}"
-     ).Contains(search, StringComparison.OrdinalIgnoreCase);
+                string.IsNullOrWhiteSpace(search) ||
+                (
+                    $"{x.PatientName} {x.Mrn} {x.Payer} {x.PayerIdDisplay} " +
+                    $"{x.MemberId} {x.GroupNumber} {x.SubscriberId} " +
+                    $"{x.SubscriberName} {x.Plan} {x.InsuranceType}"
+                ).Contains(search, StringComparison.OrdinalIgnoreCase);
 
             var matchesCoverage =
                 string.IsNullOrWhiteSpace(CoverageFilter) ||
@@ -387,7 +398,7 @@
                 };
             }).ToList();
 
-            CurrentPage = 1;
+            CurrentPage = Math.Min(CurrentPage, TotalPages);
         }
         catch (Exception ex)
         {
@@ -396,6 +407,44 @@
         finally
         {
             IsLoading = false;
+        }
+    }
+
+    private async Task DeleteInsuranceAsync(Guid id)
+    {
+        if (IsDeleting)
+            return;
+
+        var insurance = InsuranceRecords.FirstOrDefault(x => x.Id == id);
+
+        if (insurance is null)
+            return;
+
+        var confirmed = await JS.InvokeAsync<bool>(
+            "confirm",
+            $"Are you sure you want to delete the insurance record for {insurance.PatientName}? This action cannot be undone.");
+
+        if (!confirmed)
+            return;
+
+        IsDeleting = true;
+        DeletingInsuranceId = id;
+        ErrorMessage = null;
+
+        try
+        {
+            await InsuranceService.DeletePatientInsuranceAsync(id);
+
+            await LoadInsurance();
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Unable to delete insurance record: {ex.Message}";
+        }
+        finally
+        {
+            IsDeleting = false;
+            DeletingInsuranceId = null;
         }
     }
 
@@ -487,3 +536,4 @@
         public bool IsActive { get; set; }
     }
 }
+```

@@ -17,14 +17,8 @@ public sealed class EligibilityBenefitConfiguration
             .HasColumnName("id")
             .ValueGeneratedOnAdd();
 
-        builder.Property(x => x.ExternalId)
-            .HasColumnName("benefit_uuid")
-            .HasMaxLength(36)
-            .IsRequired();
-
-        builder.HasIndex(x => x.ExternalId)
-            .IsUnique()
-            .HasDatabaseName("uk_eligibility_benefits_benefit_uuid");
+        // ExternalId is not present in the existing database table.
+        builder.Ignore(x => x.ExternalId);
 
         builder.Property(x => x.TenantId)
             .HasColumnName("tenant_id")
@@ -47,12 +41,12 @@ public sealed class EligibilityBenefitConfiguration
 
         builder.Property(x => x.ServiceTypeCode)
             .HasColumnName("service_type_code")
-            .HasMaxLength(50)
+            .HasMaxLength(20)
             .IsRequired();
 
         builder.Property(x => x.Description)
             .HasColumnName("description")
-            .HasMaxLength(500)
+            .HasMaxLength(255)
             .IsRequired();
 
         builder.Property(x => x.CoverageLevel)
@@ -61,7 +55,7 @@ public sealed class EligibilityBenefitConfiguration
 
         builder.Property(x => x.Copay)
             .HasColumnName("copay")
-            .HasPrecision(18, 2);
+            .HasPrecision(12, 2);
 
         builder.Property(x => x.CoinsurancePercent)
             .HasColumnName("coinsurance_percent")
@@ -69,16 +63,16 @@ public sealed class EligibilityBenefitConfiguration
 
         builder.Property(x => x.Deductible)
             .HasColumnName("deductible")
-            .HasPrecision(18, 2);
+            .HasPrecision(12, 2);
 
         builder.Property(x => x.Remaining)
             .HasColumnName("remaining")
-            .HasPrecision(18, 2);
+            .HasPrecision(12, 2);
 
         builder.Property(x => x.Status)
             .HasColumnName("status")
             .HasConversion<string>()
-            .HasMaxLength(20)
+            .HasMaxLength(30)
             .IsRequired();
 
         builder.HasIndex(x => x.Status)

@@ -18,35 +18,36 @@
     }
     else if (!string.IsNullOrWhiteSpace(ErrorMessage))
     {
-        <div class="error-state">
-            <h3>Unable to load eligibility details</h3>
+        <div class="panel">
+            <h2>Unable to load eligibility details</h2>
             <p>@ErrorMessage</p>
-            <button class="btn btn-secondary" @onclick="LoadAsync">
-                Try Again
-            </button>
-            <button class="btn btn-outline" @onclick="BackToEligibility">
-                Back to Eligibility
-            </button>
+            <div class="header-actions">
+                <button class="secondary-button" @onclick="LoadAsync">Try Again</button>
+                <button class="secondary-button" @onclick="BackToEligibility">Back to Eligibility</button>
+            </div>
         </div>
     }
     else if (Request is not null)
     {
-        <!-- PAGE HEADER -->
+        <!-- HEADER -->
+        <a class="back-link" href="/eligibility">← Back to Eligibility</a>
+
         <div class="page-header">
-            <div>
-                <div class="eyebrow">INSURANCE MANAGEMENT</div>
-                <h1>Eligibility Details</h1>
-                <p>View eligibility request, coverage information and processing history.</p>
+            <div class="request-title">
+                <div class="status-icon">E</div>
+                <div>
+                    <div class="eyebrow">INSURANCE MANAGEMENT / ELIGIBILITY</div>
+                    <h1>Eligibility Details</h1>
+                    <p>Request #@Display(Request.RequestNumber) · ID: @Request.Id</p>
+                </div>
             </div>
 
             <div class="header-actions">
-                <button class="btn btn-secondary" @onclick="BackToEligibility">
-                    Back to Eligibility
-                </button>
+                <span class="@GetStatusClass(Request.Status)">@Request.Status</span>
 
                 @if (IsStatus("Failed"))
                 {
-                    <button class="btn btn-primary"
+                    <button class="secondary-button"
                             disabled="@IsSaving"
                             @onclick="RetryAsync">
                         @(IsSaving ? "Retrying..." : "Retry Request")
@@ -55,7 +56,7 @@
 
                 @if (IsStatus("Pending"))
                 {
-                    <button class="btn btn-danger"
+                    <button class="secondary-button"
                             disabled="@IsSaving"
                             @onclick="CancelAsync">
                         @(IsSaving ? "Cancelling..." : "Cancel Request")
@@ -74,311 +75,347 @@
             <div class="error-message">@ActionError</div>
         }
 
-        <!-- REQUEST SUMMARY -->
-        <section class="details-card">
-            <div class="section-header">
+        <!-- PIPELINE -->
+        <section class="pipeline">
+            <div class="pipeline-step">
+                <span>1</span>
                 <div>
-                    <h2>Request Summary</h2>
-                    <p>Eligibility request identification and current status.</p>
+                    <strong>Request Created</strong>
+                    <small>@FormatDate(Request.RequestedAt)</small>
                 </div>
-
-                <span class="@GetStatusClass(Request.Status)">
-                    @Request.Status
-                </span>
             </div>
 
-            <div class="details-grid">
-                <div class="detail-item">
-                    <label>Request Number</label>
-                    <strong>@Display(Request.RequestNumber)</strong>
-                </div>
+            <div class="pipeline-line"></div>
 
-                <div class="detail-item">
-                    <label>Request ID</label>
-                    <strong>@Request.Id</strong>
+            <div class="pipeline-step">
+                <span>2</span>
+                <div>
+                    <strong>Processing</strong>
+                    <small>@Display(Request.RequestType)</small>
                 </div>
+            </div>
 
-                <div class="detail-item">
-                    <label>Request Type</label>
-                    <strong>@Display(Request.RequestType)</strong>
+            <div class="pipeline-line"></div>
+
+            <div class="pipeline-step">
+                <span>3</span>
+                <div>
+                    <strong>Response</strong>
+                    <small>@(Request.Response is null ? "Awaiting response" : Display(Request.Response.Status))</small>
                 </div>
+            </div>
 
-                <div class="detail-item">
-                    <label>Source</label>
-                    <strong>@Display(Request.Source)</strong>
-                </div>
+            <div class="pipeline-line"></div>
 
-                <div class="detail-item">
-                    <label>Requested At</label>
-                    <strong>@FormatDate(Request.RequestedAt)</strong>
-                </div>
-
-                <div class="detail-item">
-                    <label>Completed At</label>
-                    <strong>@FormatDate(Request.CompletedAt)</strong>
-                </div>
-
-                <div class="detail-item">
-                    <label>External Reference</label>
-                    <strong>@Request.ExternalId</strong>
-                </div>
-
-                <div class="detail-item">
-                    <label>Trace ID</label>
-                    <strong>@Display(Request.TraceId)</strong>
+            <div class="pipeline-step">
+                <span>4</span>
+                <div>
+                    <strong>Completion</strong>
+                    <small>@Display(Request.Status)</small>
                 </div>
             </div>
         </section>
 
-        <!-- PATIENT AND INSURANCE -->
-        <section class="details-card">
-            <div class="section-header">
-                <div>
-                    <h2>Patient & Insurance Information</h2>
-                    <p>Internal records associated with this eligibility request.</p>
-                </div>
+        <!-- SUMMARY CARDS -->
+        <div class="summary-grid">
+            <div class="summary-card">
+                <label>Request Number</label>
+                <strong>@Display(Request.RequestNumber)</strong>
+                <small>Eligibility reference</small>
             </div>
 
-            <div class="details-grid">
-                <div class="detail-item">
-                    <label>Patient ID</label>
-                    <strong>@Request.PatientId</strong>
-                </div>
-
-                <div class="detail-item">
-                    <label>Patient Insurance ID</label>
-                    <strong>@Request.PatientInsuranceId</strong>
-                </div>
-
-                <div class="detail-item">
-                    <label>Payer ID</label>
-                    <strong>@Request.PayerId</strong>
-                </div>
-
-                <div class="detail-item">
-                    <label>Tenant ID</label>
-                    <strong>@Request.TenantId</strong>
-                </div>
+            <div class="summary-card">
+                <label>Request Type</label>
+                <strong>@Display(Request.RequestType)</strong>
+                <small>Request category</small>
             </div>
-        </section>
 
-        <!-- ERROR INFORMATION -->
-        @if (!string.IsNullOrWhiteSpace(Request.ErrorCode)
-            || !string.IsNullOrWhiteSpace(Request.ErrorMessage))
-        {
-            <section class="details-card error-card">
-                <div class="section-header">
+            <div class="summary-card">
+                <label>Coverage Status</label>
+                <strong>@(Request.Response is null ? "—" : Display(Request.Response.CoverageStatus))</strong>
+                <small>Latest payer response</small>
+            </div>
+
+            <div class="summary-card">
+                <label>Request Status</label>
+                <strong>@Display(Request.Status)</strong>
+                <small>Current processing status</small>
+            </div>
+        </div>
+
+        <!-- MAIN CONTENT -->
+        <div class="content-grid">
+
+            <!-- REQUEST INFORMATION -->
+            <section class="panel">
+                <div class="panel-title">
                     <div>
-                        <h2>Processing Error</h2>
-                        <p>Information recorded when the request failed.</p>
+                        <h2>Request Information</h2>
+                        <p>Eligibility request identification and processing details.</p>
                     </div>
+                    <span class="active-pill">Request #@Request.Id</span>
                 </div>
 
-                <div class="details-grid">
-                    <div class="detail-item">
-                        <label>Error Code</label>
-                        <strong>@Display(Request.ErrorCode)</strong>
+                <div class="info-grid">
+                    <div>
+                        <label>Request ID</label>
+                        <strong>@Request.Id</strong>
                     </div>
-
-                    <div class="detail-item">
-                        <label>Error Message</label>
-                        <strong>@Display(Request.ErrorMessage)</strong>
+                    <div>
+                        <label>Request Number</label>
+                        <strong>@Display(Request.RequestNumber)</strong>
+                    </div>
+                    <div>
+                        <label>Request Type</label>
+                        <strong>@Display(Request.RequestType)</strong>
+                    </div>
+                    <div>
+                        <label>Source</label>
+                        <strong>@Display(Request.Source)</strong>
+                    </div>
+                    <div>
+                        <label>Requested At</label>
+                        <strong>@FormatDate(Request.RequestedAt)</strong>
+                    </div>
+                    <div>
+                        <label>Completed At</label>
+                        <strong>@FormatDate(Request.CompletedAt)</strong>
+                    </div>
+                    <div>
+                        <label>External Reference</label>
+                        <strong>@Request.ExternalId</strong>
+                    </div>
+                    <div>
+                        <label>Trace ID</label>
+                        <strong>@Display(Request.TraceId)</strong>
                     </div>
                 </div>
             </section>
-        }
 
-        <!-- ELIGIBILITY RESPONSE -->
-        <section class="details-card">
-            <div class="section-header">
-                <div>
-                    <h2>Eligibility Response</h2>
-                    <p>Coverage and benefit information recorded for this request.</p>
+            <!-- PATIENT & INSURANCE -->
+            <section class="panel">
+                <div class="panel-title">
+                    <div>
+                        <h2>Patient & Insurance</h2>
+                        <p>Records associated with this eligibility request.</p>
+                    </div>
                 </div>
 
-                @if (Request.Response is not null)
-                {
-                    <span class="@GetStatusClass(Request.Response.Status)">
-                        @Request.Response.Status
-                    </span>
-                }
-            </div>
+                <div class="info-grid">
+                    <div>
+                        <label>Patient ID</label>
+                        <strong>@Request.PatientId</strong>
+                    </div>
+                    <div>
+                        <label>Patient Insurance ID</label>
+                        <strong>@Request.PatientInsuranceId</strong>
+                    </div>
+                    <div>
+                        <label>Payer ID</label>
+                        <strong>@Request.PayerId</strong>
+                    </div>
+                    <div>
+                        <label>Tenant ID</label>
+                        <strong>@Request.TenantId</strong>
+                    </div>
+                </div>
+            </section>
 
-            @if (Request.Response is null)
-            {
-                <div class="empty-state">
+            <!-- RESPONSE -->
+            <section class="panel full-width">
+                <div class="panel-title">
+                    <div>
+                        <h2>Eligibility Response</h2>
+                        <p>Coverage and benefit information returned for this request.</p>
+                    </div>
+
+                    @if (Request.Response is not null)
+                    {
+                        <span class="@GetStatusClass(Request.Response.Status)">
+                            @Request.Response.Status
+                        </span>
+                    }
+                </div>
+
+                @if (Request.Response is null)
+                {
                     <p>No eligibility response has been recorded for this request.</p>
-                </div>
-            }
-            else
-            {
-                <div class="details-grid">
-                    <div class="detail-item">
-                        <label>Coverage Status</label>
-                        <strong>@Display(Request.Response.CoverageStatus)</strong>
-                    </div>
-
-                    <div class="detail-item">
-                        <label>Payer Reference</label>
-                        <strong>@Display(Request.Response.PayerReference)</strong>
-                    </div>
-
-                    <div class="detail-item">
-                        <label>Effective Date</label>
-                        <strong>@FormatDate(Request.Response.EffectiveDate)</strong>
-                    </div>
-
-                    <div class="detail-item">
-                        <label>Termination Date</label>
-                        <strong>@FormatDate(Request.Response.TerminationDate)</strong>
-                    </div>
-
-                    <div class="detail-item">
-                        <label>Individual Deductible</label>
-                        <strong>@FormatMoney(Request.Response.DeductibleIndividual)</strong>
-                    </div>
-
-                    <div class="detail-item">
-                        <label>Deductible Remaining</label>
-                        <strong>@FormatMoney(Request.Response.DeductibleRemaining)</strong>
-                    </div>
-
-                    <div class="detail-item">
-                        <label>Copay</label>
-                        <strong>@FormatMoney(Request.Response.Copay)</strong>
-                    </div>
-
-                    <div class="detail-item">
-                        <label>Coinsurance</label>
-                        <strong>@FormatPercent(Request.Response.CoinsurancePercent)</strong>
-                    </div>
-
-                    <div class="detail-item">
-                        <label>Responded At</label>
-                        <strong>@FormatDate(Request.Response.RespondedAt)</strong>
-                    </div>
-                </div>
-
-                @if (!string.IsNullOrWhiteSpace(Request.Response.ResponseMessage))
-                {
-                    <div class="response-message">
-                        <label>Response Message</label>
-                        <p>@Request.Response.ResponseMessage</p>
-                    </div>
-                }
-
-                <!-- BENEFITS -->
-                <div class="subsection-header">
-                    <h3>Coverage Benefits</h3>
-                    <span>@Request.Response.Benefits.Count benefit(s)</span>
-                </div>
-
-                @if (Request.Response.Benefits.Count == 0)
-                {
-                    <div class="empty-state">
-                        <p>No benefit details are available.</p>
-                    </div>
                 }
                 else
                 {
-                    <div class="table-responsive">
-                        <table class="details-table">
-                            <thead>
-                                <tr>
-                                    <th>Category</th>
-                                    <th>Service Code</th>
-                                    <th>Description</th>
-                                    <th>Coverage Level</th>
-                                    <th>Copay</th>
-                                    <th>Coinsurance</th>
-                                    <th>Deductible</th>
-                                    <th>Remaining</th>
-                                    <th>Status</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var benefit in Request.Response.Benefits)
-                                {
-                                    <tr @key="benefit.Id">
-                                        <td>@Display(benefit.Category)</td>
-                                        <td>@Display(benefit.ServiceTypeCode)</td>
-                                        <td>@Display(benefit.Description)</td>
-                                        <td>@Display(benefit.CoverageLevel)</td>
-                                        <td>@FormatMoney(benefit.Copay)</td>
-                                        <td>@FormatPercent(benefit.CoinsurancePercent)</td>
-                                        <td>@FormatMoney(benefit.Deductible)</td>
-                                        <td>@FormatMoney(benefit.Remaining)</td>
-                                        <td>
-                                            <span class="@GetStatusClass(benefit.Status)">
-                                                @benefit.Status
-                                            </span>
-                                        </td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
+                    <div class="summary-grid">
+                        <div class="summary-card">
+                            <label>Coverage Status</label>
+                            <strong>@Display(Request.Response.CoverageStatus)</strong>
+                        </div>
+                        <div class="summary-card">
+                            <label>Individual Deductible</label>
+                            <strong>@FormatMoney(Request.Response.DeductibleIndividual)</strong>
+                        </div>
+                        <div class="summary-card">
+                            <label>Deductible Remaining</label>
+                            <strong>@FormatMoney(Request.Response.DeductibleRemaining)</strong>
+                        </div>
+                        <div class="summary-card">
+                            <label>Copay</label>
+                            <strong>@FormatMoney(Request.Response.Copay)</strong>
+                        </div>
                     </div>
-                }
-            }
-        </section>
 
-        <!-- REQUEST HISTORY -->
-        <section class="details-card">
-            <div class="section-header">
-                <div>
-                    <h2>Processing History</h2>
-                    <p>Status changes recorded during the request lifecycle.</p>
-                </div>
+                    <div class="info-grid">
+                        <div>
+                            <label>Payer Reference</label>
+                            <strong>@Display(Request.Response.PayerReference)</strong>
+                        </div>
+                        <div>
+                            <label>Effective Date</label>
+                            <strong>@FormatDate(Request.Response.EffectiveDate)</strong>
+                        </div>
+                        <div>
+                            <label>Termination Date</label>
+                            <strong>@FormatDate(Request.Response.TerminationDate)</strong>
+                        </div>
+                        <div>
+                            <label>Coinsurance</label>
+                            <strong>@FormatPercent(Request.Response.CoinsurancePercent)</strong>
+                        </div>
+                        <div>
+                            <label>Responded At</label>
+                            <strong>@FormatDate(Request.Response.RespondedAt)</strong>
+                        </div>
+                    </div>
 
-                <span class="history-count">@History.Count event(s)</span>
-            </div>
-
-            @if (History.Count == 0)
-            {
-                <div class="empty-state">
-                    <p>No processing history is available for this request.</p>
-                </div>
-            }
-            else
-            {
-                <div class="history-list">
-                    @foreach (var item in History.OrderByDescending(x => x.ChangedAt))
+                    @if (!string.IsNullOrWhiteSpace(Request.Response.ResponseMessage))
                     {
-                        <div class="history-item" @key="item.Id">
-                            <div class="history-marker"></div>
-
-                            <div class="history-content">
-                                <div class="history-heading">
-                                    <strong>
-                                        @Display(item.FromStatus)
-                                        <span class="history-arrow">→</span>
-                                        @Display(item.ToStatus)
-                                    </strong>
-
-                                    <span class="history-date">
-                                        @FormatDate(item.ChangedAt)
-                                    </span>
-                                </div>
-
-                                @if (!string.IsNullOrWhiteSpace(item.Reason))
-                                {
-                                    <p>@item.Reason</p>
-                                }
-
-                                @if (item.ChangedByUserId.HasValue)
-                                {
-                                    <small>Changed by user ID: @item.ChangedByUserId</small>
-                                }
-                            </div>
+                        <div class="response-message">
+                            <label>Response Message</label>
+                            <p>@Request.Response.ResponseMessage</p>
                         </div>
                     }
-                </div>
+
+                    <!-- BENEFITS -->
+                    <div class="subsection-header">
+                        <h3>Coverage Benefits</h3>
+                        <span>@Request.Response.Benefits.Count benefit(s)</span>
+                    </div>
+
+                    @if (Request.Response.Benefits.Count == 0)
+                    {
+                        <p>No benefit details are available.</p>
+                    }
+                    else
+                    {
+                        <div class="benefit-grid">
+                            @foreach (var benefit in Request.Response.Benefits)
+                            {
+                                <div class="benefit-card" @key="benefit.Id">
+                                    <label>@Display(benefit.Category)</label>
+                                    <strong>@Display(benefit.Description)</strong>
+                                    <small>Service code: @Display(benefit.ServiceTypeCode)</small>
+                                    <small>Coverage: @Display(benefit.CoverageLevel)</small>
+                                    <small>Copay: @FormatMoney(benefit.Copay)</small>
+                                    <small>Coinsurance: @FormatPercent(benefit.CoinsurancePercent)</small>
+                                    <small>Deductible: @FormatMoney(benefit.Deductible)</small>
+                                    <small>Remaining: @FormatMoney(benefit.Remaining)</small>
+                                    <small>Status: @Display(benefit.Status)</small>
+                                </div>
+                            }
+                        </div>
+                    }
+                }
+            </section>
+
+            <!-- PROCESSING ERROR -->
+            @if (!string.IsNullOrWhiteSpace(Request.ErrorCode)
+                || !string.IsNullOrWhiteSpace(Request.ErrorMessage))
+            {
+                <section class="panel full-width">
+                    <div class="panel-title">
+                        <div>
+                            <h2>Processing Error</h2>
+                            <p>Error details recorded during request processing.</p>
+                        </div>
+                    </div>
+
+                    <div class="info-grid">
+                        <div>
+                            <label>Error Code</label>
+                            <strong>@Display(Request.ErrorCode)</strong>
+                        </div>
+                        <div>
+                            <label>Error Message</label>
+                            <strong>@Display(Request.ErrorMessage)</strong>
+                        </div>
+                    </div>
+                </section>
             }
-        </section>
+
+            <!-- NORMALIZATION -->
+            <section class="panel">
+                <div class="panel-title">
+                    <div>
+                        <h2>Request Validation</h2>
+                        <p>Recorded request information.</p>
+                    </div>
+                </div>
+
+                <div class="normalization">
+                    <div><span class="check">✓</span> Request record loaded</div>
+                    <div><span class="check">✓</span> Request ID available</div>
+                    <div><span class="check">✓</span> Tenant association recorded</div>
+                    <div><span class="check">✓</span> Request status available</div>
+                </div>
+            </section>
+
+            <!-- TIMELINE -->
+            <section class="panel">
+                <div class="panel-title">
+                    <div>
+                        <h2>Processing History</h2>
+                        <p>Status changes recorded during the request lifecycle.</p>
+                    </div>
+                    <span class="active-pill">@History.Count event(s)</span>
+                </div>
+
+                @if (History.Count == 0)
+                {
+                    <p>No processing history is available for this request.</p>
+                }
+                else
+                {
+                    <div class="timeline">
+                        @foreach (var item in History.OrderByDescending(x => x.ChangedAt))
+                        {
+                            <div class="timeline-item" @key="item.Id">
+                                <div class="timeline-dot"></div>
+                                <div>
+                                    <strong>
+                                        @Display(item.FromStatus)
+                                        → @Display(item.ToStatus)
+                                    </strong>
+
+                                    <small>@FormatDate(item.ChangedAt)</small>
+
+                                    @if (!string.IsNullOrWhiteSpace(item.Reason))
+                                    {
+                                        <small>@item.Reason</small>
+                                    }
+
+                                    @if (item.ChangedByUserId.HasValue)
+                                    {
+                                        <small>Changed by user ID: @item.ChangedByUserId</small>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </section>
+        </div>
 
         <div class="page-footer">
-            <button class="btn btn-secondary" @onclick="BackToEligibility">
-                Back to Eligibility List
+            <button class="secondary-button" @onclick="BackToEligibility">
+                ← Back to Eligibility List
             </button>
         </div>
     }
@@ -510,10 +547,10 @@
         return status?.Trim().ToLowerInvariant() switch
         {
             "verified" or "completed" or "active" or "covered"
-                => "status-badge status-success",
+                => "verified-status",
 
             "pending" or "processing"
-                => "status-badge status-pending",
+                => "active-pill",
 
             "failed" or "error" or "inactive" or "notcovered"
                 => "status-badge status-danger",
@@ -521,7 +558,7 @@
             "cancelled" or "notverified"
                 => "status-badge status-neutral",
 
-            _ => "status-badge status-neutral"
+            _ => "active-pill"
         };
     }
 

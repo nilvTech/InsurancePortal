@@ -1,0 +1,25 @@
+﻿{
+  "ConnectionStrings": {
+    "InsureFlow": "server=localhost;port=3308;database=insureflow_db;user=root;"
+  },
+  "Database": {
+    "EnableDetailedErrors": false,
+    "EnableSensitiveDataLogging": false
+  },
+  "Jwt": {
+  "Issuer": "InsureFlow",
+  "Audience": "InsureFlow.Client",
+  "ExpirationHours": 8
+},
+  "Serilog": {
+    "MinimumLevel": {
+      "Default": "Information",
+      "Override": {
+        "Microsoft.AspNetCore": "Warning",
+        "Microsoft.EntityFrameworkCore": "Warning"
+      }
+    }
+  },
+  "AllowedHosts": "*"
+}
+

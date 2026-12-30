@@ -17,14 +17,8 @@ public sealed class EligibilityHistoryConfiguration
             .HasColumnName("id")
             .ValueGeneratedOnAdd();
 
-        builder.Property(x => x.ExternalId)
-            .HasColumnName("history_uuid")
-            .HasMaxLength(36)
-            .IsRequired();
-
-        builder.HasIndex(x => x.ExternalId)
-            .IsUnique()
-            .HasDatabaseName("uk_eligibility_history_history_uuid");
+        // ExternalId is not present in the existing database table.
+        builder.Ignore(x => x.ExternalId);
 
         builder.Property(x => x.TenantId)
             .HasColumnName("tenant_id")

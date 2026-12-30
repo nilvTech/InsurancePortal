@@ -82,13 +82,15 @@
                 return;
             }
 
-            AuthSession.SignIn(
+            await AuthSession.SignInAsync(
                 response.AccessToken,
                 response.Username,
                 response.Email,
                 response.Role);
 
-            NavigationManager.NavigateTo("/dashboard", replace: true);
+            NavigationManager.NavigateTo(
+                "/dashboard",
+                replace: true);
         }
         catch (ApiException ex)
         {

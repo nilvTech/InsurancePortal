@@ -1,3 +1,4 @@
+
 using InsureFlow.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -69,15 +70,15 @@ public sealed class EligibilityResponseConfiguration
 
         builder.Property(x => x.DeductibleIndividual)
             .HasColumnName("deductible_individual")
-            .HasPrecision(18, 2);
+            .HasPrecision(12, 2);
 
         builder.Property(x => x.DeductibleRemaining)
             .HasColumnName("deductible_remaining")
-            .HasPrecision(18, 2);
+            .HasPrecision(12, 2);
 
         builder.Property(x => x.Copay)
             .HasColumnName("copay")
-            .HasPrecision(18, 2);
+            .HasPrecision(12, 2);
 
         builder.Property(x => x.CoinsurancePercent)
             .HasColumnName("coinsurance_percent")
@@ -96,15 +97,9 @@ public sealed class EligibilityResponseConfiguration
             .HasColumnType("datetime(6)")
             .IsRequired();
 
-        builder.Property(x => x.CreatedAtUtc)
-            .HasColumnName("created_at")
-            .HasColumnType("datetime(6)")
-            .IsRequired();
-
-        builder.Property(x => x.UpdatedAtUtc)
-            .HasColumnName("updated_at")
-            .HasColumnType("datetime(6)");
-
+        // These audit columns do not exist in eligibility_responses.
+        builder.Ignore(x => x.CreatedAtUtc);
+        builder.Ignore(x => x.UpdatedAtUtc);
         builder.Ignore(x => x.CreatedByUserId);
         builder.Ignore(x => x.UpdatedByUserId);
 

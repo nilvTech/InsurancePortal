@@ -1,4 +1,4 @@
-
+﻿
 using insureflow_portal.Components;
 using insureflow_portal.Configuration;
 using insureflow_portal.Services.Api;
@@ -12,6 +12,7 @@ using insureflow_portal.Services.Claims;
 using insureflow_portal.Services.Denials;
 using insureflow_portal.Services.Appeals;
 using insureflow_portal.Services.Auth;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Components.Authorization;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -67,8 +68,21 @@ builder.Services.AddScoped<IProviderApiService, ProviderApiService>();
 builder.Services.AddScoped<IClaimApiService, ClaimApiService>();
 builder.Services.AddScoped<IDenialApiService, DenialApiService>();
 builder.Services.AddScoped<IAppealApiService, AppealApiService>();
+builder.Services.AddScoped<AuthSession>();
+
+// Authentication and authorization
+builder.Services
+    .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.LoginPath = "/";
+        options.AccessDeniedPath = "/";
+    });
+
+builder.Services.AddAuthorization();
 builder.Services.AddAuthorizationCore();
 builder.Services.AddCascadingAuthenticationState();
+
 builder.Services.AddScoped<AuthSession>();
 builder.Services.AddScoped<
     AuthenticationStateProvider,
@@ -92,6 +106,10 @@ app.UseStatusCodePagesWithReExecute(
     createScopeForStatusCodePages: true);
 
 app.UseHttpsRedirection();
+
+app.UseAuthentication();
+app.UseAuthorization();
+
 app.UseAntiforgery();
 
 app.MapStaticAssets();
@@ -100,4 +118,3 @@ app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
 app.Run();
-

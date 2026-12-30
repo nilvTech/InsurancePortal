@@ -70,10 +70,23 @@ else
 }
 
 @code {
+    private bool sessionRestored;
 
     protected override void OnInitialized()
     {
         AuthSession.Changed += OnAuthSessionChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && !sessionRestored)
+        {
+            sessionRestored = true;
+
+            await AuthSession.RestoreAsync();
+
+            await InvokeAsync(StateHasChanged);
+        }
     }
 
     private void OnAuthSessionChanged()
@@ -108,9 +121,9 @@ else
             : username.ToUpperInvariant();
     }
 
-    private void Logout()
+    private async Task Logout()
     {
-        AuthSession.SignOut();
+        await AuthSession.SignOutAsync();
 
         NavigationManager.NavigateTo("/", replace: true);
     }
